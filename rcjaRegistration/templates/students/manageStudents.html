@@ -21,41 +21,8 @@
                 <div class="form form-group left-aligned-text">
                     {% csrf_token %}
                     <form id= "studentAddForm" action="" method="post">
-                        {% csrf_token %}
-                        {% if form.non_field_errors %}
-                        <p> Please fix the following</p>
-                        <p style="color: red">{{ form.non_field_errors }}</p>
-                        {% endif %}
-
-                        {% for field in form %}
-                        <p>
-                            {{ field.label_tag }}<br>
-                            {{ field }}
-                            {% if field.help_text %}
-                            <small style="color: grey">{{ field.help_text }}</small>
-                            {% endif %}
-                            {% for error in field.errors %}
-                            <p style="color: red">{{ error }}</p>
-                            {% endfor %}
-                        </p>
-                        {% endfor %}
-                         <input type="hidden" id="studentID" name="studentID" value="-1">
-                        {{ formset.management_form }}
-                        {% for form2 in formset %}
-                        {% for field in form2 %}
-                        <p>
-                            {{ field.label_tag }}<br>
-                            {{ field }}
-                            {% if field.help_text %}
-                            <small style="color: grey">{{ field.help_text }}</small>
-                            {% endif %}
-                            {% for error in field.errors %}
-                            <p style="color: red">{{ error }}</p>
-                            {% endfor %}
-                        </p>
-                        {% endfor %}
-                        {% endfor %}
-                        <button onclick="clearForm()">Add Student</button>
+                        {% include "students/studentInfo.html" with form=form%}
+                        <button type="submit" value="Submit">Add Student</button>
                     </form>
                 </div>
 
@@ -77,7 +44,8 @@
                                 <td data-label="Gender">
                                     {{student.gender}}
                                 </td>
-                                <td> <button onclick="editForm({{student.pk}}, '{{student.firstName}}', '{{student.lastName}}', {{student.graduationYear}}, '{{student.gender}}' )" >Edit</button></td>
+                                <td> 
+                                    <a href="{% url 'students:editStudent' student.pk %}"><button class="ui primary button">Edit</button></a></td>
                                 <td> <button onclick="archive({{student.pk}})" >Archive</button></td>
                             </tr>
                             {% endfor %}
@@ -102,7 +70,7 @@
                                 <td data-label="Gender">
                                     {{student.gender}}
                                 </td>
-                                <td> <button onclick="editForm({{student.pk}}, '{{student.firstName}}', '{{student.lastName}}', {{student.graduationYear}}, '{{student.gender}}' )" >Edit</button></td>
+                                <td> <a href="{% url 'students:editStudent' student.pk %}"><button class="ui primary button">Edit</button></a></td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -115,25 +83,6 @@
 </div>
 
 <script>
-    const form = document.getElementById("studentAddForm");
-    const firstNameField = document.getElementById('id_firstName');
-    const lastNameField = document.getElementById('id_lastName');
-    const yearField = document.getElementById('id_graduationYear');
-    const genderField = document.getElementById('id_gender');
-    const studentID = document.getElementById('studentID');
-
-    function submitForm() {
-        form.submit();
-    }
-
-    function editForm(student, first, last, year, gender){
-        firstNameField.value = first;
-        lastNameField.value = last;
-        yearField.value = year;
-        genderField.value = gender;
-        studentID.value = student;
-    }
-
     async function archive(student){
         const url = new URL('/students/archive', window.location.origin);
         url.searchParams.append('student', student);

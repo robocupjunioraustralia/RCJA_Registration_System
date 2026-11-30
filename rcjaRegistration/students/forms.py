@@ -39,3 +39,19 @@ class NewStudentForm(forms.ModelForm):
         self.instance.mentorUser = self.user
         self.instance.school = self.user.currentlySelectedSchool
         return cleaned_data
+
+class EditStudentForm(forms.ModelForm):
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    class Meta:
+        model = Student
+        fields = ["firstName", "lastName", "graduationYear", "gender"]
+
+    def clean(self):
+        cleaned_data = super().clean()
+        self.instance.mentorUser = self.user
+        self.instance.school = self.user.currentlySelectedSchool
+        return cleaned_data
