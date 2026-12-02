@@ -3,7 +3,7 @@
 
 {% block head %}
 
-<title> School details </title>
+<title> Student Search </title>
 
 <style>
     .left-aligned-text {
@@ -18,7 +18,8 @@
         <div class="ui center aligned grid ">
             <div class="twelve wide mobile six wide computer column ui">
                 <div class="form form-group left-aligned-text">
-                    <form id= "studentSelectForm" action="" method="get">
+                    <p>{{info}}</p>
+                    <form id= "studentSelectForm" action="" method=post>
                         {% include "students/select.html" with form=studentForm%}
                         <input type="submit" value="Submit">
                     </form>

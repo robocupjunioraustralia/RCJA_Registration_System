@@ -81,7 +81,7 @@
             </ul>
             {% endif %}
 
-            <form method="post" class = "ui form">
+            <form method="post" class = "ui form" id = "teamSelect">
               {% csrf_token %}
               {{ formset.management_form }}
               {{ form.school }}
@@ -121,6 +121,16 @@
 
               <!-- Students -->
               <h2>Students</h2>
+              {% csrf_token %}
+              <div class="row" >
+                  `<input type="search" id="searchInput" placeholder="Type student name..." autocomplete="off" style="width:300px; padding:8px;" name="notFound">
+                  <div id="autocomplete-list"></div>
+              </div>
+              <br>
+
+              <div class="row" id="studentBox">
+              </div>
+              <br>
               {% if formset.non_form_errors %}
                 <div class="ui message left-aligned-text">
                     <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
@@ -129,20 +139,16 @@
               {% endif %}
               <div id = "form_set">
               {% for studentform in formset %}
-                {{studentform.id|attr:"type:hidden"}}
                 {% include 'teams/studentForm.html' %}
               {% endfor %}
-              </div>
+              </div>  
 
               <!-- Add more student forms -->
-              <br>
-              <input type="button" value="Add Another Student" id="add_more" class="primary ui button right floated" style="display: none">
               <div id="empty_form" style="display:none">
                 {% with formset.empty_form as studentform %}
                 {% include 'teams/studentForm.html' %}
                 {% endwith %}
               </div>
-              <br>
 
 
               <input class="primary ui button" type="submit" value="Save" />
@@ -161,22 +167,93 @@
     </div>
   </div>
 </div>
-<script>
-  $(document).ready(function() {
-    console.log('loaded');
-    if ($('#id_student_set-TOTAL_FORMS').val() < $('#id_student_set-MAX_NUM_FORMS').val()) {
-      $("#add_more").show();
-    }
-  });
+<script>  
+  let emptyForm = document.querySelectorAll("#empty_form")
+  let container = document.querySelector("#form_set")
+  let addButton = document.querySelector("#add_more")
+  let totalForms = document.querySelector("#id_form-TOTAL_FORMS")
 
-  $('#add_more').click(function() {
-    var form_idx = $('#id_student_set-TOTAL_FORMS').val();
-    $('#form_set').append($('#empty_form').html().replace(/__prefix__/g, form_idx));
-    $('#id_student_set-TOTAL_FORMS').val(parseInt(form_idx) + 1);
+  let formNum = totalForms.getAttribute('value')
 
-    if ($('#id_student_set-TOTAL_FORMS').val() >= $('#id_student_set-MAX_NUM_FORMS').val()) {
-      $("#add_more").hide();
+  const searchInput = document.getElementById('searchInput');
+  const autocompleteList = document.getElementById('autocomplete-list');
+  const studentBox = document.getElementById('studentBox');
+
+  function clearAutocomplete() {
+      autocompleteList.innerHTML = '';
+  }
+
+  function addStudent(student) {
+    
+    let newForm = emptyForm[0].cloneNode(true)
+    let formRegex = RegExp(`form-(\\d){1}-`,'g')
+
+    formNum++
+    newForm.querySelector("#id_form-__prefix__-name").setAttribute('value', student.name)
+    newForm.querySelector("#id_form-__prefix__-id").value = student.id
+    newForm.querySelector("h4").textContent = "Student "+(formNum)
+    newForm.innerHTML = newForm.innerHTML.replace(/__prefix__/g, formNum)
+    container.append(newForm.childNodes[1])
+    totalForms.setAttribute('value', `${formNum}`)
+
+    if ($('#id_form-TOTAL_FORMS').val() >= $('#id_form-MAX_NUM_FORMS').val()) {
+      searchInput.hidden=true
     }
+    console.log($('#id_form-TOTAL_FORMS').val())
+    console.log($('#id_form-MAX_NUM_FORMS').val())
+  }
+
+  function createAutocompleteItem(student) {
+      const div = document.createElement('div');
+      div.textContent = student.name;
+      div.addEventListener('click', () => {
+          searchInput.value = "";
+          addStudent(student);
+          clearAutocomplete();
+      });
+      return div;
+  }
+
+  async function fetchAutocomplete() {
+      const query = searchInput.value.trim();
+
+      if (query.length === 0) {
+          clearAutocomplete();
+          return;
+      }
+
+      const url = new URL('/students/autocomplete', window.location.origin);
+      url.searchParams.append('q', query);
+
+      try {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Network response was not ok');
+          const students = await response.json();
+
+          clearAutocomplete();
+
+          if (students.length === 0) {
+              const noResult = document.createElement('div');
+              noResult.textContent = 'No results found';
+              autocompleteList.appendChild(noResult);
+              return;
+          }
+
+          students.forEach(student => {
+              autocompleteList.appendChild(createAutocompleteItem(student));
+          });
+      } catch (error) {
+          console.error('Fetch error:', error);
+      }
+  }
+
+  searchInput.addEventListener('input', fetchAutocomplete);
+
+  // Close autocomplete list if clicked outside
+  document.addEventListener('click', (e) => {
+      if (e.target !== searchInput) {
+          clearAutocomplete();
+      }
   });
 </script>
 {% endblock %}

@@ -61,11 +61,11 @@
                     <th>Gender</th>
                 </thead>
                 <tbody>
-                    {% for student in students.all %}
-                    <tr id="studentRow{{student.id}}">
-                        <td>{{student}}</td>
-                        <td>{{student.yearLevel}}</td>
-                        <td>{{student.get_gender_display}}</td>
+                    {% for registration in students.all %}
+                    <tr id="studentRow{{registration.student.id}}">
+                        <td>{{registration.student}}</td>
+                        <td>{{registration.student.yearLevel}}</td>
+                        <td>{{registration.student.get_gender_display}}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

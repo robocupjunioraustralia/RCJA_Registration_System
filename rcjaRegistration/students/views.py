@@ -47,11 +47,13 @@ def getStudents(request):
 
 @login_required
 def searchStudents(request: HttpRequest):
-    return render(request, "students/selectStandalone.html", context={"studentForm": 0})
+    info = request.method
+    if request.method == "POST":
+        info += " " + str(request.POST)
+    return render(request, "students/selectStandalone.html", context={"studentForm": 0, "info": info})
 
 @login_required
 def editStudent(request: HttpRequest, studentID: int) -> HttpResponse:
-    print(studentID)
     student = get_object_or_404(Student, pk=studentID)
     if not mentorPermission(student, request.user):
         raise PermissionDenied("You are not an administrator of this student")

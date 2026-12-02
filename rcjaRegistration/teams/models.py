@@ -169,7 +169,7 @@ class TeamParticipation(SaveDeleteMixin, models.Model):
 
     # *****Meta and clean*****
     class Meta:
-        verbose_name = 'Student'
+        verbose_name = 'teamPartcipation'
         ordering = ['team', 'student']
 
     # *****Permissions*****

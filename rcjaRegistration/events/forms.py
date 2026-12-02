@@ -22,7 +22,7 @@ class BaseEventAttendanceFormInitMixin:
             validDivisions.append(self.instance.division.id)
 
         self.fields['division'].queryset = Division.objects.filter(event=event, pk__in=validDivisions)
-
+        print(self.fields)
         # Filter campus to user's campuses
         self.fields['campus'].queryset = Campus.objects.filter(school=user.currentlySelectedSchool)
 

@@ -15,39 +15,21 @@
 
       </div>
     {% endif %}
-
+    {% if formset.can_delete %}
     <div class = "two fields">
-      <div class = "field">
-        {{studentform.firstName.label_tag}}
-        {{studentform.firstName}}
-            
-      </div>
-      <div class = "field">
-        {{studentform.lastName.label_tag}}
-        {{studentform.lastName}}
-            
-      </div>
+    {% else %}
+    <div class = "one field">
+    {% endif %}
+    <div class="field"> 
+      {{studentform.name.label_tag}}
+      {{studentform.name}}
+      {{studentform.id}}
     </div>
     {% if formset.can_delete %}
-    <div class = "three fields">
-    {% else %}
-    <div class = "two fields">
+    <div class="field">
+        <label> Remove this student?</label>
+          {{studentform.DELETE}} <span>This will delete this student from the team record</span>
+      </div>
     {% endif %}
-      <div class="field"> 
-        {{studentform.yearLevel.label_tag}}
-        {{studentform.yearLevel}}
-            
-      </div>
-      <div class="field">
-        {{studentform.gender.label_tag}}
-        {{studentform.gender}}
-            
-      </div>
-      {% if formset.can_delete %}
-      <div class="field">
-          <label> Remove this student?</label>
-            {{studentform.DELETE}} <span>This will delete this student from the team record</span>
-        </div>
-      {% endif %}
-    </div>
   </div>
+</div>

@@ -54,4 +54,5 @@ class EditStudentForm(forms.ModelForm):
         cleaned_data = super().clean()
         self.instance.mentorUser = self.user
         self.instance.school = self.user.currentlySelectedSchool
+        self.instance.archive = False
         return cleaned_data

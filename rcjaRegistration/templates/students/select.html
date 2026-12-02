@@ -1,5 +1,6 @@
+{% csrf_token %}
 <div class="row" >
-    <input type="text" id="searchInput" placeholder="Type student name..." autocomplete="off" style="width:300px; padding:8px;" />
+    `<input type="search" id="searchInput" placeholder="Type student name..." autocomplete="off" style="width:300px; padding:8px;" name="notFound">
     <div id="autocomplete-list"></div>
 </div>
 <br>
@@ -17,24 +18,26 @@
     }
 
     function addStudent(student) {
+        const div = document.createElement('div');
+        studentBox.appendChild(div);
         var c = document.createElement("INPUT");
         c.setAttribute("type", "checkbox");
-        c.name = "team_member" + student.id;
+        c.name = "team_member";
         c.value = student.id;
         c.textContent = student.name;
         c.checked = true;
-        c.form = document.getElementById('studentSelectForm');
+        c.form = document.getElementById('{{form}}');
         c.addEventListener('change', function () {
             if (!this.checked) {
                 studentBox.removeChild(c.label);
                 studentBox.removeChild(c);
             }});
-        studentBox.appendChild(c);
+        div.appendChild(c);
         var l = document.createElement("label");
         l.textContent = student.name;
         l.check = c;
         c.label = l;
-        studentBox.appendChild(l);
+        div.appendChild(l);
     }
 
     function createAutocompleteItem(student) {
