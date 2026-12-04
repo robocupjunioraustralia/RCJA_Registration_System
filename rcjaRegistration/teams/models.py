@@ -184,3 +184,32 @@ class TeamParticipation(SaveDeleteMixin, models.Model):
     def teamPK(self):
         return self.team.pk
     teamPK.short_description = 'Team PK'
+
+    def getStudentNumber(self):
+        students = self.team.teamparticipation_set.all()
+        studentNumber = 1 # Start at 1 not 0 because columns should start at 1 not 0
+        for student in students:
+            if student == self:
+                return studentNumber
+            studentNumber += 1
+
+    # List of all csv headers for instance of this model
+    def csvHeaders(self):
+        studentNumber = self.getStudentNumber()
+        headers = [
+            {'header': f'Member {studentNumber} First Name', 'order': f'{studentNumber}a'},
+            {'header': f'Member {studentNumber} Last Name', 'order': f'{studentNumber}b'},
+            {'header': f'Member {studentNumber} Year Level', 'order': f'{studentNumber}c'},
+            {'header': f'Member {studentNumber} Gender', 'order': f'{studentNumber}d'},
+        ]
+        return headers
+
+    # Dictionary of values for each header
+    def csvValues(self):
+        studentNumber = self.getStudentNumber()
+        return {
+            f'Member {studentNumber} First Name': self.student.firstName,
+            f'Member {studentNumber} Last Name': self.student.lastName,
+            f'Member {studentNumber} Year Level': self.student.yearLevel(),
+            f'Member {studentNumber} Gender': self.student.student.get_gender_display(),
+        }

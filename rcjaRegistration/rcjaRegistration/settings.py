@@ -86,7 +86,7 @@ INSTALLED_APPS = [
     'userquestions.apps.UserquestionsConfig',
     'regions.apps.RegionsConfig',
     'coordination.apps.CoordinationConfig',
-    'students.apps.StudentConfig',
+    'students.apps.StudentsConfig',
     'teams.apps.TeamsConfig',
     'events.apps.EventsConfig',
     'eventfiles.apps.EventfilesConfig',

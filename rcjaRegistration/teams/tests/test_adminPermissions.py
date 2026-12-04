@@ -23,10 +23,10 @@ class Team_Base:
         'name': 'New Team',
         'hardwarePlatform': 0,
         'softwarePlatform': 0,
-        'student_set-TOTAL_FORMS': 0,
-        'student_set-INITIAL_FORMS': 0,
-        'student_set-MIN_NUM_FORMS': 0,
-        'student_set-MAX_NUM_FORMS': 1000,
+        'teamparticipation_set-TOTAL_FORMS': 0,
+        'teamparticipation_set-INITIAL_FORMS': 0,
+        'teamparticipation_set-MIN_NUM_FORMS': 0,
+        'teamparticipation_set-MAX_NUM_FORMS': 1000,
     }
 
     @classmethod
@@ -97,7 +97,6 @@ class AdditionalTeamPostTestsMixin:
 
         payload = self.validPayload.copy()
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
-
         self.assertEqual(response.status_code, POST_SUCCESS)
 
     def testNotAdminOfSchool(self):

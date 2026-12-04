@@ -1,5 +1,5 @@
 from django.apps import AppConfig
 
 
-class StudentConfig(AppConfig):
+class StudentsConfig(AppConfig):
     name = "students"

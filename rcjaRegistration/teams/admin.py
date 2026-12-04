@@ -60,6 +60,9 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
         ('Event', {
             'fields': ('event', 'division')
         }),
+        ('School', {
+            'fields': ('mentorUser', 'school', 'campus',)
+        }),
         ('Details', {
             'fields': (
                 'hardwarePlatform',
@@ -81,6 +84,10 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
         ('Event', {
             'fields': ('event', 'division')
         }),
+        ('School', {
+            'description': "Select this team's mentor.<br>If they are a mentor for one school that school will be autofilled. If they are mentor of more than one school you will need to select the school. Leave school blank if independent.<br>You can select campus after you have clicked save.",
+            'fields': ('mentorUser', 'school',)
+        }),
         ('Details', {
             'fields': ('hardwarePlatform', 'softwarePlatform',)
         }),
@@ -97,8 +104,8 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
 
     search_fields = BaseWorkshopAttendanceAdmin.search_fields + [
         'name',
-        'student__firstName',
-        'student__lastName',
+        'workshopparticipation__student__firstName',
+        'workshopparticipation__student__lastName',
     ]
 
     list_filter = BaseWorkshopAttendanceAdmin.list_filter + [
@@ -124,7 +131,7 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
         'invoiceOverride',
     ]
     exportFieldsManyRelations = [
-        'student_set',
+        'teamparticipation_set',
     ]
     """
     autocompleteFilters = {
