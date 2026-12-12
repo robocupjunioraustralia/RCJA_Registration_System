@@ -52,8 +52,8 @@
                                 <td>{{team.division}}</td>
                                 {% if showCampusColumn %}<td>{{team.campus}}</td>{% endif %}
                                 <td>
-                                    {% for student in team.student_set.all %}
-                                    {{student.firstName}} {{student.lastName}} ({{student.yearLevel}})
+                                    {% for teamPart in team.teamparticipation_set.all %}
+                                    {{teamPart.student.firstName}} {{teamPart.student.lastName}} ({{teamPart.student.yearLevel}})
                                     {% if not forloop.last %}, {% endif %}
                                     {% endfor %}
                                 </td>
@@ -84,8 +84,8 @@
                                 <td>{{team.division}}</td>
                                 {% if showCampusColumn %}<td>{{team.campus}}</td>{% endif %}
                                 <td>
-                                    {% for student in team.student_set.all %}
-                                    {{student.firstName}} {{student.lastName}} ({{student.yearLevel}})
+                                    {% for teamPart in team.teamparticipation_set.all %}
+                                    {{teamPart.student.firstName}} {{teamPart.student.lastName}} ({{teamPart.student.yearLevel}})
                                     {% if not forloop.last %}, {% endif %}
                                     {% endfor %}
                                 </td>

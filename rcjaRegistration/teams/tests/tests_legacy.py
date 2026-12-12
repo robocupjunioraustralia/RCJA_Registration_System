@@ -863,7 +863,8 @@ def createAdditionalEvents(self):
         directEnquiriesTo = self.user1,
     )
     self.previousYearTeam = Team.objects.create(event=self.previousYearEvent, mentorUser=self.user1, name='Team 1', division=self.division1)
-    self.previousYearStudent = Student.objects.create(team=self.previousYearTeam, firstName='First 1', lastName='Last 1', yearLevel=1, gender='other')
+    self.previousYearStudent = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear = self.nextYear, gender='other')
+    TeamParticipation.objects.create(student = self.previousYearStudent, team = self.previousYearTeam)
 
     self.newEvent = Event.objects.create(
         year=self.year,
@@ -882,7 +883,7 @@ def createAdditionalEvents(self):
         directEnquiriesTo = self.user1,
     )
     self.newEventTeam = Team.objects.create(event=self.newEvent, mentorUser=self.user1, name='Team 2', division=self.division1)
-"""#TODO
+
 class TestCopyTeamsList(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
@@ -1060,11 +1061,11 @@ class TestCopyTeam(TestCase):
     def setUp(self):
         newCommonSetUp(self)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
-        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male')
-        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=self.year, gender='male')
-        TeamParticipation.objects.create(student = self.student1, team = self.newEventTeam)
-        TeamParticipation.objects.create(student = self.student2, team = self.newEventTeam)
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', mentorUser = self.user1)
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male', mentorUser = self.user1)
+        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=self.year, gender='male', mentorUser = self.user1)
+        TeamParticipation.objects.create(student = self.student1, team = self.team1)
+        TeamParticipation.objects.create(student = self.student2, team = self.team1)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
         createAdditionalEvents(self)
@@ -1093,20 +1094,11 @@ class TestCopyTeam(TestCase):
     
         response = self.client.get(url)
         # Check student 1
-        self.assertEqual(response.context['formset'][0]['firstName'].value(), self.student1.firstName)
-        self.assertEqual(response.context['formset'][0]['lastName'].value(), self.student1.lastName)
-        self.assertEqual(response.context['formset'][0]['yearLevel'].value(), self.student1.yearLevel)
+        self.assertEqual(response.context['formset'][0]['id'].value(), self.student1.pk)
+        self.assertEqual(response.context['formset'][0].name, self.student1.firstName + " " + self.student1.lastName)
         # Check student 2
-        self.assertEqual(response.context['formset'][1]['firstName'].value(), self.student2.firstName)
-        self.assertEqual(response.context['formset'][1]['lastName'].value(), self.student2.lastName)
-        self.assertEqual(response.context['formset'][1]['yearLevel'].value(), self.student2.yearLevel)
-
-    def testContext_studentYearIncremented(self):
-        url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.previousYearTeam.id})
-        login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
-    
-        response = self.client.get(url)
-        self.assertEqual(response.context['formset'][0]['yearLevel'].value(), self.previousYearTeam.teamparticipation_set.first().yearLevel + 1)
+        self.assertEqual(response.context['formset'][1]['id'].value(), self.student2.pk)
+        self.assertEqual(response.context['formset'][1].name, self.student2.firstName + " " + self.student2.lastName)
 
     def testDenied_notPublished(self):
         self.newEvent.status = 'draft'
@@ -1214,13 +1206,12 @@ class TestCopyTeam(TestCase):
             "division":self.team1.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-id":self.student1.pk,
         }
         response = self.client.post(url, data=payload)
+        print(response.content)
         self.assertEqual(response.status_code, 302)
+        
 
     def testSuccess_copiedFromSet(self):
         self.newEventAvailableDivision1 = AvailableDivision.objects.create(event=self.newEvent, division=self.team1.division)
@@ -1238,10 +1229,7 @@ class TestCopyTeam(TestCase):
             "division":self.team1.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-firstName":self.student1.pk,
         }
         response = self.client.post(url, data=payload)
         self.assertEqual(Team.objects.filter(copiedFrom=self.team1).count(), 1)
@@ -1260,15 +1248,12 @@ class TestCopyTeam(TestCase):
             "division":self.team1.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-firstName":self.student1.pk,
         }
         response = self.client.post(url, data=payload)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/teams/copyExisting/{self.newEvent.id}")
-"""
+
 class TestTeamDelete(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
