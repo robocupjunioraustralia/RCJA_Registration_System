@@ -15,4 +15,9 @@ class Migration(migrations.Migration):
             name='currentlySelectedAdminYear',
             field=models.PositiveIntegerField(blank=True, db_column='currentlySelectedAdminYear_id', editable=False, null=True, verbose_name='Currently selected admin year'),
         ),
+        migrations.AlterField(
+            model_name='user',
+            name='currentlySelectedAdminYear',
+            field=models.PositiveIntegerField(blank=True, editable=False, null=True, verbose_name='Currently selected admin year'),
+        ),
     ]

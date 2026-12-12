@@ -5,10 +5,9 @@ from django.db.models import OuterRef, Subquery
 def remap_references(apps, schema_editor, source_field, target_field):
     year_model = apps.get_model('events', 'Year')
     event_model = apps.get_model('events', 'Event')
-    user_model = apps.get_model('users', 'User')
     database = schema_editor.connection.alias
 
-    for model, field_name in ((event_model, 'year'), (user_model, 'currentlySelectedAdminYear')):
+    for model, field_name in ((event_model, 'year'),):
         rows = model.objects.using(database).exclude(**{f'{field_name}__isnull': True})
         valid_values = year_model.objects.using(database).values(source_field)
         if rows.exclude(**{f'{field_name}__in': valid_values}).exists():
