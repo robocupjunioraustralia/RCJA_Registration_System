@@ -126,9 +126,7 @@ def setCurrentAdminYear(request, year):
         request.user.currentlySelectedAdminYear = None
 
     else:
-        from events.models import Year
-        year = get_object_or_404(Year, pk=year)
-
+        # TODO: Validate that the user has permission to the selected year - ie exists for their country
         # Set current year on user
         request.user.currentlySelectedAdminYear = year
 

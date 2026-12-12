@@ -233,7 +233,7 @@ class Event_Base:
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
         cls.validPayload['directEnquiriesTo'] = cls.user_state1_super1.id
-        cls.validPayload['year'] = cls.year.year
+        cls.validPayload['year'] = cls.year.pk
 
 class Test_Event_NotStaff(Event_Base, Base_Test_NotStaff, TestCase):
     pass
