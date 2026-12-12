@@ -12,11 +12,6 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.AlterField(
-            model_name='event',
-            name='year',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='events.year', verbose_name='Year'),
-        ),
-        migrations.AlterField(
             model_name='year',
             name='id',
             field=models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID'),
@@ -25,5 +20,10 @@ class Migration(migrations.Migration):
             model_name='year',
             name='year',
             field=models.PositiveIntegerField(verbose_name='Year'),
+        ),
+        migrations.AlterField(
+            model_name='event',
+            name='year',
+            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='events.year', verbose_name='Year'),
         ),
     ]
