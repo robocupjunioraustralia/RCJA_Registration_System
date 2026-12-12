@@ -202,7 +202,7 @@ class Venue(models.Model):
 
 class Year(models.Model):
     # Fields and primary key
-    year = models.PositiveIntegerField('Year', primary_key=True)
+    year = models.PositiveIntegerField('Year')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
