@@ -41,7 +41,7 @@ class State(SaveDeleteMixin, models.Model):
     # Type fields
     typeCompetition = models.BooleanField('Competition', default=False, help_text='Allow events to be created for this state. Once enabled cannot be disabled.')
     typeUserRegistration = models.BooleanField('User registration', default=False, help_text='Allow users to register to this state. Once enabled cannot be disabled.')
-    typeGlobal = models.BooleanField('Global', default=False, help_text='Associate this state with global events.')
+    typeCountryWide = models.BooleanField('Country-wide', default=False, help_text='Associate this state with country-wide events.')
     typeWebsite = models.BooleanField('Website', default=False, help_text='Display this state on the public website.')
     # Bank details
     bankAccountName = models.CharField('Bank Account Name', max_length=200, blank=True, null=True)
@@ -104,8 +104,8 @@ class State(SaveDeleteMixin, models.Model):
         self.abbreviation = self.abbreviation.upper()
 
         # Can only be one global state - should be redundant due to admin permissions
-        if self.typeGlobal:
-            State.objects.exclude(pk=self.pk).update(typeGlobal=False)
+        if self.typeCountryWide:
+            State.objects.exclude(pk=self.pk).update(typeCountryWide=False)
 
     # *****Methods*****
 

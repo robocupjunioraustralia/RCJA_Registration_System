@@ -241,7 +241,7 @@ class Event(SaveDeleteMixin, models.Model):
     # Foreign keys
     year = models.ForeignKey(Year, verbose_name='Year', on_delete=models.PROTECT)
     state = models.ForeignKey('regions.State', verbose_name = 'State', on_delete=models.PROTECT, limit_choices_to={'typeCompetition': True})
-    globalEvent = models.BooleanField('Global event', default=False, help_text='Global events appear to users as not belonging to a state. Recommeneded for national events. Billing still uses state based settings.')
+    countryWide = models.BooleanField('Country-wide event', default=False, help_text='Country-wide events appear to users as not belonging to a state. Recommended for national events. Billing still uses state based settings.')
 
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
@@ -590,7 +590,7 @@ class Event(SaveDeleteMixin, models.Model):
     bannerImageFilesize.short_description = 'Size'
 
     def __str__(self):
-        if not (self.globalEvent or self.state.typeGlobal):
+        if not (self.countryWide or self.state.typeCountryWide):
             return f'{self.name} {self.year} ({self.state.abbreviation})'
         else:
             return f'{self.name} {self.year}'

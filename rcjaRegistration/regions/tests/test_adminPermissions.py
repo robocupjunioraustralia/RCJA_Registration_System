@@ -49,12 +49,12 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     expectedAddEditableFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
     expectedAddReadonlyFields = []
     expectedChangeEditableFields = [
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
     expectedChangeReadonlyFields = [
@@ -72,7 +72,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
@@ -83,7 +83,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
 
         self.checkEditable(response, [
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
         self.checkReadonly(response, [
@@ -97,7 +97,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
 
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
         self.checkReadonly(response, [
@@ -105,7 +105,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeGlobal=True)
+        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -114,18 +114,18 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
     def testCorrectReadonlyFields_changeOtherGlobal(self):
         self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeGlobal=True)
+        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkReadonly(response, [
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
         ])
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
@@ -159,7 +159,7 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
     expectedChangeReadonlyFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
 
@@ -174,12 +174,12 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
     def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeGlobal=True)
+        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCountryWide=True)
         Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
@@ -187,13 +187,13 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
     def testCorrectReadonlyFields_changeOtherGlobal(self):
         self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeGlobal=True)
+        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeCountryWide=True)
         Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
@@ -201,7 +201,7 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
@@ -219,7 +219,7 @@ class Test_State_ViewCoordinator(State_Coordinators_Base, Base_Test_ViewCoordina
     expectedChangeReadonlyFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
 

@@ -37,29 +37,29 @@ class TestEventsBaseQueryset(TestCase):
         self.assertNotIn(self.state1_openCompetition, qs)
 
     def testGlobalEventIncluded(self):
-        self.stateNational = State.objects.create(typeGlobal=True, name='National', abbreviation='NAT', typeWebsite=True)
-        self.state1_openCompetition.globalEvent = True
+        self.stateNational = State.objects.create(typeCountryWide=True, name='National', abbreviation='NAT', typeWebsite=True)
+        self.state1_openCompetition.countryWide = True
         self.state1_openCompetition.save()
 
         qs = StateViewSet.eventsBaseQueryset(self, 'NAT')
         self.assertIn(self.state1_openCompetition, qs)
 
     def testGlobalEventNotIncluded(self):
-        self.state1_openCompetition.globalEvent = True
+        self.state1_openCompetition.countryWide = True
         self.state1_openCompetition.save()
 
         qs = StateViewSet.eventsBaseQueryset(self, 'ST1')
         self.assertNotIn(self.state1_openCompetition, qs)
 
     def testGlobalEventIncluded_includeGlobal(self):
-        self.state1_openCompetition.globalEvent = True
+        self.state1_openCompetition.countryWide = True
         self.state1_openCompetition.save()
 
         qs = StateViewSet.eventsBaseQueryset(self, 'ST1', includeGlobal=True)
         self.assertIn(self.state1_openCompetition, qs)
 
     def testGlobalEventIncluded_globalState(self):
-        self.stateNational = State.objects.create(typeGlobal=True, typeCompetition=True, name='National', abbreviation='NAT', typeWebsite=True)
+        self.stateNational = State.objects.create(typeCountryWide=True, typeCompetition=True, name='National', abbreviation='NAT', typeWebsite=True)
         self.state1_openCompetition.state = self.stateNational
         self.state1_openCompetition.save()
 

@@ -26,7 +26,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'abbreviation',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
         'bankAccountName',
         'bankAccountBSB',
@@ -38,7 +38,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
             'fields': ('name', 'abbreviation')
         }),
         ('Type', {
-            'fields': ('typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite')
+            'fields': ('typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite')
         }),
         ('Bank details', {
             'fields': ('bankAccountName', 'bankAccountBSB', 'bankAccountNumber', 'paypalEmail')
@@ -71,7 +71,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'abbreviation',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
         'bankAccountName',
         'bankAccountBSB',
@@ -93,15 +93,15 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         readonly_fields = super().get_readonly_fields(request, obj)
 
         # Don't allow creating new global state if one already exists
-        if State.objects.filter(typeGlobal=True).exclude(id=obj.id if obj is not None else None).exists():
-            readonly_fields = readonly_fields + ['typeGlobal']
+        if State.objects.filter(typeCountryWide=True).exclude(id=obj.id if obj is not None else None).exists():
+            readonly_fields = readonly_fields + ['typeCountryWide']
 
         if obj is None:
             return readonly_fields
 
         # Restrict changing of type fields
         if not request.user.is_superuser:
-            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite']
+            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite']
         if obj.typeCompetition:
             readonly_fields = readonly_fields + ['typeCompetition']
         if obj.typeUserRegistration:

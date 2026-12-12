@@ -197,7 +197,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'startDate',
         'registrationsCloseDate',
         'directEnquiriesToName',
@@ -208,7 +208,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     competition_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -234,7 +234,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     workshop_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -256,7 +256,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     add_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name')
+            'fields': ('year', ('state', 'countryWide'), 'name')
         }),
         ('Event type', {
             'description': "Please choose carefully, this can't be changed after the event is created",
@@ -337,7 +337,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'eventType',
         ('state', admin.RelatedOnlyFieldListFilter),
-        'globalEvent',
+        'countryWide',
     ]
     search_fields = [
         'name',
@@ -357,7 +357,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'name',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'eventType',
         'startDate',
         'endDate',

@@ -33,7 +33,7 @@ def commonSetUp(obj):
         abbreviation='NSW'
     )
     obj.globalState = State.objects.create(
-        typeCompetition=True, typeUserRegistration=True, typeGlobal = True,
+        typeCompetition=True, typeUserRegistration=True, typeCountryWide = True,
         name='National',
         abbreviation='NAT'
     )
@@ -199,7 +199,7 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
     def testNewEventOtherStateGlobalEventLoad(self):
         self.newEventTeam.delete()
         self.newEvent.state = self.state2
-        self.newEvent.globalEvent = True
+        self.newEvent.countryWide = True
         self.newEvent.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
@@ -893,11 +893,11 @@ class TestEventMethods(TestCase):
         self.assertEqual(str(self.event), "Event 1 2019 (VIC)")
 
     def testStr_global(self):
-        self.event.globalEvent = True
+        self.event.countryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
     def testStr_globalState(self):
-        self.event.state.typeGlobal = True
+        self.event.state.typeCountryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
     def testDirectEnquiriesToName(self):

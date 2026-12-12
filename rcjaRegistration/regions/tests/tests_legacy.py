@@ -86,12 +86,12 @@ class TestStateMethods(TestCase):
         self.assertEqual('NSW', state2.abbreviation)
 
     def testTypeGlobal_otherGlobalState(self):
-        self.state1.typeGlobal = True
+        self.state1.typeCountryWide = True
         self.state1.save()
-        self.assertEqual(self.state1.typeGlobal, True)
+        self.assertEqual(self.state1.typeCountryWide, True)
 
-        self.state2.typeGlobal = True
+        self.state2.typeCountryWide = True
         self.state2.save()
-        self.assertEqual(self.state2.typeGlobal, True)
+        self.assertEqual(self.state2.typeCountryWide, True)
         self.state1.refresh_from_db()
-        self.assertEqual(self.state1.typeGlobal, False)
+        self.assertEqual(self.state1.typeCountryWide, False)

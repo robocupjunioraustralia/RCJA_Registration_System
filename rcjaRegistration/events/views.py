@@ -64,8 +64,8 @@ def dashboard(request):
 
     # Filter open and future events by state
     if request.method == 'GET' and not 'viewAll' in request.GET:
-        openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(globalEvent=True) | Q(state__typeGlobal=True))
-        futureEvents = futureEvents.filter(Q(state=currentState) | Q(globalEvent=True) | Q(state__typeGlobal=True))
+        openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
+        futureEvents = futureEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
 
     # Split competitions and workshops
     openForRegistrationCompetitions = openForRegistrationEvents.filter(eventType='competition')
