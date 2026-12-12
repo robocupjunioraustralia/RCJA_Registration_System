@@ -62,6 +62,7 @@ class User(SaveDeleteMixin, AbstractUser):
 
     # Additional fields
     mobileNumber = models.CharField('Mobile number', max_length=12, null=True, blank=True, validators=[RegexValidator(regex=r"^[0-9a-zA-Z \-\_\(\)\+]*$", message="Contains character that isn't allowed. Allowed characters are a-z, A-Z, 0-9, -_()+ and space.")])
+    homeCountry = models.ForeignKey('regions.Country', verbose_name='Home country', on_delete=models.PROTECT, null=True, blank=True)
     homeState = models.ForeignKey('regions.State', verbose_name='Home state', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True})
     homeRegion = models.ForeignKey('regions.Region', verbose_name='Home region', on_delete=models.PROTECT, null=True, blank=True)
 
@@ -69,6 +70,7 @@ class User(SaveDeleteMixin, AbstractUser):
     currentlySelectedSchool = models.ForeignKey('schools.School', verbose_name='Currently selected school', on_delete=models.SET_NULL, null=True, blank=True, editable=False)
     currentlySelectedAdminYear = models.PositiveIntegerField('Currently selected admin year', null=True, blank=True, editable=False)
     currentlySelectedAdminState = models.ForeignKey('regions.State', verbose_name='Currently selected admin state', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
+    currentlySelectedAdminCountry = models.ForeignKey('regions.Country', verbose_name='Currently selected admin country', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
     associationPromptShown = models.BooleanField('Association prompt shown', default=False, editable=False)
     adminChangelogVersionShown = models.PositiveIntegerField('Changelog version shown', editable=False, default=0)
     ADMIN_CHANGELOG_CURRENT_VERSION = 9

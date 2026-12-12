@@ -2,6 +2,7 @@ from django.db import models
 from common.models import SaveDeleteMixin
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -16,7 +17,21 @@ PARTICIPANT_DEED_BLEACH_TAGS = ['p', 'b', 'i', 'u', 'em', 'strong', 'a', 'br', '
 
 # **********MODELS**********
 
+class Country(models.Model):
+    name = models.CharField('Name', max_length=100, unique=True)
+    alphaCode = models.CharField('Country code', max_length=3, unique=True, validators=[RegexValidator(regex=r'^[A-Z]{3}$', message='Enter a three-letter uppercase country code.')])
+    associationMembershipEnabled = models.BooleanField('Association membership enabled', default=False)
+
+    class Meta:
+        verbose_name = 'Country'
+        verbose_name_plural = 'Countries'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
 class State(SaveDeleteMixin, models.Model):
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -121,6 +136,7 @@ class State(SaveDeleteMixin, models.Model):
 
 class Region(models.Model):
     # Foreign keys
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
     state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True}, help_text='Leave blank for a global region. Global regions are only editable by global administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)

@@ -16,6 +16,7 @@ from rcjaRegistration.storageBackends import PrivateMediaStorage
 # **********MODELS**********
 
 class MentorEventFileType(models.Model):
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)

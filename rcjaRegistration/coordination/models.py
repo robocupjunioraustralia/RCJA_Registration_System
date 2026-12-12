@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 
 class Coordinator(SaveDeleteMixin, models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.CASCADE)
     state = models.ForeignKey('regions.state', verbose_name='State', on_delete=models.CASCADE, null=True, blank=True) # Don't restrict to registration states to allow delegation of website administration
     # Creation and update time
