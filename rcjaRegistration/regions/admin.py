@@ -2,7 +2,7 @@ from django.contrib import admin
 from common.adminMixins import ExportCSVMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermissionLevel
 
-from .models import State, Region
+from .models import Country, State, Region
 from events.models import Event, Division, Venue
 from schools.models import School
 
@@ -17,6 +17,25 @@ class CoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularIn
     show_change_link = True
     autocomplete_fields = [
         'user',
+    ]
+
+@admin.register(Country)
+class CountryAdmin(admin.ModelAdmin, ExportCSVMixin):
+    list_display = [
+        '__str__',
+        'alphaCode',
+    ]
+    search_fields = [
+        'name',
+        'alphaCode'
+    ]
+    actions = [
+        'export_as_csv'
+    ]
+    exportFields = [
+        'pk',
+        'name',
+        'alphaCode'
     ]
 
 @admin.register(State)
