@@ -1,35 +1,35 @@
 {% load widget_tweaks %}
 <div class = "ui segment">
-    <h4 class="ui dividing header">Student {{forloop.counter}}</h4>
-    {% if studentform.errors or studentform.non_field_errors %}
-      <div class="ui message left-aligned-text">
-          <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
-          {{ studentform.non_field_errors }}
-          <ul>
-          {% for field in studentform %}
-            {% if field.errors %}
-              <li>{{ field.label }}: {{ field.errors|striptags }}</li>
-            {% endif %}
-          {% endfor %}
-          </ul>
+  <h4 class="ui dividing header">Student {{forloop.counter}}</h4>
+  {% if studentform.errors or studentform.non_field_errors %}
+    <div class="ui message left-aligned-text">
+        <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+        {{ studentform.non_field_errors }}
+        <ul>
+        {% for field in studentform %}
+          {% if field.errors %}
+            <li>{{ field.label }}: {{ field.errors|striptags }}</li>
+          {% endif %}
+        {% endfor %}
+        </ul>
 
-      </div>
-    {% endif %}
-    {% if formset.can_delete %}
-    <div class = "two fields">
-    {% else %}
-    <div class = "one field">
-    {% endif %}
+    </div>
+  {% endif %}
+  {{studentform.id}}
+  {% if formset.can_delete %}
+  <div class = "two fields">
+  {% else %}
+  <div class = "one field">
+  {% endif %}
     <div class="field"> 
-      {{studentform.name.label_tag}}
+      <p id="__prefix__-name"></p>
       {{studentform.name}}
-      {{studentform.id}}
     </div>
     {% if formset.can_delete %}
     <div class="field">
-        <label> Remove this student?</label>
-          {{studentform.DELETE}} <span>This will delete this student from the team record</span>
-      </div>
+      <label> Remove this student?</label>
+        {{studentform.DELETE}} <span>This will delete this student from the team record</span>
+    </div>
     {% endif %}
   </div>
 </div>

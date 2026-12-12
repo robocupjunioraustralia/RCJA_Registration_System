@@ -32,7 +32,7 @@ class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCS
         "pk",
         "firstName",
         "lastName",
-        "yearLevel",
+        "graduationYear",
         "gender",
     ]
 

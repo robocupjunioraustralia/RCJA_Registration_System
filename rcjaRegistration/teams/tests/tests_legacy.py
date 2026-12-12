@@ -130,16 +130,10 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, 'Teams/ attendees cannot be created for this event type', status_code=403)
 
-    # This test needs to be a POST request to properly test max team members submission - see issue #368
-    # Test fails due to dynamic formsets
-    def testMaxSubmissionNumber(self): #TODO
-        response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response,'First name', self.newEvent.maxMembersPerTeam)
-
     def testWorkingTeamCreate(self):
         numberTeams = Team.objects.count()
-        numberStudents = Student.objects.count()
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
+        numberTeamParticipations = TeamParticipation.objects.count()
         payload = {
             'form-TOTAL_FORMS':1,
             "form-INITIAL_FORMS":0,
@@ -149,22 +143,22 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
             "division":self.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-id":self.student1.pk,
         }
         response = self.client.post(reverse('teams:create',kwargs={'eventID':self.newEvent.id}),data=payload,follow=False)
+        print(response.content)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/events/{self.newEvent.id}")
         self.assertEqual(Team.objects.count(), numberTeams+1)
-        self.assertEqual(Student.objects.count(), numberStudents+1)
+        self.assertEqual(TeamParticipation.objects.count(), numberTeamParticipations+1)
 
     def testWorkingTeamCreate_addAnother(self):
         numberTeams = Team.objects.count()
-        numberStudents = Student.objects.count()
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
+        numberTeamParticipations = TeamParticipation.objects.count()
         payload = {
-            'form-TOTAL_FORMS':1,
+            'form-TOTAL_FORMS':2,
             "form-INITIAL_FORMS":0,
             "form-MIN_NUM_FORMS":1,
             "form-MAX_NUM_FORMS":self.newEvent.maxMembersPerTeam,
@@ -173,20 +167,18 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
             'add_text': 'blah',
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-id":self.student1.pk,
+            "form-1-id":self.student2.pk,
         }
         response = self.client.post(reverse('teams:create', kwargs={'eventID':self.newEvent.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/teams/create/{self.newEvent.id}")
         self.assertEqual(Team.objects.count(), numberTeams+1)
-        self.assertEqual(Student.objects.count(), numberStudents+1)
+        self.assertEqual(TeamParticipation.objects.count(), numberTeamParticipations+2)
 
-    def testInvalidTeamCreate_badStudent(self):
+    def testInvalidTeamCreate_badStudentNonexistant(self):
         numberTeams = Team.objects.count()
-        numberStudents = Student.objects.count()
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', mentorUser = self.user)
         payload = {
             'form-TOTAL_FORMS':1,
             "form-INITIAL_FORMS":0,
@@ -196,17 +188,35 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
             "division":self.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"test",
-            "form-0-gender":"male"
+            "form-0-name": self.student1.firstName + " " + self.student1.lastName,
+            "form-0-id": 50147,
+        }
+        response = self.client.post(reverse('teams:create',kwargs={'eventID':self.newEvent.id}),data=payload)
+
+        self.assertContains(response, "The student you selected is not valid.")
+
+        self.assertEqual(Team.objects.count(), numberTeams)
+
+    def testInvalidTeamCreate_badStudentNotMine(self):
+        numberTeams = Team.objects.count()
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
+        payload = {
+            'form-TOTAL_FORMS':1,
+            "form-INITIAL_FORMS":0,
+            "form-MIN_NUM_FORMS":1,
+            "form-MAX_NUM_FORMS":self.newEvent.maxMembersPerTeam,
+            "name":"test team",
+            "division":self.division.id,
+            'hardwarePlatform': self.hardware.id,
+            'softwarePlatform': self.software.id,
+            "form-0-name": self.student1.firstName + " " + self.student1.lastName,
+            "form-0-id": 50147,
         }
         response = self.client.post(reverse('teams:create',kwargs={'eventID':self.newEvent.id}),data=payload)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Year level: Enter a whole number.")
+        self.assertContains(response, "The student you selected is not valid.")
 
         self.assertEqual(Team.objects.count(), numberTeams)
-        self.assertEqual(Student.objects.count(), numberStudents)
 
     def testInvalidTeamCreate_existingName(self):
         Team.objects.create(event=self.newEvent, mentorUser=self.user, name='Test', division=self.division)
@@ -411,6 +421,8 @@ class TestTeamEdit(TestCase):
         self.assertContains(response, 'Registration has closed for this event', status_code=403)
 
     def testAddStudentSucceeds(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
+
         existingStudents = self.newEventTeam.teamparticipation_set.count()
         payload = {
             'form-TOTAL_FORMS':1,
@@ -422,19 +434,18 @@ class TestTeamEdit(TestCase):
             "school":self.newSchool.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"First 1",
-            "form-0-lastName":"Last 1",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male",
+            "form-0-id": self.student1.pk
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/teams/{self.newEventTeam.id}")
 
         self.assertEqual(self.newEventTeam.teamparticipation_set.count(), existingStudents+1)
-        self.assertEqual(Student.objects.get(firstName="First 1").firstName, "First 1")
+        self.assertTrue(TeamParticipation.objects.filter(team=self.newEventTeam, student=self.student1).exists())
 
     def testAdd2StudentsSucceeds(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool, mentorUser = self.user)
         existingTeamMembers = self.newEventTeam.teamparticipation_set.count()
         payload = {
             'form-TOTAL_FORMS':2,
@@ -446,22 +457,16 @@ class TestTeamEdit(TestCase):
             "school":self.newSchool.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"First 1",
-            "form-0-lastName":"Last 1",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male",
-            "form-1-firstName":"First 2",
-            "form-1-lastName":"Last 2",
-            "form-1-yearLevel":"1",
-            "form-1-gender":"male",
+            "form-0-id":self.student1.pk,
+            "form-1-id":self.student2.pk,
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/teams/{self.newEventTeam.id}")
 
         self.assertEqual(self.newEventTeam.teamparticipation_set.count(), existingTeamMembers+2)
-        self.assertEqual(Student.objects.get(firstName="First 1").firstName, "First 1")
-        self.assertEqual(Student.objects.get(firstName="First 2").firstName, "First 2")
+        self.assertTrue(TeamParticipation.objects.filter(student = self.student1, team = self.newEventTeam).exists())
+        self.assertTrue(TeamParticipation.objects.filter(student = self.student2, team = self.newEventTeam).exists())
 
     def testAdd3StudentsFails(self):
         existingStudents = self.newEventTeam.teamparticipation_set.count()
@@ -496,10 +501,41 @@ class TestTeamEdit(TestCase):
         self.assertRaises(Student.DoesNotExist, lambda: Student.objects.get(firstName="First 1"))
 
     def testAddStudentOverLimitIgnored_editedTotal(self):
-        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=2028, gender='male')
-        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=2028, gender='male')
-        self.newStudent1 = Student.objects.create(firstName='New 1', lastName='Last 1', graduationYear=2028, gender='male')
-        self.newStudent2 = Student.objects.create(firstName='New 2', lastName='Last 2', graduationYear=2028, gender='male')
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.newStudent1 = Student.objects.create(firstName='New 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.newStudent2 = Student.objects.create(firstName='New 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool)
+        TeamParticipation.objects.create(student = self.student1, team = self.newEventTeam)
+        TeamParticipation.objects.create(student = self.student2, team = self.newEventTeam)
+        existingStudents = self.newEventTeam.teamparticipation_set.count()
+        payload = {
+            'form-TOTAL_FORMS':2,
+            "form-INITIAL_FORMS":1,
+            "form-MIN_NUM_FORMS":0,
+            "form-MAX_NUM_FORMS":self.newEvent.maxMembersPerTeam,
+            "name":"test team",
+            "division":self.division.id,
+            "school":self.newSchool.id,
+            'hardwarePlatform': self.hardware.id,
+            'softwarePlatform': self.software.id,
+            "form-0-id": self.student1.id,
+            "form-1-id": self.student2.id,
+            "form-2-id": self.newStudent1.id,
+        }
+        response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
+        self.assertEqual(response.status_code, 200)
+        
+        self.assertEqual(self.newEventTeam.teamparticipation_set.count(), existingStudents)
+        self.assertEqual(1, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.student1).count())
+        self.assertEqual(1, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.student2).count())
+        self.assertEqual(0, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.newStudent1).count())
+
+
+    def testAddStudentOverLimitIgnored_initialNotInPost(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.newStudent1 = Student.objects.create(firstName='New 1', lastName='Last 1', graduationYear=self.year, gender='male', school = self.newSchool)
+        self.newStudent2 = Student.objects.create(firstName='New 2', lastName='Last 2', graduationYear=self.year, gender='male', school = self.newSchool)
         TeamParticipation.objects.create(student = self.student1, team = self.newEventTeam)
         TeamParticipation.objects.create(student = self.student2, team = self.newEventTeam)
         existingStudents = self.newEventTeam.teamparticipation_set.count()
@@ -514,24 +550,21 @@ class TestTeamEdit(TestCase):
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
             "form-0-id": self.newStudent1.id,
-            "form-0-name":"New 1 Last 1",
             "form-1-id": self.newStudent2.id,
-            "form-1-name":"New 3 Last 3",
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f"/teams/{self.newEventTeam.id}")
-
+        self.assertEqual(response.status_code, 200)
+        
         self.assertEqual(self.newEventTeam.teamparticipation_set.count(), existingStudents)
-        self.assertEqual(1, TeamParticipation.objects.count(team=self.newEventTeam, student = self.student1))
-        self.assertEqual(1, TeamParticipation.objects.count(team=self.newEventTeam, student = self.student2))
-        self.assertEqual(0, TeamParticipation.objects.count(team=self.newEventTeam, student = self.newStudent1))
-        self.assertEqual(0, TeamParticipation.objects.count(team=self.newEventTeam, student = self.newStudent2))
+        self.assertEqual(1, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.student1).count())
+        self.assertEqual(1, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.student2).count())
+        self.assertEqual(0, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.newStudent1).count())
+        self.assertEqual(0, TeamParticipation.objects.filter(team=self.newEventTeam, student = self.newStudent2).count())
 
     def testAddStudentOverLimitFails(self):
-        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=2028, gender='male')
-        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=2028, gender='male')
-        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=2028, gender='male')
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male')
+        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=self.year, gender='male')
         TeamParticipation.objects.create(student = self.student1, team = self.newEventTeam)
         TeamParticipation.objects.create(student = self.student2, team = self.newEventTeam)
         existingStudents = self.newEventTeam.teamparticipation_set.count()
@@ -546,11 +579,8 @@ class TestTeamEdit(TestCase):
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
             "form-0-id": self.student1.id,
-            "form-0-name":"First 1 Last 1",
             "form-1-id": self.student2.id,
-            "form-1-name":"First 2 Last 2",
             "form-2-id": self.student3.id,
-            "form-2-name":"First 3 Last 3",
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(response.status_code, 200)
@@ -559,10 +589,10 @@ class TestTeamEdit(TestCase):
         self.assertEqual(self.newEventTeam.teamparticipation_set.count(), existingStudents)
         self.assertEqual(Student.objects.get(firstName="First 1").firstName, "First 1")
         self.assertEqual(Student.objects.get(firstName="First 2").firstName, "First 2")
-        self.assertRaises(TeamParticipation.DoesNotExist, lambda: Student.objects.get(firstName="New 1"))
-        self.assertRaises(Student.DoesNotExist, lambda: Student.objects.get(firstName="First 3"))
+        self.assertRaises(TeamParticipation.DoesNotExist, lambda: TeamParticipation.objects.get(student=self.student3, team=self.newEventTeam))
 
     def testMissingManagementFormData(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
         payload = {
             'form-TOTAL_FORMS':1,
             "form-MIN_NUM_FORMS":1,
@@ -572,16 +602,14 @@ class TestTeamEdit(TestCase):
             "school":self.newSchool.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"teststringhere",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-id": self.student1.pk
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'ManagementForm data is missing or has been tampered with')
 
     def testMissingManagementFormData_invalidForm(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
         payload = {
             'form-TOTAL_FORMS':1,
             "form-MIN_NUM_FORMS":1,
@@ -591,16 +619,14 @@ class TestTeamEdit(TestCase):
             "school":self.newSchool.id,
             'hardwarePlatform': 'string',
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"teststringhere",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"1",
-            "form-0-gender":"male"
+            "form-0-id": self.student1.pk
         }
         response = self.client.post(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'ManagementForm data is missing or has been tampered with')
 
     def testEditStudentWithInvalidFails(self):
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male', school=self.newSchool)
         payload = {
             'form-TOTAL_FORMS':1,
             "form-INITIAL_FORMS":0,
@@ -610,14 +636,11 @@ class TestTeamEdit(TestCase):
             "division":self.division.id,
             'hardwarePlatform': self.hardware.id,
             'softwarePlatform': self.software.id,
-            "form-0-firstName":"test2",
-            "form-0-lastName":"test",
-            "form-0-yearLevel":"test",
-            "form-0-gender":"male"
+            "form-0-id": 50417
         }
         response = self.client.post(reverse('teams:edit',kwargs={'teamID':self.newEventTeam.id}),data=payload)
         self.assertEqual(200, response.status_code)
-        self.assertContains(response, "Year level: Enter a whole number.")
+        self.assertContains(response, "The student you selected is not valid.")
 
 def newCommonSetUp(self):
         self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
@@ -1037,9 +1060,9 @@ class TestCopyTeam(TestCase):
     def setUp(self):
         newCommonSetUp(self)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=2028, gender='male')
-        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=2028, gender='male')
-        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=2028, gender='male')
+        self.student1 = Student.objects.create(firstName='First 1', lastName='Last 1', graduationYear=self.year, gender='male')
+        self.student2 = Student.objects.create(firstName='First 2', lastName='Last 2', graduationYear=self.year, gender='male')
+        self.student3 = Student.objects.create(firstName='First 3', lastName='Last 3', graduationYear=self.year, gender='male')
         TeamParticipation.objects.create(student = self.student1, team = self.newEventTeam)
         TeamParticipation.objects.create(student = self.student2, team = self.newEventTeam)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
@@ -1594,7 +1617,7 @@ class TestTeamCreationFormValidation_School(TestCase):
         }
         response = self.client.post(reverse('teams:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please submit at least 1 form.")
+        self.assertContains(response, "Please submit at least 1 student.")
         self.assertEqual(Team.objects.filter(school=self.schoolAssertValue).count(), 1)
 
     def testInValidCreate_schoolEventMax(self):

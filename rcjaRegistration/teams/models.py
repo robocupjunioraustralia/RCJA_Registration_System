@@ -155,6 +155,8 @@ class Team(BaseEventAttendance):
     def __str__(self):
         return f"{self.name} ({self.event.name} {self.event.year})"
 
+
+
     # *****CSV export methods*****
 
     # *****Email methods*****
@@ -193,6 +195,16 @@ class TeamParticipation(SaveDeleteMixin, models.Model):
                 return studentNumber
             studentNumber += 1
 
+    def yearLevel(self) -> str:
+        year = self.team.event.year.year - self.student.graduationYear.year + 12
+        if year > 12:
+            return "Graduated"
+        if year == 0:
+            return "Prep"
+        if year < 0:
+            return "Before school"
+        return str(year)
+
     # List of all csv headers for instance of this model
     def csvHeaders(self):
         studentNumber = self.getStudentNumber()
@@ -210,6 +222,6 @@ class TeamParticipation(SaveDeleteMixin, models.Model):
         return {
             f'Member {studentNumber} First Name': self.student.firstName,
             f'Member {studentNumber} Last Name': self.student.lastName,
-            f'Member {studentNumber} Year Level': self.student.yearLevel(),
+            f'Member {studentNumber} Year Level': self.yearLevel(),
             f'Member {studentNumber} Gender': self.student.student.get_gender_display(),
         }

@@ -72,7 +72,7 @@ class Student(Person):
         verbose_name="Mentor",
         on_delete=models.PROTECT,
     )
-    graduationYear = models.PositiveIntegerField("Year 12 Graduation Year")
+    graduationYear = models.ForeignKey('events.Year', verbose_name='Graduation Year', on_delete=models.PROTECT)
 
     # *****Meta and clean*****
     class Meta:
@@ -95,15 +95,6 @@ class Student(Person):
     def __str__(self):
         return f"{self.firstName} {self.lastName}"
 
-    def yearLevel(self) -> str:
-        year = datetime.datetime.now().year - self.graduationYear + 12
-        if year > 12:
-            return "Graduated"
-        if year == 0:
-            return "Prep"
-        if year < 0:
-            return "Before school"
-        return str(year)
 
     def canAccess(self, user) -> bool:
         if user.currentlySelectedSchool:
@@ -116,6 +107,16 @@ class Student(Person):
                 return False
 
         return True
+
+    def yearLevel(self) -> str:
+        year = datetime.datetime.now().year - self.graduationYear.year + 12
+        if year > 12:
+            return "Graduated"
+        if year == 0:
+            return "Prep"
+        if year < 0:
+            return "Before school"
+        return str(year)
 
     # *****CSV export methods*****
     """

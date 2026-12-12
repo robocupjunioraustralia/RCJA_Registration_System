@@ -187,14 +187,16 @@
     
     let newForm = emptyForm[0].cloneNode(true)
     let formRegex = RegExp(`form-(\\d){1}-`,'g')
-
-    formNum++
-    newForm.querySelector("#id_form-__prefix__-name").setAttribute('value', student.name)
+    console.log(formNum)
+    newForm.querySelector("#__prefix__-name").textContent= student.name
     newForm.querySelector("#id_form-__prefix__-id").value = student.id
-    newForm.querySelector("h4").textContent = "Student "+(formNum)
     newForm.innerHTML = newForm.innerHTML.replace(/__prefix__/g, formNum)
     container.append(newForm.childNodes[1])
-    totalForms.setAttribute('value', `${formNum}`)
+    formNum++
+    console.log(formNum)
+    console.log(newForm.querySelector(".ui dividing header"))
+    //.textContent = "Student "+(formNum)
+    totalForms.setAttribute('value', formNum)
 
     if ($('#id_form-TOTAL_FORMS').val() >= $('#id_form-MAX_NUM_FORMS').val()) {
       searchInput.hidden=true

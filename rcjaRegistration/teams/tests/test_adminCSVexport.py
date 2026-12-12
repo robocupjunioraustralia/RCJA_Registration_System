@@ -15,7 +15,7 @@ class TestAdminCSVExport_Team(TestCase):
         createEvents(cls)
         createTeams(cls)
         createQuestionsAndResponses(cls)
-        student = Student.objects.create(firstName="John", lastName="Smith", graduationYear=2024, gender="other")
+        student = Student.objects.create(firstName="John", lastName="Smith", graduationYear=cls.year, gender="other")
         TeamParticipation.objects.create(team=cls.state1_event1_team1, student = student)
 
     def setUp(self):
@@ -48,7 +48,7 @@ class TestAdminCSVExport_Team(TestCase):
         self.assertContains(response, 'Division 3')
         self.assertContains(response, 'John')
         self.assertContains(response, 'Smith')
-        self.assertContains(response, '5')
+        self.assertContains(response, ',12,')
         self.assertContains(response, 'Other')
         #self.assertContains(response, 'True')
         #self.assertContains(response, 'False')
