@@ -5,7 +5,8 @@ from django.http import HttpRequest
 
 from regions.models import State,Region
 from schools.models import School, SchoolAdministrator
-from teams.models import Team, Student
+from teams.models import Team, TeamParticipation
+from students.models import Student
 from events.models import Event, Division, Year, AvailableDivision, Venue
 from users.models import User
 from coordination.models import Coordinator
@@ -116,10 +117,12 @@ def commonSetUp(obj):
     )
     obj.oldEventWithTeams.divisions.add(obj.division)
     obj.oldeventTeam = Team.objects.create(event=obj.oldEventWithTeams, division=obj.division, school=obj.newSchool, mentorUser=obj.user, name='test')
-    obj.oldTeamStudent = Student.objects.create(team=obj.oldeventTeam,firstName='test',lastName='old',yearLevel=1,gender='male')
+    obj.oldTeamStudent = Student.objects.create(firstName='test',lastName='old',graduationYear=obj.year,gender='male')
+    TeamParticipation.objects.create(team = obj.oldeventTeam, student = obj.oldTeamStudent)
 
     obj.newEventTeam = Team.objects.create(event=obj.newEvent, division=obj.division, school=obj.newSchool, mentorUser=obj.user, name='test new team')
-    obj.newTeamStudent = Student.objects.create(team=obj.newEventTeam,firstName='test',lastName='new',yearLevel=1,gender='male')
+    obj.newTeamStudent = Student.objects.create(firstName='test',lastName='new',graduationYear=obj.year,gender='male')
+    TeamParticipation.objects.create(team = obj.newEventTeam, student = obj.newTeamStudent)
 
     obj.invoiceSettings = InvoiceGlobalSettings.objects.create(
         invoiceFromName='From Name',
@@ -1466,10 +1469,13 @@ class TestSummaryPage(TestCase):
         # self.oldeventTeam = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='test')
         # self.oldTeamStudent.objects.create = Student(team=self.oldeventTeam,firstName='test',lastName='old',yearLevel=1,gender='male')
         self.oldeventTeam2 = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='second')
-        Student.objects.create(team=self.oldeventTeam2,firstName='Second1',lastName='Second1',yearLevel=1,gender='female')
+        second = Student.objects.create(firstName='Second1',lastName='Second1',graduationYear=self.year,gender='female')
+        TeamParticipation.objects.create(team = self.oldeventTeam2, student = second)
         self.oldeventTeam3 = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='third')
-        Student.objects.create(team=self.oldeventTeam3,firstName='Third1',lastName='Third1',yearLevel=1,gender='male')
-        Student.objects.create(team=self.oldeventTeam3,firstName='Third2',lastName='Third2',yearLevel=1,gender='other')
+        third1 = Student.objects.create(firstName='Third1',lastName='Third1',graduationYear=self.year, gender='male')
+        TeamParticipation.objects.create(team = self.oldeventTeam3, student = third1)
+        third2 = Student.objects.create(firstName='Third2',lastName='Third2',graduationYear=self.year, gender='other')
+        TeamParticipation.objects.create(team = self.oldeventTeam3, student = third2)
 
         self.venue = Venue.objects.create(name='Venue 1', state=self.newState)
         self.oldEvent.venue = self.venue
