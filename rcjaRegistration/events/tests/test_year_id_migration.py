@@ -113,3 +113,39 @@ class YearIdMigrationTests(TransactionTestCase):
 
         self.assertEqual(year_model.objects.get(year=2025).id, 42)
         year_model.objects.filter(year=2025).update(id=None)
+
+    def test_primary_key_transition_preserves_data_and_advances_sequence(self):
+        year_model = self.old_apps.get_model('events', 'Year')
+        state_model = self.old_apps.get_model('regions', 'State')
+        user_model = self.old_apps.get_model('users', 'User')
+        event_model = self.old_apps.get_model('events', 'Event')
+        year_model.objects.create(year=2025)
+        year_model.objects.create(year=2026)
+        state = state_model.objects.create(name='Victoria', abbreviation='VIC')
+        user = user_model.objects.create(email='migration@example.com', currentlySelectedAdminYear=2025)
+        event = event_model.objects.create(name='Event', eventType='competition', state=state, year=2025, directEnquiriesTo_id=user.pk)
+
+        targets = [
+            ('events', '0035_alter_event_year_alter_year_id_alter_year_year'),
+            ('regions', '0008_participation_deeds'),
+            ('users', '0009_alter_user_currentlyselectedadminyear'),
+        ]
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets)
+        new_apps = executor.loader.project_state(targets).apps
+        new_year_model = new_apps.get_model('events', 'Year')
+        migrated_year = new_year_model.objects.get(year=2025)
+        self.assertEqual(new_apps.get_model('events', 'Event').objects.get(pk=event.pk).year_id, migrated_year.pk)
+        self.assertEqual(new_apps.get_model('users', 'User').objects.get(pk=user.pk).currentlySelectedAdminYear, 2025)
+        self.assertGreater(new_year_model.objects.create(year=2027).pk, max(new_year_model.objects.get(year=2025).pk, new_year_model.objects.get(year=2026).pk))
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        self.assertEqual(old_apps.get_model('events', 'Event').objects.get(pk=event.pk).year, 2025)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets)
+        reapplied_apps = executor.loader.project_state(targets).apps
+        reapplied_year = reapplied_apps.get_model('events', 'Year')
+        self.assertGreater(reapplied_year.objects.create(year=2028).pk, reapplied_year.objects.get(year=2027).pk)
