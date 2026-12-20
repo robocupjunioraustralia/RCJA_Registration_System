@@ -51,8 +51,9 @@ def getSummaryForm(request):
     class SummaryRequestForm(forms.Form):
         states = [(state.pk, state.name) for state in request.user.adminViewableStates()]
         states.insert(0, ('', '---------'))
-        
-        years = [(year.year, year.year) for year in Year.objects.all()]
+
+        # TODO: Permissions check on year
+        years = [(year, year) for year in Year.objects.order_by('-year').values_list('year', flat=True).distinct()]
 
         state = forms.TypedChoiceField(choices=states, coerce=int)
         year = forms.TypedChoiceField(choices=years, coerce=int)
@@ -70,7 +71,7 @@ def getAdminEventsForm(request):
                 output['state'] = request.user.currentlySelectedAdminState
 
             if request.user.currentlySelectedAdminYear:
-                output['year'] = request.user.currentlySelectedAdminYear
+                output['year__year'] = request.user.currentlySelectedAdminYear
 
             return output
 

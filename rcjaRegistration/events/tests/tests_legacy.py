@@ -1570,6 +1570,16 @@ class TestSummaryPage(TestCase):
         response = self.client.get(url, follow=True)
         self.assertContains(response, "Victoria Activity Summary Report 2019")
 
+    def testDuplicateCalendarYearsHaveOneChoiceAndDoNotBreakReport(self):
+        other_country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Year.objects.create(country=other_country, year=self.year.year)
+
+        response = self.client.get(reverse('events:summaryReport'), {'state': self.newState.pk, 'year': self.year.year})
+
+        self.assertContains(response, 'test old not reg')
+        self.assertEqual(response.context['year'], self.year.year)
+        self.assertEqual(list(response.context['form'].fields['year'].choices), [(self.year.year, self.year.year)])
+
     def testCorrectNumberOfEventsForMainState(self):
         url = reverse('events:summaryReport') + self.createGetQuery('Victoria', 2019)
         response = self.client.get(url, follow=True)

@@ -89,6 +89,14 @@ class Test_response_setCurrentAdminYear(TestCase):
     def setUp(self):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)
 
+    def testAdminHeaderListsEachCalendarYearOnce(self):
+        other_country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Year.objects.create(country=other_country, year=self.year.year)
+
+        response = self.client.get(reverse('admin:index'))
+        url = reverse('users:setCurrentAdminYear', kwargs={'year': self.year.year})
+        self.assertContains(response, f'<option value="{url}">{self.year.year}</option>', count=1, html=True)
+
     def testSuccess(self):
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, None)
 
@@ -97,7 +105,7 @@ class Test_response_setCurrentAdminYear(TestCase):
 
         # Check updated
         self.user_state1_fullcoordinator.refresh_from_db()
-        self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, self.year)
+        self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, self.year.year)
 
     def testRedirectNoReferer(self):
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, None)
@@ -124,9 +132,9 @@ class Test_response_setCurrentAdminYear(TestCase):
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, None)
 
     def testNoneSuccess(self):
-        self.user_state1_fullcoordinator.currentlySelectedAdminYear = self.year
+        self.user_state1_fullcoordinator.currentlySelectedAdminYear = self.year.year
         self.user_state1_fullcoordinator.save()
-        self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, self.year)
+        self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, self.year.year)
 
         response = self.client.post(reverse('users:setCurrentAdminYear', kwargs= {'year':0}))
         self.assertEqual(response.status_code, 302)

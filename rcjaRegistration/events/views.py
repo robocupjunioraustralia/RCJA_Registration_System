@@ -13,7 +13,7 @@ from coordination.permissions import checkCoordinatorPermission
 import datetime, csv
 import jwt
 
-from .models import Event, BaseEventAttendance, Year, DivisionCategory, Division
+from .models import Event, BaseEventAttendance, DivisionCategory, Division
 from regions.models import State
 from teams.models import Team, Student
 from schools.models import Campus
@@ -351,7 +351,7 @@ class CreateEditBaseEventAttendance(LoginRequiredMixin, View):
 
 def getEventsForSummary(state, year):
     """ Create list of event dictionaries of all events in state and year """
-    eventList = Event.objects.filter(state = state, year = year).order_by('startDate', 'endDate')
+    eventList = Event.objects.filter(state = state, year__year = year).order_by('startDate', 'endDate')
 
     # Find information for events
     events = []
@@ -453,7 +453,7 @@ def summaryReport(request):
     form = getSummaryForm(request)
     if form.is_valid():
         selected_state = State.objects.get(id = form.cleaned_data["state"])
-        selected_year = Year.objects.get(year = form.cleaned_data["year"])
+        selected_year = form.cleaned_data["year"]
         events = getEventsForSummary(selected_state, selected_year)
     else:
         events = []

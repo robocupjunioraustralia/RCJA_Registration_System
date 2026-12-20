@@ -675,9 +675,13 @@ class Test_selectedFilterQueryset(TestCase):
 
         cls.baseQS = Event.objects.all()
 
+    def setUp(self):
+        ModelAdminTest.stateSelectedFilterLookup = None
+        ModelAdminTest.yearSelectedFilterLookup = None
+
     def testNoLookups(self):
         self.user_state1_super1.currentlySelectedAdminState = self.state1
-        self.user_state1_super1.currentlySelectedAdminYear = self.year2
+        self.user_state1_super1.currentlySelectedAdminYear = self.year2.year
 
         qs = selectedFilterQueryset(ModelAdminTest, self.baseQS, self.user_state1_super1)
 
@@ -700,7 +704,7 @@ class Test_selectedFilterQueryset(TestCase):
         self.assertQuerySetEqual(Event.objects.filter(state=self.state1), qs, ordered=False)
 
     def testYearLookup(self):
-        self.user_state1_super1.currentlySelectedAdminYear = self.year2
+        self.user_state1_super1.currentlySelectedAdminYear = self.year2.year
         ModelAdminTest.yearSelectedFilterLookup = 'year'
 
         qs = selectedFilterQueryset(ModelAdminTest, self.baseQS, self.user_state1_super1)

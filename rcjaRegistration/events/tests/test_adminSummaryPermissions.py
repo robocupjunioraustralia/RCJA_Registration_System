@@ -200,6 +200,15 @@ class TestEventAdminSummary_FullCoordinator(AdminSummaryPermissionsBase, TestCas
         self.assertNotContains(response, self.event_choice_label(self.state2_openCompetition))
         self.assertNotContains(response, self.event_choice_label(self.state2_openWorkshop))
 
+    def test_selected_calendar_year_lists_matching_events(self):
+        self.assertNotEqual(self.year.pk, self.year.year)
+        self.user_state1_fullcoordinator.currentlySelectedAdminYear = self.year.year
+        self.user_state1_fullcoordinator.save(update_fields=['currentlySelectedAdminYear'])
+
+        response = self.client.get(self.event_admin_summary_url())
+        self.assertContains(response, self.event_choice_label(self.state1_openCompetition))
+        self.assertNotContains(response, self.event_choice_label(self.state2_openCompetition))
+
     def test_post_allows_own_state_competition(self):
         response = self.post_event_admin_summary(competitions=[self.state1_openCompetition.id])
         self.assertEqual(response.status_code, 200)

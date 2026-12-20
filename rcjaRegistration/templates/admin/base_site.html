@@ -29,7 +29,7 @@
                         <option value="{% url 'users:setCurrentAdminYear' 0 %}">All</option>
             
                         {% for year in years %}
-                            <option value="{% url 'users:setCurrentAdminYear' year.year %}">{{ year }}</option>
+                            <option value="{% url 'users:setCurrentAdminYear' year %}">{{ year }}</option>
                         {% endfor %}
                     </select>
                 </form>
