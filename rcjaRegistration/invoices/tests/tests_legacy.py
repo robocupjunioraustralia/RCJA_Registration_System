@@ -31,7 +31,7 @@ class TestInvoiceGlobalSettings(TestCase):
         self.assertEqual(str(ob1), 'Invoice settings')
 
         obj2 = InvoiceGlobalSettings(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='2', invoiceFromDetails='2')
-        self.assertRaises(ValidationError, obj2.clean)
+        self.assertRaises(ValidationError, obj2.validate_constraints)
 
 def commonSetUp(self):
         self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
