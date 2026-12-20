@@ -37,18 +37,18 @@ import json
 def newCommonSetUp(self):
         self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
         self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
 
         self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1)
         self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state1)
         self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state2)
         self.superUser = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True, is_staff=True, homeState=self.state1)
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state2, region=self.region1)
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state2, region=self.region1)
 
-        self.year = Year.objects.create(year=2020)
+        self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
             year=self.year,
             state=self.state1,
@@ -70,7 +70,7 @@ def newCommonSetUp(self):
         self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
         self.division4 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 4', state=self.state2)
 
-        self.invoiceSettings = InvoiceGlobalSettings.objects.create(
+        self.invoiceSettings = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'),
             invoiceFromName='From Name',
             invoiceFromDetails='Test Details Text',
             invoiceFooterMessage='Test Footer Text',
@@ -84,7 +84,7 @@ def newCommonSetUp(self):
         self.jpegFile = SimpleUploadedFile("jpeg.jpeg", b"file_content", content_type="image/jpeg")
         self.noExtFile = SimpleUploadedFile("noext", b"file_content", content_type="image/jpeg")
 
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
 
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=4)).date())
 
@@ -511,7 +511,7 @@ class Test_MentorEventFilePresignView(Base_Test_MentorEventFileUploadView, TestC
         self.assertEqual(response.status_code, 404)
 
     def testFileTypeNotOnEventReturns404(self):
-        other_file_type = MentorEventFileType.objects.create(name='Other File Type')
+        other_file_type = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Other File Type')
 
         response = self.postPresign(self.validPayload(fileType=other_file_type.id))
 

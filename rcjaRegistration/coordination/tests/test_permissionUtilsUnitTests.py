@@ -671,7 +671,7 @@ class Test_selectedFilterQueryset(TestCase):
         createStates(cls)
         createUsers(cls)
         createEvents(cls)
-        cls.year2 = Year.objects.create(year=2022, displayEventsOnWebsite=True)
+        cls.year2 = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2022, displayEventsOnWebsite=True)
 
         cls.baseQS = Event.objects.all()
 

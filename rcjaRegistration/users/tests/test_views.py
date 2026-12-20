@@ -1,3 +1,4 @@
+from regions.models import Country
 from common.baseTests import createStates, createUsers
 from django.test import TestCase
 from django.core.exceptions import ValidationError
@@ -14,7 +15,7 @@ class Test_LoginRequired(TestCase):
     @classmethod
     def setUpTestData(cls):
         createStates(cls)
-        cls.year = Year.objects.create(year=2021, displayEventsOnWebsite=True)
+        cls.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021, displayEventsOnWebsite=True)
 
     def testsetCurrentAdminYear(self):
         response = self.client.post(reverse('users:setCurrentAdminYear', kwargs= {'year':self.year.year}))
@@ -36,7 +37,7 @@ class Test_StaffRequired(TestCase):
     def setUpTestData(cls):
         createStates(cls)
         createUsers(cls)
-        cls.year = Year.objects.create(year=2021, displayEventsOnWebsite=True)
+        cls.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021, displayEventsOnWebsite=True)
 
     def setUp(self):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_notstaff, password=self.password)
@@ -83,7 +84,7 @@ class Test_response_setCurrentAdminYear(TestCase):
     def setUpTestData(cls):
         createStates(cls)
         createUsers(cls)
-        cls.year = Year.objects.create(year=2021, displayEventsOnWebsite=True)
+        cls.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021, displayEventsOnWebsite=True)
 
     def setUp(self):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)
@@ -150,7 +151,7 @@ class Test_response_setCurrentAdminState(TestCase):
     def setUpTestData(cls):
         createStates(cls)
         createUsers(cls)
-        cls.year = Year.objects.create(year=2021, displayEventsOnWebsite=True)
+        cls.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021, displayEventsOnWebsite=True)
 
     def setUp(self):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)

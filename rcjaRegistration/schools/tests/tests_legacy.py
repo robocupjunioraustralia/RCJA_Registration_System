@@ -25,8 +25,8 @@ def schoolSetUp(self):
     self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
     self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
 
-    self.region1 = Region.objects.create(name='Test Region', description='test desc')
-    self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
+    self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
+    self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
 
 class TestSchoolClean(TestCase):
     email1 = 'user@user.com'
@@ -37,6 +37,7 @@ class TestSchoolClean(TestCase):
 
     def testValidNoPostcode(self):
         school2 = School(
+            country=self.state1.country,
             name='School 2',
             state=self.state1,
             region=self.region1
@@ -46,6 +47,7 @@ class TestSchoolClean(TestCase):
 
     def testValidPostcode(self):
         school2 = School(
+            country=self.state1.country,
             name='School 2',
             state=self.state1,
             region=self.region1,
@@ -56,6 +58,7 @@ class TestSchoolClean(TestCase):
 
     def testNameCaseInsensitive(self):
         school2 = School(
+            country=self.state1.country,
             name='SchoOl 1',
             state=self.state1,
             region=self.region1
@@ -64,6 +67,7 @@ class TestSchoolClean(TestCase):
 
     def testNameNotIndependent(self):
         school2 = School(
+            country=self.state1.country,
             name='IndePendent',
             state=self.state1,
             region=self.region1
@@ -72,6 +76,7 @@ class TestSchoolClean(TestCase):
 
     def testInvalidPostcode(self):
         school2 = School(
+            country=self.state1.country,
             name='School 2',
             state=self.state1,
             region=self.region1,
@@ -81,6 +86,7 @@ class TestSchoolClean(TestCase):
 
     def testTooShortPostcode(self):
         school2 = School(
+            country=self.state1.country,
             name='School 2',
             state=self.state1,
             region=self.region1,
@@ -104,7 +110,7 @@ class TestSchoolModelMethods(TestCase):
 def setupCampusAndAdministrators(self):
     self.campus1 = Campus.objects.create(school=self.school1, name='Campus 1')
     self.admin1 = SchoolAdministrator.objects.create(school=self.school1, campus=self.campus1, user=self.user1)
-    self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
+    self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
 
 class TestCampusClean(TestCase):
     email1 = 'user@user.com'
@@ -361,7 +367,7 @@ class TestSchoolAdministratorForm(TestCase):
 
     def setUp(self):
         schoolSetUp(self)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
         self.campus1 = Campus.objects.create(school=self.school1, name="Campus 1")
         self.campus2 = Campus.objects.create(school=self.school2, name="Campus 2")
 
@@ -464,11 +470,11 @@ class TestCurrentlySelectedSchool(TestCase):
         self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
 
         self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state1, region=self.region1)
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state1, region=self.region1)
 
         self.admin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user1)
 
@@ -558,13 +564,13 @@ class TestCurrentlySelectedSchool(TestCase):
 
 def schoolViewSetup(self):
     self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.region1 = Region.objects.create(name='Region 1',)
+    self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Region 1',)
 
     self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
 
-    self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-    self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-    self.school3 = School.objects.create(name='School 3', state=self.state1, region=self.region1)
+    self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+    self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+    self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state1, region=self.region1)
 
     self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user1)
     self.schoolAdmin2 = SchoolAdministrator.objects.create(school=self.school2, user=self.user1)
@@ -690,8 +696,8 @@ class TestSchoolCreate(TestCase): #TODO update to use new auth model
     def setUp(self):
         self.user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.username, password=self.password)
         self.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
-        self.newRegion = Region.objects.create(name='Test Region',description='test desc')
-        self.newSchool = School.objects.create(name='Melbourne High',state=self.newState,region=self.newRegion)
+        self.newRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region',description='test desc')
+        self.newSchool = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Melbourne High',state=self.newState,region=self.newRegion)
         self.validPayload["school"] = self.newSchool.id
         # self.client.login(request=HttpRequest(), username=self.email, password=self.password)
 
@@ -728,13 +734,13 @@ class TestEditSchoolDetails(TestCase):
         self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
 
         self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state1, region=self.region1)
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state1, region=self.region1)
 
-        self.year = Year.objects.create(year=2020)
+        self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
             year=self.year,
             state=self.state1,
@@ -944,7 +950,7 @@ class TestEditSchoolDetails(TestCase):
 
     def testDeleteCampus_protected(self):
         self.campus1 = Campus.objects.create(school=self.school1, name='test 1')
-        Invoice.objects.create(event=self.event, invoiceToUser=self.user, school=self.school1, campus=self.campus1)
+        Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user, school=self.school1, campus=self.campus1)
         Campus.objects.get(name='test 1')
         self.admin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user)
         self.client.login(request=HttpRequest(), username=self.email, password=self.password)

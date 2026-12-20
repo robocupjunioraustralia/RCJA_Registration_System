@@ -347,6 +347,7 @@ class TestEventDetailsPage_Competition_school(TestCase):
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
@@ -423,6 +424,7 @@ class TestEventDetailsPage_Competition_independent(TestEventDetailsPage_Competit
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
@@ -792,7 +794,7 @@ class TestEventClean(TestCase):
     # Test file upload deadline checking
 
     def testSuccessCleanWithAvailableEventFile(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=4)).date())
         self.availableFileType1.save()
@@ -802,21 +804,21 @@ class TestEventClean(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testUploadDeadlineBeforeRegistrationClose(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.registrationsCloseDate + datetime.timedelta(days=-1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineAfterStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.startDate + datetime.timedelta(days=1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineNoRegistrationCloseOrStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.registrationsOpenDate = None
         self.event.registrationsCloseDate = None
         self.event.startDate = None
@@ -1633,6 +1635,7 @@ class TestAdminSummaryContext(TestCase):
         newSetupEvent(self)
 
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion

@@ -35,8 +35,8 @@ class AuthViewTests(TestCase):
     def setUp(self):
         self.user = user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='admin@test.com', password='admin')
         self.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
-        self.newRegion = Region.objects.create(name='Test Region',description='test desc')
-        self.newSchool = School.objects.create(name='Melbourne High',state=self.newState,region=self.newRegion)
+        self.newRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region',description='test desc')
+        self.newSchool = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Melbourne High',state=self.newState,region=self.newRegion)
         self.validPayload["homeState"] = self.newState.id
         self.validPayload["homeRegion"] = self.newRegion.id
 
@@ -155,8 +155,8 @@ class TestEditDetails(TestCase):
         }
 
         self.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
-        self.newRegion = Region.objects.create(name='Test Region',description='test desc')
-        self.newSchool = School.objects.create(name='Melbourne High',state=self.newState,region=self.newRegion)
+        self.newRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region',description='test desc')
+        self.newSchool = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Melbourne High',state=self.newState,region=self.newRegion)
         self.validPayload["homeState"] = self.newState.id
         self.validPayload["homeRegion"] = self.newRegion.id
 
@@ -275,11 +275,11 @@ class TestUserSave(TestCase):
 
         self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
         self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='New South Wales', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Region 1')
-        self.region2 = Region.objects.create(name='Region 2')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Region 1')
+        self.region2 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Region 2')
 
-        self.school1 = School.objects.create(name='School 1')
-        self.school2 = School.objects.create(name='School 2')
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1')
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2')
 
     def testSaveNoSchools(self):
         self.user.save()
@@ -498,6 +498,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user3.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -519,6 +520,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user2.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user2.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -543,6 +545,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user3.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -564,6 +567,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -580,6 +584,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -593,6 +598,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -610,6 +616,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.state2.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -629,6 +636,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': '',
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -650,6 +658,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state2.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -669,8 +678,8 @@ class TestUserAdminInlinesAndFields(TestCase):
         self.coord1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.coord2 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
 
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user3)
 
     def testCorrectInlines_change_superuser(self):

@@ -234,8 +234,8 @@ def createEvents(self):
         setattr(self, f'availableDivision4_{event}', AvailableDivision.objects.create(event=getattr(self, event), division=self.division4))
 
 def createTeams(self):
-    self.hardwarePlatform = HardwarePlatform.objects.create(name='HW 1')
-    self.softwarePlatform = SoftwarePlatform.objects.create(name='HW 1')
+    self.hardwarePlatform = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='HW 1')
+    self.softwarePlatform = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='HW 1')
 
     self.state1_event1_team1 = Team.objects.create(
         event=self.state1_openCompetition,
@@ -302,22 +302,26 @@ def createWorkshopAttendees(self):
 
 def createInvoices(self):
     self.state1_event1_invoice1 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state1_openCompetition
     )
     self.state2_event1_invoice2 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state2_openCompetition
     )
 
     self.state1_workshopEvent1_invoice1 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state1_openWorkshop
     )
     self.state2_workshopEvent1_invoice2 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state2_openWorkshop
@@ -325,6 +329,7 @@ def createInvoices(self):
 
 def createQuestionsAndResponses(self):
     self.question1 = Question.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         shortTitle='Consent',
         questionText='Do you consent to the terms and conditions?',
         required=False,
@@ -336,6 +341,7 @@ def createQuestionsAndResponses(self):
     )
 
     self.question2 = Question.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         shortTitle='Marketing',
         questionText='Do you consent to receive marketing communications?',
         required=False,

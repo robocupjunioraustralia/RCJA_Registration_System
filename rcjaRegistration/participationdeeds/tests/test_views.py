@@ -733,7 +733,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
 
     def test_unattached_only_group_with_no_participants(self):
         from schools.models import School
-        orphan_school = School.objects.create(name='Orphan School', state=self.state1, region=self.region1)
+        orphan_school = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Orphan School', state=self.state1, region=self.region1)
         self.create_unattached_deed(
             school=orphan_school,
             firstName='OrphanUnattached',

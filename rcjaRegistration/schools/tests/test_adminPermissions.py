@@ -28,6 +28,7 @@ class School_Base:
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
         cls.validPayload['region'] = cls.region1.id
+        cls.validPayload['country'] = cls.state1.country_id
 
 class Test_School_NotStaff(School_Base, Base_Test_NotStaff, TestCase):
     pass

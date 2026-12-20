@@ -331,7 +331,7 @@ class TestUserForm(TestCase):
 
     def test_invalidRegion(self):
         self.extraState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Extra State', abbreviation='ext')
-        self.extraRegion = Region.objects.create(name='Extra Region', state=self.extraState)
+        self.extraRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Extra Region', state=self.extraState)
 
         payload = self.validPayload.copy()
         payload['homeRegion'] = self.extraRegion

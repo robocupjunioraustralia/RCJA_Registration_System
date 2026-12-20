@@ -23,14 +23,14 @@ class TestInvoiceGlobalSettings(TestCase):
         pass
 
     def testStr(self):
-        settingsObj = InvoiceGlobalSettings.objects.create(invoiceFromName='1', invoiceFromDetails='1')
+        settingsObj = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='1', invoiceFromDetails='1')
         self.assertEqual(str(settingsObj), 'Invoice settings')
 
     def testObject1Limit(self):
-        ob1 = InvoiceGlobalSettings.objects.create(invoiceFromName='1', invoiceFromDetails='1')
+        ob1 = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='1', invoiceFromDetails='1')
         self.assertEqual(str(ob1), 'Invoice settings')
 
-        obj2 = InvoiceGlobalSettings(invoiceFromName='2', invoiceFromDetails='2')
+        obj2 = InvoiceGlobalSettings(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='2', invoiceFromDetails='2')
         self.assertRaises(ValidationError, obj2.clean)
 
 def commonSetUp(self):
@@ -47,13 +47,13 @@ def commonSetUp(self):
 
         self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
         self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state1, region=self.region1)
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state1, region=self.region1)
 
-        self.year = Year.objects.create(year=2020)
+        self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
             year=self.year,
             state=self.state1,
@@ -75,6 +75,7 @@ def commonSetUp(self):
         self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
 
         self.invoiceSettings = InvoiceGlobalSettings.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             invoiceFromName='From Name',
             invoiceFromDetails='Test Details Text',
             invoiceFooterMessage='Test Footer Text',
@@ -91,7 +92,7 @@ class TestInvoiceDetailPermissions(TestCase):
         commonSetUp(self)
 
     def testLoginRequired(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
     
         response = self.client.get(url, follow=True)
@@ -102,7 +103,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def testSuccessInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -110,7 +111,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -119,7 +120,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testSuccessSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -128,7 +129,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
@@ -138,7 +139,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testSuccessCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -147,7 +148,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertEqual(response.status_code, 200)     
 
     def testSuccessSuperUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -155,7 +156,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertEqual(response.status_code, 200)    
 
     def testDeniedCoordinator_NotCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
@@ -165,7 +166,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)   
 
     def testDeniedCoordinator_WrongState(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -175,7 +176,7 @@ class TestInvoiceDetailPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator_WrongPermissionLevel(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='schoolmanager')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -195,7 +196,7 @@ class TestInvoiceDetailView(TestCase):
         commonSetUp(self)
 
     def testMentorSetsInvoicedDate_noDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -209,7 +210,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, datetime.datetime.today().date())
 
     def testMentorSetsInvoicedDate_futureDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=10))
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=10))
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -223,7 +224,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, datetime.datetime.today().date())
 
     def testUpdatesTotals(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.invoice.cache_invoiceAmountInclGST_unrounded = 50
         self.invoice.save(skipPrePostSave=True)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -238,7 +239,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertEqual(self.invoice.amountDueInclGST(), 0)
 
     def testDontOverwritePastDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -252,7 +253,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, (datetime.datetime.now() + datetime.timedelta(days=-10)).date())
 
     def testAdminDoesntSetDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -266,7 +267,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, None)
 
     def testInvoiceGlobalSettingsInInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -277,7 +278,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertContains(response, "Test Footer Text")
 
     def testContainsInvoiceToDetails(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -286,7 +287,7 @@ class TestInvoiceDetailView(TestCase):
         self.assertContains(response, self.user1.email)     
 
     def testUsesCorrectTemplate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -309,7 +310,7 @@ class TestPaypalViewPermissions(TestCase):
         self.state1.save()
 
     def testLoginRequired(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
     
@@ -321,7 +322,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def testSuccessInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -330,7 +331,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -340,7 +341,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testSuccessSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
@@ -350,7 +351,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
@@ -361,7 +362,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
@@ -372,7 +373,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)     
 
     def testDeniedSuperUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
@@ -382,7 +383,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)   
 
     def testDeniedCoordinator_NotCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
@@ -393,7 +394,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)   
 
     def testDeniedCoordinator_WrongState(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
@@ -404,7 +405,7 @@ class TestPaypalViewPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator_WrongPermissionLevel(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='schoolmanager')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
@@ -427,7 +428,7 @@ class TestPaypalView(TestCase):
         self.state1.save()
 
     def testMentorSetsInvoicedDate_noDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -442,7 +443,7 @@ class TestPaypalView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, datetime.datetime.today().date())
 
     def testMentorSetsInvoicedDate_futureDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=10))
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=10))
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -457,7 +458,7 @@ class TestPaypalView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, datetime.datetime.today().date())
 
     def testUpdatesTotals(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.invoice.cache_invoiceAmountInclGST_unrounded = 50
         self.invoice.save(skipPrePostSave=True)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -472,7 +473,7 @@ class TestPaypalView(TestCase):
         self.assertEqual(self.invoice.amountDueInclGST(), 0)
 
     def testDontOverwritePastDate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -487,7 +488,7 @@ class TestPaypalView(TestCase):
         self.assertEqual(self.invoice.invoicedDate, (datetime.datetime.now() + datetime.timedelta(days=-10)).date())
 
     def testUsesCorrectTemplate(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -500,7 +501,7 @@ class TestPaypalView(TestCase):
         self.state1.paypalEmail = ''
         self.state1.save()
 
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -520,7 +521,7 @@ class TestSetInvoiceToPermissions(TestCase):
         commonSetUp(self)
 
     def testLoginRequired(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
     
         response = self.client.post(url, follow=True)
@@ -531,7 +532,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def testSuccessInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
@@ -539,7 +540,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
@@ -548,7 +549,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedGet(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
@@ -556,7 +557,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def testSuccessSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -565,7 +566,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
@@ -575,7 +576,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -585,7 +586,7 @@ class TestSetInvoiceToPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedSuperUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
@@ -604,7 +605,7 @@ class TestSetInvoiceToView(TestCase):
         commonSetUp(self)
     
     def testInvoiceToUpdates(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -629,7 +630,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         commonSetUp(self)
 
     def testLoginRequired(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
     
         response = self.client.post(url, follow=True)
@@ -640,7 +641,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def testDeniedInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
@@ -649,7 +650,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedGet(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
@@ -657,7 +658,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def testDeniedSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
@@ -667,7 +668,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -677,7 +678,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedSuperUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
@@ -703,15 +704,15 @@ class TestCampusInvoicing(TestCase):
         commonSetUp(self)
     
     def testCampusInvoicingNotEnabled_noSchool(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.campusInvoicingEnabled(), False)
     
     def testCampusInvoicingNotAvailable_noSchool(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.campusInvoicingAvailable(), False)
     
     def testCampusInvoicingNotAvailable_paymentMade(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
 
         self.assertEqual(self.invoice.campusInvoicingEnabled(), False)
         self.assertEqual(self.invoice.campusInvoicingAvailable(), False)
@@ -736,7 +737,7 @@ class TestSetCampusInvoiceeView(TestCase):
         commonSetUp(self)
     
     def testCampusInvoicingDisabled(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.assertEqual(self.invoice.campusInvoicingEnabled(), False)
@@ -751,7 +752,7 @@ class TestSetCampusInvoiceeView(TestCase):
         self.assertEqual(self.invoice.campusInvoicingAvailable(), False)
 
     def testCampusInvoicingEnabled_invoiceUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.assertEqual(self.invoice.campusInvoicingEnabled(), False)
@@ -772,7 +773,7 @@ class TestSetCampusInvoiceeView(TestCase):
         self.assertEqual(Invoice.objects.filter(event=self.event, school=self.school1).count(), 3)
 
     def testCampusInvoicingEnabled_updatesOriginalInvoiceTotals(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         setupCampusesAndTeams(self)
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
@@ -783,7 +784,7 @@ class TestSetCampusInvoiceeView(TestCase):
 
 
     def testCampusInvoicingEnabled_schoolAdmin(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -814,7 +815,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         commonSetUp(self)
 
     def testLoginRequired(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})
     
         response = self.client.post(url, follow=True, data={'PONumber': 'TEST'})
@@ -825,7 +826,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertEqual(response.status_code, 302)
 
     def testSuccessInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})
@@ -833,7 +834,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedInvoiceToUserMentor(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})
@@ -842,7 +843,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedGet(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})
@@ -850,7 +851,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertEqual(response.status_code, 403)
 
     def testSuccessSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -859,7 +860,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDeniedSchoolInvoice(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
@@ -869,7 +870,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedCoordinator(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
@@ -879,7 +880,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
         self.assertContains(response, "You do not have permission to view this invoice", status_code=403)
 
     def testDeniedSuperUser(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
 
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})
@@ -899,7 +900,7 @@ class TestEditInvoicePOAJAXView(TestCase):
     
     def testSetPONumber(self):
         poNumber = 'Test0001'
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -914,7 +915,7 @@ class TestEditInvoicePOAJAXView(TestCase):
 
     def testClearPONumber(self):
         poNumber = 'Test0002'
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, purchaseOrderNumber=poNumber)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, purchaseOrderNumber=poNumber)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -928,7 +929,7 @@ class TestEditInvoicePOAJAXView(TestCase):
         self.assertEqual(self.invoice.purchaseOrderNumber, '')
 
     def testEmptyPostFails(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
@@ -1003,8 +1004,8 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         createTeams(cls, cls.school1)
         createStudents(cls)
         cls.invoice = Invoice.objects.get(event=cls.event, school=cls.school1)
-        cls.invoice2 = Invoice.objects.create(event=cls.event, school=cls.school2, invoiceToUser=cls.user2)
-        cls.invoice3 = Invoice.objects.create(event=cls.event, school=cls.school3, invoiceToUser=cls.user3)
+        cls.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=cls.event, school=cls.school2, invoiceToUser=cls.user2)
+        cls.invoice3 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=cls.event, school=cls.school3, invoiceToUser=cls.user3)
     
     def testDefaultRateTeamInclGST(self):
         self.invoice.refresh_from_db()
@@ -1262,7 +1263,7 @@ class TestInvoiceCalculations_Campuses(TestCase):
         createTeams(cls, cls.school1, campuses = cls.campuses)
         createStudents(cls)
         cls.campus1 = cls.campuses[0]
-        cls.invoice = Invoice.objects.create(event=cls.event, school=cls.school1, campus=cls.campus1, invoiceToUser=cls.user1)
+        cls.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=cls.event, school=cls.school1, campus=cls.campus1, invoiceToUser=cls.user1)
     
     def testDefaultRateTeam(self):
         self.invoice.refresh_from_db()
@@ -1458,8 +1459,8 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
             email='test@test.com'
         )
         cls.invoice = Invoice.objects.get(event=cls.event, school=cls.school1)
-        cls.invoice2 = Invoice.objects.create(event=cls.event, school=cls.school2, invoiceToUser=cls.user2)
-        cls.invoice3 = Invoice.objects.create(event=cls.event, school=cls.school3, invoiceToUser=cls.user3)
+        cls.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=cls.event, school=cls.school2, invoiceToUser=cls.user2)
+        cls.invoice3 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=cls.event, school=cls.school3, invoiceToUser=cls.user3)
 
     def testDefaultRateAttendeeInclGST(self):
         self.invoice.refresh_from_db()
@@ -1621,31 +1622,31 @@ class TestInvoiceMethods(TestCase):
         self.user1.save()
 
     def testGetState(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.getState(), self.state1)
 
     def testStr_campus(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
         self.assertEqual(str(self.invoice), "Invoice 1: School 1, Campus 0")
 
     def testStr_schoolNoCampus(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.assertEqual(str(self.invoice), "Invoice 1: School 1")
 
     def testStr_independent(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(str(self.invoice), "Invoice 1: First Last")
 
     def testInvoiceToUserName(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.invoiceToUserName(), 'First Last')
 
     def testInvoiceToUserEmail(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.invoiceToUserEmail(), self.email1)
 
     def testSaveUpdatesTotals(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.invoice.cache_invoiceAmountInclGST_unrounded = 50
         self.invoice.save(skipPrePostSave=True)
 
@@ -1658,13 +1659,13 @@ class TestInvoiceMethods(TestCase):
         self.assertEqual(self.invoice.amountDueInclGST(), 0)
 
     def testDeleteUpdatesOtherInvoices(self):
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
 
         self.team1 = Team.objects.create(event=self.event, school=self.school1, campus=self.campuses[0], mentorUser=self.user3, name='Team 1', division=self.division1)
         self.team2 = Team.objects.create(event=self.event, school=self.school1, campus=self.campuses[1], mentorUser=self.user3, name='Team 2', division=self.division1)
 
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[1])
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[1])
 
         self.invoice.calculateAndSaveAllTotals()
         self.assertEqual(self.invoice.invoiceAmountInclGST(), 0)
@@ -1716,14 +1717,14 @@ class TestInvoiceMethods(TestCase):
         self.event.paymentDueDate = (datetime.datetime.now() + datetime.timedelta(days=5)).date()
         self.event.save()
 
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.invoicedDate, self.event.paymentDueDate)
 
     def test_preSave_setsInvoicedDate_existingDate(self):
         self.event.paymentDueDate = (datetime.datetime.now() + datetime.timedelta(days=5)).date()
         self.event.save()
 
-        self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, invoicedDate=(datetime.datetime.now() + datetime.timedelta(days=1)).date())
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=(datetime.datetime.now() + datetime.timedelta(days=1)).date())
         self.assertEqual(self.invoice.invoicedDate, (datetime.datetime.now() + datetime.timedelta(days=1)).date())
 
 class TestInvoiceCreation(TestCase):
@@ -1792,7 +1793,7 @@ class TestInvoiceSummaryView(TestCase):
         self.assertQuerySetEqual(response.context['invoices'], Invoice.objects.none())
 
     def testPageLoads_invoices(self):
-        self.invoice3 = Invoice.objects.create(event=self.event, invoiceToUser=self.user2)
+        self.invoice3 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user2)
 
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
         url = reverse('invoices:summary')
@@ -1804,14 +1805,14 @@ class TestInvoiceSummaryView(TestCase):
 
     def testTemplateQuerysetCorrectlyFiltered(self):
         # Invoices that user 2 should have access to
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1) # Through school admin
-        self.invoice1c = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1) # Through school admin
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user2, school=self.school2) # Through invoice to
-        self.invoice3 = Invoice.objects.create(event=self.event, invoiceToUser=self.user2) # Through invoice to
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1) # Through school admin
+        self.invoice1c = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1) # Through school admin
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user2, school=self.school2) # Through invoice to
+        self.invoice3 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user2) # Through invoice to
         self.schoolAdmin = SchoolAdministrator.objects.create(school=self.school1, user=self.user2)
 
         # Invoices that should not have access to
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school3)
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school3)
 
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
         url = reverse('invoices:summary')
@@ -1842,8 +1843,8 @@ class TestAmountDueFilter(TestCase):
     def setUp(self):
         commonSetUp(self)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user2, school=self.school2)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user2, school=self.school2)
         Team.objects.create(
             event=self.event,
             school=self.school1,
@@ -1891,9 +1892,9 @@ class TestInvoiceAmountFilter(TestCase):
     def setUp(self):
         commonSetUp(self)
         self.client.login(request=HttpRequest(), username=self.email_superUser, password=self.password)
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user2, school=self.school2)
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user3, school=self.school3)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user2, school=self.school2)
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user3, school=self.school3)
         Team.objects.create(
             event=self.event,
             school=self.school1,
