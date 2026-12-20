@@ -23,6 +23,20 @@ class PlatformCategory(models.Model):
         ordering = ['name']
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='PlatformCategory_country_name')]
 
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'hardwareplatform_set': 'country',
+                'softwareplatform_set': 'country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
+
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
@@ -61,7 +75,14 @@ class HardwarePlatform(models.Model):
 
     def clean(self):
         super().clean()
-        errors = validateForeignCountryMatches(self, 'country', ['category'])
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['category'],
+            reverseRelations={
+                'team_set': 'event__state__country',
+            },
+        )
         if errors:
             raise ValidationError(errors)
 
@@ -103,7 +124,14 @@ class SoftwarePlatform(models.Model):
 
     def clean(self):
         super().clean()
-        errors = validateForeignCountryMatches(self, 'country', ['category'])
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['category'],
+            reverseRelations={
+                'team_set': 'event__state__country',
+            },
+        )
         if errors:
             raise ValidationError(errors)
 

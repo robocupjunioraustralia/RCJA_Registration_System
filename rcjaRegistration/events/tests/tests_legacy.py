@@ -542,6 +542,18 @@ class TestEventClean(TestCase):
         self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
 
     # Status validation
+    def testYearCountryCannotChangeWithEvent(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Event.objects.create(
+            year=self.year,
+            state=self.newState,
+            name='Existing event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        self.year.country = otherCountry
+        self.assertRaises(ValidationError, self.year.full_clean)
+
     def testEventStateMustMatchYearCountry(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
         otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
@@ -1467,6 +1479,24 @@ class TestDivisionClean(TestCase):
         category = DivisionCategory.objects.create(country=otherCountry, name='NZ category')
         division = Division(country=self.country, state=self.newState, category=category, name='Invalid division')
         self.assertRaises(ValidationError, division.full_clean)
+
+    def testDivisionCountryCannotChangeWithAvailableDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.division1.country = otherCountry
+        self.assertRaises(ValidationError, self.division1.full_clean)
+
+    def testDivisionCategoryCountryCannotChangeWithDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.divCategory.country = otherCountry
+
+        with self.assertRaises(ValidationError) as context:
+            self.divCategory.full_clean()
+
+        self.assertIn('country', context.exception.message_dict)
+        self.assertIn(
+            'Cannot change country due to Division connected to this DivisionCategory',
+            context.exception.message_dict['country'],
+        )
 
 class TestDivisionMethods(TestCase):
     def setUp(self):

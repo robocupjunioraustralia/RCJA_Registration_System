@@ -66,6 +66,19 @@ class DivisionCategory(models.Model):
 
     stateCoordinatorViewGlobal = True
 
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'division_set': 'country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -100,7 +113,15 @@ class Division(models.Model):
 
     def clean(self):
         super().clean()
-        errors = validateForeignCountryMatches(self, 'country', ['state', 'category'])
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['state', 'category'],
+            reverseRelations={
+                'availabledivision_set': 'event__state__country',
+                'baseeventattendance_set': 'event__state__country',
+            },
+        )
 
         # Check changing state won't cause conflict
         if self.pk and self.state:
@@ -231,6 +252,19 @@ class Year(models.Model):
         return eventCoordinatorViewPermissions(level)
 
     stateCoordinatorViewGlobal = True
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'event_set': 'state__country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Save & Delete Methods*****
 

@@ -72,9 +72,21 @@ class State(SaveDeleteMixin, models.Model):
         ]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'region_set': 'country',
+                'division_set': 'country',
+                'coordinator_set': 'country',
+                'school_set': 'country',
+                'user_set': 'homeCountry',
+                'event_set': 'state__country',
+            },
+        )
 
-        # Raise any errors
         if errors:
             raise ValidationError(errors)
 
@@ -148,7 +160,15 @@ class Region(models.Model):
 
     def clean(self):
         super().clean()
-        errors = validateForeignCountryMatches(self, 'country', ['state'])
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['state'],
+            reverseRelations={
+                'school_set': 'country',
+                'user_set': 'homeCountry',
+            },
+        )
 
         # Check state change is compatible with existing linked objects
         if self.pk and self.state:

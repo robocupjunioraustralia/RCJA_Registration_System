@@ -1400,6 +1400,14 @@ class TestPlatformClean(TestCase):
     def setUp(self):
         commonSetUp(self)
 
+    def testPlatformCategoryCountryCannotChangeWithPlatform(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Existing category')
+        HardwarePlatform.objects.create(country=self.newState.country, name='Existing hardware', category=category)
+        SoftwarePlatform.objects.create(country=self.newState.country, name='Existing software', category=category)
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category.country = otherCountry
+        self.assertRaises(ValidationError, category.full_clean)
+
     def testHardwareAndSoftwareCategoriesMustMatchCountry(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
         category = PlatformCategory.objects.create(country=otherCountry, name='NZ category')

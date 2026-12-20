@@ -35,10 +35,18 @@ class MentorEventFileType(models.Model):
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='MentorEventFileType_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'eventavailablefiletype_set': 'event__state__country',
+            },
+        )
 
         if self.maxFilesizeMB > MentorEventFileType.systemMaxFileSizeMB:
-            errors.append(ValidationError("Max file size exceeds maximum allowed (1000MB)"))
+            errors.setdefault('__all__', []).append("Max file size exceeds maximum allowed (1000MB)")
 
         # Raise any errors
         if errors:

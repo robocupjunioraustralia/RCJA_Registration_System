@@ -80,6 +80,14 @@ class TestRegionClean(TestCase):
         region = Region(country=self.state1.country, state=None, name='Country region')
         self.assertEqual(region.full_clean(), None)
 
+    def testRegionCountryCannotChangeWithSchool(self):
+        from schools.models import School
+        region = Region.objects.create(country=self.state1.country, state=self.state1, name='Existing region')
+        School.objects.create(country=self.state1.country, state=self.state1, region=region, name='Existing school')
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        region.country = otherCountry
+        self.assertRaises(ValidationError, region.full_clean)
+
 class TestStateMethods(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
