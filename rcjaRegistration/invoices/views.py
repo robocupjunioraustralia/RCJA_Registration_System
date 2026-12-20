@@ -133,6 +133,7 @@ def setCampusInvoice(request, invoiceID):
                 invoiceToUser=invoice.invoiceToUser,
                 school=invoice.school,
                 campus=campus,
+                country=invoice.country,
             )
         # Recalculate totals on the original invoice
         invoice.calculateAndSaveAllTotals()
