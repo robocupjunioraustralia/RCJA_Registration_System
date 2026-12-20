@@ -30,7 +30,7 @@ class Coordinator(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'Coordinator'
         constraints = [
-            models.UniqueConstraint(fields=['user', 'country', 'permissionLevel'], condition=Q(state=None), name='Coordinator_user_country_permissionLevel'),
+            models.UniqueConstraint(fields=['user', 'country', 'permissionLevel'], condition=Q(state=None), name='Coordinator_user_country_permissionLevel', violation_error_message='Coordinator with this user, country and permission level already exists.'),
             models.UniqueConstraint(fields=['user', 'state', 'permissionLevel'], name='Coordinator_user_state_permissionLevel'),
         ]
         ordering = ['state', 'user']

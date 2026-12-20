@@ -68,7 +68,7 @@ class State(SaveDeleteMixin, models.Model):
         constraints = [
             models.UniqueConstraint(Lower('name'), 'country', name='State_name_country'),
             models.UniqueConstraint(Lower('abbreviation'), 'country', name='State_abbreviation_country'),
-            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='State_country_typeCountryWide'),
+            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='State_country_typeCountryWide', violation_error_message='A country-wide state already exists for this country.'),
         ]
 
     def clean(self):

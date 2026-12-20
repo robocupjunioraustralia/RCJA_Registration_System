@@ -70,8 +70,8 @@ class Invoice(SaveDeleteMixin, models.Model):
         verbose_name = 'Invoice'
         constraints = [
             models.UniqueConstraint(fields=['country', 'invoiceNumber'], name='Invoice_country_invoiceNumber'),
-            models.UniqueConstraint(fields=['event', 'school'], condition=Q(campus=None), name='Invoice_event_school'),
-            models.UniqueConstraint(fields=['event', 'invoiceToUser'], condition=Q(school=None), name='Invoice_event_invoiceToUser'),
+            models.UniqueConstraint(fields=['event', 'school'], condition=Q(campus=None), name='Invoice_event_school', violation_error_message='An invoice for this event and school already exists.'),
+            models.UniqueConstraint(fields=['event', 'invoiceToUser'], condition=Q(school=None), name='Invoice_event_invoiceToUser', violation_error_message='An invoice for this event and user already exists.'),
             models.UniqueConstraint(fields=['event', 'school', 'campus'], name='Invoice_event_school_campus'),
         ]
         ordering = ['-invoiceNumber']
