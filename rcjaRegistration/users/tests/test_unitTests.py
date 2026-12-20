@@ -1,19 +1,22 @@
 from common.baseTests import createStates
+from django.core.management import call_command
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from unittest.mock import patch, Mock
 
 from users.models import User
 from schools.models import School, SchoolAdministrator
-from regions.models import State, Region
+from regions.models import Country, State, Region
 from coordination.models import Coordinator
 
 from users.forms import UserForm, UserSignupForm
+from io import StringIO
 
 class TestUserManager(TestCase):
     def setUp(self):
+        self.country = Country.objects.get(alphaCode='AUS')
         # Use create (instead of create_user) here beause not setting password and testing the user object and manager
-        self.user1 = User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com')
+        self.user1 = User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', homeCountry=self.country)
 
     def test_get_by_natural_key_exact(self):
         self.assertEqual(User.objects.get_by_natural_key('test@test.com'), self.user1)
@@ -23,6 +26,51 @@ class TestUserManager(TestCase):
 
     def test_get_by_natural_key_DoesNotExist(self):
         self.assertRaises(User.DoesNotExist, lambda : User.objects.get_by_natural_key('not@test.com'))
+
+    def test_create_user_requires_home_country(self):
+        with self.assertRaisesMessage(ValueError, 'The home country must be set'):
+            User.objects.create_user(email='missing@example.com', password='password')
+
+    def test_create_superuser_requires_home_country(self):
+        with self.assertRaisesMessage(ValueError, 'The home country must be set'):
+            User.objects.create_superuser(email='missing@example.com', password='password')
+
+    def test_create_user_rejects_empty_home_country(self):
+        with self.assertRaisesMessage(ValueError, 'The home country must be set'):
+            User.objects.create_user(email='missing@example.com', homeCountry='')
+
+    def test_create_user_accepts_country_instance(self):
+        user = User.objects.create_user(email='user@example.com', password='password', homeCountry=self.country)
+        self.assertEqual(user.homeCountry, self.country)
+
+    def test_create_user_accepts_country_id(self):
+        user = User.objects.create_user(email='user@example.com', password='password', homeCountry_id=self.country.pk)
+        self.assertEqual(user.homeCountry, self.country)
+
+    def test_create_superuser_accepts_country_id(self):
+        user = User.objects.create_superuser(email='super@example.com', password='password', homeCountry=self.country.pk)
+        self.assertEqual(user.homeCountry, self.country)
+        self.assertTrue(user.is_superuser)
+
+    def test_create_user_rejects_both_country_values(self):
+        with self.assertRaisesMessage(ValueError, 'Specify either homeCountry or homeCountry_id, not both'):
+            User.objects.create_user(email='user@example.com', homeCountry=self.country, homeCountry_id=self.country.pk)
+
+    def test_createsuperuser_command_accepts_country_id(self):
+        call_command('createsuperuser', interactive=False, email='command@example.com', homeCountry=str(self.country.pk), stdout=StringIO())
+        user = User.objects.get(email='command@example.com')
+        self.assertEqual(user.homeCountry, self.country)
+        self.assertTrue(user.is_superuser)
+
+    @patch('django.contrib.auth.management.commands.createsuperuser.getpass.getpass', side_effect=['test-password', 'test-password'])
+    @patch('builtins.input')
+    def test_createsuperuser_command_prompts_for_country(self, mock_input, mock_password):
+        mock_input.return_value = str(self.country.pk)
+        stdin = Mock()
+        stdin.isatty.return_value = True
+        call_command('createsuperuser', interactive=True, email='prompt@example.com', stdin=stdin, stdout=StringIO())
+        self.assertIn('Home country', mock_input.call_args.args[0])
+        self.assertEqual(User.objects.get(email='prompt@example.com').homeCountry, self.country)
 
 def unitTestsSetup(self):
     self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')

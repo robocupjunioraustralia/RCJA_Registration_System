@@ -20,6 +20,18 @@ class UserManager(BaseUserManager):
         """Create and save a User with the given email and password."""
         if not email:
             raise ValueError('The given email must be set')
+        home_country = extra_fields.pop('homeCountry', None)
+        home_country_id = extra_fields.get('homeCountry_id')
+        if home_country is not None and home_country_id is not None:
+            raise ValueError('Specify either homeCountry or homeCountry_id, not both')
+        if home_country in (None, '') and home_country_id in (None, ''):
+            raise ValueError('The home country must be set')
+        if home_country is not None:
+            country_model = self.model._meta.get_field('homeCountry').remote_field.model
+            if isinstance(home_country, country_model):
+                extra_fields['homeCountry'] = home_country
+            else:
+                extra_fields['homeCountry_id'] = home_country
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
@@ -55,7 +67,7 @@ class User(SaveDeleteMixin, AbstractUser):
     email = models.EmailField(_('email address'), unique=True)
 
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS = ['homeCountry']
 
     # Custom manager because no username field
     objects = UserManager()
