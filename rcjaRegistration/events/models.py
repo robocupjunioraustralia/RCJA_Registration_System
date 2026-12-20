@@ -769,7 +769,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                     school=self.school,
                     campus=self.campus,
                     event=self.event,
-                    defaults={'invoiceToUser': self.mentorUser}
+                    defaults={
+                        'invoiceToUser': self.mentorUser,
+                        'country': self.event.state.country,
+                    }
                 )
 
             elif self.school:
@@ -777,7 +780,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                 invoice, created = Invoice.objects.get_or_create(
                     school=self.school,
                     event=self.event,
-                    defaults={'invoiceToUser': self.mentorUser}
+                    defaults={
+                        'invoiceToUser': self.mentorUser,
+                        'country': self.event.state.country,
+                    }
                 )
 
             else:
@@ -785,7 +791,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                 invoice, created = Invoice.objects.get_or_create(
                     invoiceToUser=self.mentorUser,
                     event=self.event,
-                    school=None
+                    school=None,
+                    defaults={
+                        'country': self.event.state.country,
+                    }
                 )
 
             if not created:
