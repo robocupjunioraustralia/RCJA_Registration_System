@@ -109,7 +109,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    countryWidePermissionsFilterLookup = 'state'
 
 @admin.register(Venue)
 class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):

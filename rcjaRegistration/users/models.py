@@ -166,10 +166,10 @@ class User(SaveDeleteMixin, AbstractUser):
         for coordinator in coordinators:
             for model in djangoApps.apps.get_models():
 
-                # If global coordinator add global permissions if they are defined
+                # If country-wide coordinator add country-wide permissions if they are defined
                 # Otherwise add state permissions
-                if coordinator.state is None and hasattr(model, 'globalCoordinatorPermissions'):
-                    addPermissions(permissionsToAdd, model, coordinator, 'globalCoordinatorPermissions')
+                if coordinator.state is None and hasattr(model, 'countryWideCoordinatorPermissions'):
+                    addPermissions(permissionsToAdd, model, coordinator, 'countryWideCoordinatorPermissions')
 
                 else:
                     addPermissions(permissionsToAdd, model, coordinator, 'stateCoordinatorPermissions')
@@ -199,7 +199,7 @@ class User(SaveDeleteMixin, AbstractUser):
 
     # *****Get Methods*****
 
-    def isGobalCoordinator(self, permissionLevels):
+    def isCountryWideCoordinator(self, permissionLevels):
         return self.coordinator_set.filter(state=None, permissionLevel__in=permissionLevels).exists()
 
     def adminViewableStates(self):
@@ -208,12 +208,12 @@ class User(SaveDeleteMixin, AbstractUser):
         from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
 
         statePermissionsFilterLookup = getattr(StateAdmin, 'statePermissionsFilterLookup', False)
-        globalPermissionsFilterLookup = getattr(StateAdmin, 'globalPermissionsFilterLookup', False)
+        countryWidePermissionsFilterLookup = getattr(StateAdmin, 'countryWidePermissionsFilterLookup', False)
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
 
         try:
-            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, globalPermissionLevels, statePermissionsFilterLookup, globalPermissionsFilterLookup)
+            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup)
         except PermissionDenied:
             return State.objects.none()
 

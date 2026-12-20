@@ -64,7 +64,7 @@ class DivisionCategory(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     def clean(self):
         super().clean()
@@ -142,7 +142,7 @@ class Division(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorEditPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # Used in state coordinator permission checking
     def getState(self):
@@ -251,7 +251,7 @@ class Year(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     def clean(self):
         super().clean()

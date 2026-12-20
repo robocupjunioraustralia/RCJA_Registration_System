@@ -176,4 +176,4 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    countryWidePermissionsFilterLookup = 'state'

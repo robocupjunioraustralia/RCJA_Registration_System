@@ -42,7 +42,7 @@ class PlatformCategory(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # *****Save & Delete Methods*****
 
@@ -91,7 +91,7 @@ class HardwarePlatform(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # *****Save & Delete Methods*****
 
@@ -140,7 +140,7 @@ class SoftwarePlatform(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # *****Save & Delete Methods*****
 

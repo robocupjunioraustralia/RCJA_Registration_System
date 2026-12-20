@@ -4,7 +4,7 @@ from django.contrib.auth import get_permission_codename
 
 from coordination.models import Coordinator
 
-def coordinatorFilterQueryset(queryset, user, statePermissionLevels, globalPermissionLevels, statePermissionsFilterLookup, globalPermissionsFilterLookup):
+def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup):
     # Check user and is authenticated
     # Queryset filtering should not be attempted for users not logged in.
     if user is None or not user.is_authenticated:
@@ -18,17 +18,17 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, globalPermi
     if user.is_superuser:
         return queryset
 
-    # Global coordinator filtering
-    # Return the entire queryset if the user is a global coordinator with permissions to this model
-    if user.isGobalCoordinator(globalPermissionLevels):
+    # Country-wide coordinator filtering
+    # Return the entire queryset if the user is a country-wide coordinator with permissions to this model
+    if user.isCountryWideCoordinator(countryWidePermissionLevels):
         return queryset
 
     # If no filtering applied return base queryset
-    if not (statePermissionsFilterLookup or globalPermissionsFilterLookup):
+    if not (statePermissionsFilterLookup or countryWidePermissionsFilterLookup):
         return queryset
 
     stateQueryset = queryset.none()
-    globalQueryset = queryset.none()
+    countryWideQueryset = queryset.none()
 
     # State filtering
     if statePermissionsFilterLookup:
@@ -37,14 +37,14 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, globalPermi
             f'{statePermissionsFilterLookup}__permissionLevel__in': statePermissionLevels,
         })
 
-    # Global object filtering
-    if globalPermissionsFilterLookup:
+    # Country-wide object filtering
+    if countryWidePermissionsFilterLookup:
         # Means model has a relationship to state, want only stateless objects
-        globalQueryset = queryset.filter(**{
-            globalPermissionsFilterLookup: None,
+        countryWideQueryset = queryset.filter(**{
+            countryWidePermissionsFilterLookup: None,
         })
 
-    return (stateQueryset | globalQueryset).distinct()
+    return (stateQueryset | countryWideQueryset).distinct()
 
 def selectedFilterQueryset(cls, queryset, user):
     selectedFilterDict = {}
@@ -59,7 +59,7 @@ def selectedFilterQueryset(cls, queryset, user):
 
     return queryset.filter(**selectedFilterDict)
 
-def isGlobalObject(model, obj):
+def isCountryWideObject(model, obj):
     # Models without getState are global across all states
     # But non super users won't have access unless stateCoordinatorPermissions() is defined
     # Use model (rather than obj) in case obj is none, checking if getState is defined on the class
@@ -92,19 +92,19 @@ def checkCoordinatorPermission(request, model, obj, permission):
     if not request.user.has_perm(f'{model._meta.app_label}.{codename}'):
         return False
 
-    # Check global coordinator permissions
+    # Check country-wide coordinator permissions
     for coordinator in request.user.coordinator_set.filter(state=None):
-        statePermissions = model.stateCoordinatorPermissions # Default to state permissions if globalCoordinatorPermissions not defined
-        if permission in getattr(model, 'globalCoordinatorPermissions', statePermissions)(coordinator.permissionLevel):
+        statePermissions = model.stateCoordinatorPermissions # Default to state permissions if countryWideCoordinatorPermissions not defined
+        if permission in getattr(model, 'countryWideCoordinatorPermissions', statePermissions)(coordinator.permissionLevel):
             return True
 
-    # Check for global objects
+    # Check for country-wide objects
     # Have already checked the permissions for this object using the Django permissions
-    # Global coordinator editing globals is handled above. This is only for state coordinators, who can only view global objects
-    # And they can only view global objects if they have the permission in stateCoordinatorPermissions, the checking of which is handled above by Django permissions check
+    # Country-wide coordinator editing country-wide objects is handled above. This is only for state coordinators, who can only view country-wide objects
+    # And they can only view country-wide objects if they have the permission in stateCoordinatorPermissions, the checking of which is handled above by Django permissions check
     # For an admin inline, this will check against the parent
-    if isGlobalObject(model, obj):
-        return permission == 'view' and getattr(model, 'stateCoordinatorViewGlobal', False)
+    if isCountryWideObject(model, obj):
+        return permission == 'view' and getattr(model, 'stateCoordinatorViewCountryWide', False)
 
     # Return True if object is None
     # Already tested that has the Django permission and can't do any further checks
@@ -165,14 +165,14 @@ def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverri
     def reverseStatePermisisons(objectModel, permissions):
         return reversePermissionsBase(Coordinator, objectModel, 'stateCoordinatorPermissions', permissions)
 
-    def reverseGlobalPermisisons(objectModel, permissions):
-        if not hasattr(objectModel, 'globalCoordinatorPermissions'):
+    def reverseCountryWidePermissions(objectModel, permissions):
+        if not hasattr(objectModel, 'countryWideCoordinatorPermissions'):
             return reverseStatePermisisons(objectModel, permissions)
         
-        return reversePermissionsBase(Coordinator, objectModel, 'globalCoordinatorPermissions', permissions)
+        return reversePermissionsBase(Coordinator, objectModel, 'countryWideCoordinatorPermissions', permissions)
 
     # Need to use ternary to check for None and not just anything that evaluates to false, such as an empty list
     statePermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseStatePermisisons(objectModel, permissions)
-    globalPermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseGlobalPermisisons(objectModel, permissions)
+    countryWidePermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseCountryWidePermissions(objectModel, permissions)
 
-    return statePermissionLevels, globalPermissionLevels
+    return statePermissionLevels, countryWidePermissionLevels

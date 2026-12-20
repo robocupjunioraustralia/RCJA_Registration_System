@@ -199,7 +199,7 @@ class Region(models.Model):
 
         return []
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # Used in state coordinator permission checking
     def getState(self):

@@ -64,7 +64,7 @@ class CoordinatorAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, Expo
     fkFilterFields = {
         'state': {
             'stateCoordinatorRequired': True,
-            'globalCoordinatorRequired': True,
+            'countryWideCoordinatorRequired': True,
             'permissionLevels': ['full'],
             'fieldAdmin': StateAdmin,
         },

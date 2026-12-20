@@ -2,12 +2,12 @@ from .utils import coordinatorFilterQueryset, selectedFilterQueryset, getFilteri
 
 class BaseAdminPermissions:
     @classmethod
-    def filterQueryset(cls, queryset, request, statePermissionLevels, globalPermissionLevels):
+    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWidePermissionLevels):
         # Determine which filters to apply
         statePermissionsFilterLookup = getattr(cls, 'statePermissionsFilterLookup', False)
-        globalPermissionsFilterLookup = getattr(cls, 'globalPermissionsFilterLookup', False)
+        countryWidePermissionsFilterLookup = getattr(cls, 'countryWidePermissionsFilterLookup', False)
     
-        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, globalPermissionLevels, statePermissionsFilterLookup, globalPermissionsFilterLookup)
+        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup)
 
     def get_queryset(self, request):
         # Get base queryset
@@ -17,9 +17,9 @@ class BaseAdminPermissions:
             queryset = selectedFilterQueryset(self, queryset, request.user)
 
         permissionLevelOverride = getattr(self, 'filteringPermissionLevels', None)
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(self.model, ['view', 'change'], permissionLevelOverride)
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.model, ['view', 'change'], permissionLevelOverride)
 
-        return self.filterQueryset(queryset, request, statePermissionLevels, globalPermissionLevels)
+        return self.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
 
     # Foreign key filtering
 
@@ -64,17 +64,17 @@ class BaseAdminPermissions:
             # Get permission levels to filter queryset
             # Use defined permissions if present, otherwise default to add and change on current model
             permissionLevelOverride = filterParams.get('permissionLevels', None)
-            statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(self.model, ['add', 'change'], permissionLevelOverride)
+            statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.model, ['add', 'change'], permissionLevelOverride)
 
             # Filter queryset
-            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, globalPermissionLevels)
+            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
             field.queryset = queryset
 
             # Set the field to required if specified in parameters
             required = False
             if not request.user.is_superuser: # Never want to set required for superuser - is controlled only by field options on the model
-                if request.user.isGobalCoordinator(globalPermissionLevels): # Different settings for state and global coordinator
-                    required = filterParams.get('globalCoordinatorRequired', False)
+                if request.user.isCountryWideCoordinator(countryWidePermissionLevels): # Different settings for state and country-wide coordinator
+                    required = filterParams.get('countryWideCoordinatorRequired', False)
                 else:
                     required = filterParams.get('stateCoordinatorRequired', False)
 
@@ -120,8 +120,8 @@ class AdminPermissions(BaseAdminPermissions):
                 if url in request.META.get('HTTP_REFERER', ''):
 
                     # Get permission levels that assign add or change permisisons for the target object, then get filter queryset of this admin to those permission levels
-                    statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
-                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, globalPermissionLevels)
+                    statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
+                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
 
         return super().get_search_results(request, queryset, search_term)
 

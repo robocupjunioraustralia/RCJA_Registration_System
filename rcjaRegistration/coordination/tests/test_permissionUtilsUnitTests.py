@@ -40,7 +40,7 @@ class ModelTestGlobal(BaseModelTest):
     pass
 
 class ModelTestGlobalStateViewGlobal(BaseModelTest):
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
 def commonSetUp(self):
     createStates(self)
@@ -125,10 +125,10 @@ class Test_checkCoordinatorPermission(TestCase):
         ModelTestStateGlobalPermissions.stateCoordinatorPermissions = statePerms
 
         @classmethod
-        def globalPerms(cls, level):
+        def countryWidePerms(cls, level):
             return ['change']
         
-        ModelTestStateGlobalPermissions.globalCoordinatorPermissions = globalPerms
+        ModelTestStateGlobalPermissions.countryWideCoordinatorPermissions = countryWidePerms
 
         self.assertTrue(checkCoordinatorPermission(self.request, ModelTestStateGlobalPermissions, self.stateGlobalPermsObj, 'change'))
 
@@ -144,10 +144,10 @@ class Test_checkCoordinatorPermission(TestCase):
         ModelTestStateGlobalPermissions.stateCoordinatorPermissions = statePerms
 
         @classmethod
-        def globalPerms(cls, level):
+        def countryWidePerms(cls, level):
             return ['view']
         
-        ModelTestStateGlobalPermissions.globalCoordinatorPermissions = globalPerms
+        ModelTestStateGlobalPermissions.countryWideCoordinatorPermissions = countryWidePerms
 
         self.assertFalse(checkCoordinatorPermission(self.request, ModelTestStateGlobalPermissions, self.stateGlobalPermsObj, 'change'))
 
@@ -384,9 +384,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['change'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['change'])
         self.assertEqual(['full'], statePermissionLevels)
-        self.assertEqual(['full'], globalPermissionLevels)
+        self.assertEqual(['full'], countryWidePermissionLevels)
 
     def testStatePermissionsTwoLevels(self):
         @classmethod
@@ -406,9 +406,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'])
         self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], statePermissionLevels)
-        self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], globalPermissionLevels)
+        self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], countryWidePermissionLevels)
 
     def testStatePermissionsOverride(self):
         @classmethod
@@ -428,9 +428,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], ['full'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], ['full'])
         self.assertEqual(['full'], statePermissionLevels)
-        self.assertEqual(['full'], globalPermissionLevels)
+        self.assertEqual(['full'], countryWidePermissionLevels)
 
     def testStatePermissionsEmptyOverride(self):
         @classmethod
@@ -450,9 +450,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], [])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], [])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual([], globalPermissionLevels)
+        self.assertEqual([], countryWidePermissionLevels)
 
     def testGlobalPermissions(self):
         @classmethod
@@ -477,11 +477,11 @@ class Test_getFilteringPermissionLevels(TestCase):
                 ]
             return []
         
-        ModelTestGlobal.globalCoordinatorPermissions = globalPerms
+        ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual(['billingmanager'], globalPermissionLevels)
+        self.assertEqual(['billingmanager'], countryWidePermissionLevels)
 
     def testGlobalPermissionsOverride(self):
         @classmethod
@@ -506,11 +506,11 @@ class Test_getFilteringPermissionLevels(TestCase):
                 ]
             return []
         
-        ModelTestGlobal.globalCoordinatorPermissions = globalPerms
+        ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], ['full', 'level2'])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], ['full', 'level2'])
         self.assertEqual(['full', 'level2'], statePermissionLevels)
-        self.assertEqual(['full', 'level2'], globalPermissionLevels)
+        self.assertEqual(['full', 'level2'], countryWidePermissionLevels)
 
     def testGlobalPermissionsEmptyOverride(self):
         @classmethod
@@ -535,11 +535,11 @@ class Test_getFilteringPermissionLevels(TestCase):
                 ]
             return []
         
-        ModelTestGlobal.globalCoordinatorPermissions = globalPerms
+        ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], [])
+        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], [])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual([], globalPermissionLevels)
+        self.assertEqual([], countryWidePermissionLevels)
 
 class Test_coordinatorFilterQueryset(TestCase):
     @classmethod
