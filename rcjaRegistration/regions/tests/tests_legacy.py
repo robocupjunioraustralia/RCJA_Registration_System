@@ -50,7 +50,7 @@ class TestStateClean(TestCase):
             name='VicToria',
             abbreviation='VIC1',
         )
-        self.assertRaises(ValidationError, state2.clean)
+        self.assertRaises(ValidationError, state2.validate_constraints)
 
     def testAbbreviationCaseInsensitive(self):
         state2 = State(
@@ -58,7 +58,7 @@ class TestStateClean(TestCase):
             name='Thing',
             abbreviation='vic',
         )
-        self.assertRaises(ValidationError, state2.clean)
+        self.assertRaises(ValidationError, state2.validate_constraints)
 
 class TestStateMethods(TestCase):
     email1 = 'user1@user.com'

@@ -60,5 +60,5 @@ class TestCoordinatorMethods(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testCleanDuplicate(self):
-        self.coord2 = Coordinator(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
-        self.assertRaises(ValidationError, self.coord2.clean)
+        self.coord2 = Coordinator(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.assertRaises(ValidationError, self.coord2.validate_constraints)
