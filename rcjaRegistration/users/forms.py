@@ -5,6 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.views.decorators.debug import sensitive_variables
 
+from rcjaRegistration.regions.models import Country
 from users.models import User
 
 class UserForm(ModelForm):
@@ -17,6 +18,7 @@ class UserForm(ModelForm):
             'mobileNumber',
             'homeState',
             'homeRegion',
+            'homeCountry',
         ]
 
     # Make fields required
@@ -25,6 +27,11 @@ class UserForm(ModelForm):
         super().__init__(*args, **kwargs)
         for field in ['first_name', 'last_name', 'mobileNumber', 'homeState', 'homeRegion']:
             self.fields[field].required = True
+
+        # TEMPORARY Set homeCountry to disabled, hidden, and Australia. TODO: Implement properly based on domain
+        self.fields['homeCountry'].disabled = True
+        self.fields['homeCountry'].widget = forms.HiddenInput()
+        self.fields['homeCountry'].initial = Country.objects.get(alphaCode='AUS')
 
 class UserSignupForm(UserForm):
     # Password fields
