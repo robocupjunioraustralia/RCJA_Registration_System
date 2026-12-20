@@ -45,18 +45,19 @@ def eventCoordinatorViewPermissions(level):
 
 class DivisionCategory(models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Division Category'
         verbose_name_plural = 'Division Categories'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -80,13 +81,13 @@ class DivisionCategory(models.Model):
 
 class Division(models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
-    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a global division. Global divisions are only editable by global administrators.')
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
+    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a country-wide division. Global divisions are only editable by country-wide administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
     description = models.CharField('Description', max_length=200, blank=True)
     category = models.ForeignKey(DivisionCategory, verbose_name='Category', on_delete=models.SET_NULL, null=True, blank=True)
     active = models.BooleanField('Active', default=True)
@@ -95,6 +96,7 @@ class Division(models.Model):
     class Meta:
         verbose_name = 'Division'
         ordering = ['category', 'name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     def clean(self):
         errors = []
@@ -205,7 +207,7 @@ class Venue(models.Model):
 class Year(models.Model):
     # Fields and primary key
     year = models.PositiveIntegerField('Year')
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -216,6 +218,9 @@ class Year(models.Model):
     class Meta:
         verbose_name = "Year"
         ordering = ['-year']
+        constraints = [
+            models.UniqueConstraint(fields=['country', 'year'], name='country_year'),
+        ]
 
     # *****Permissions*****
     @classmethod

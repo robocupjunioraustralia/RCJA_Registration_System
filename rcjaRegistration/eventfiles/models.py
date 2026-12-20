@@ -16,13 +16,13 @@ from rcjaRegistration.storageBackends import PrivateMediaStorage
 # **********MODELS**********
 
 class MentorEventFileType(models.Model):
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
 
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
     description = models.CharField('Description', max_length=200, blank=True)
     systemMaxFileSizeMB = 1000
     maxFilesizeMB = models.PositiveIntegerField('Max file size (MB)', default=100)
@@ -32,6 +32,7 @@ class MentorEventFileType(models.Model):
     class Meta:
         verbose_name = "Mentor Event File Type"
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     def clean(self):
         errors = []

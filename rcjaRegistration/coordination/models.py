@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 
 class Coordinator(SaveDeleteMixin, models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.CASCADE)
     state = models.ForeignKey('regions.state', verbose_name='State', on_delete=models.CASCADE, null=True, blank=True) # Don't restrict to registration states to allow delegation of website administration
     # Creation and update time
@@ -30,8 +30,8 @@ class Coordinator(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'Coordinator'
         constraints = [
-            models.UniqueConstraint(fields=['user', 'permissionLevel'], condition=Q(state=None), name='user_permissions'),
-            models.UniqueConstraint(fields=['user', 'state', 'permissionLevel'], name='user_state_permissions'),
+            models.UniqueConstraint(fields=['user', 'country', 'permissionLevel'], condition=Q(state=None), name='user_country_permissionLevel'),
+            models.UniqueConstraint(fields=['user', 'state', 'permissionLevel'], name='user_state_permissionLevel'),
         ]
         ordering = ['state', 'user']
 

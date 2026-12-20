@@ -5,12 +5,12 @@ from django.conf import settings
 
 class Question(models.Model):
     # Fields and primary key
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    shortTitle = models.CharField('Short title', max_length=20, unique=True, help_text="This will appear in the admin where the full question text won't fit. Users will never see this.")
+    shortTitle = models.CharField('Short title', max_length=20, help_text="This will appear in the admin where the full question text won't fit. Users will never see this.")
     questionText = models.TextField('Question text')
     required = models.BooleanField('Required', default=True, help_text='Users must accept required questions to register')
 
@@ -18,6 +18,7 @@ class Question(models.Model):
     class Meta:
         verbose_name = "Question"
         ordering = ['-required', '-creationDateTime']
+        constraints = [models.UniqueConstraint(fields=['country', 'shortTitle'], name='country_shortTitle')]
 
     # *****Save & Delete Methods*****
 

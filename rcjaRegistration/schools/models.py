@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models.functions import Lower
 from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -8,7 +9,7 @@ from django.core.validators import RegexValidator, MinLengthValidator
 
 class School(SaveDeleteMixin, models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -16,7 +17,6 @@ class School(SaveDeleteMixin, models.Model):
     name = models.CharField(
         'Name',
         max_length=100,
-        unique=True,
         validators=[RegexValidator(regex=r"^[0-9a-zA-Z \-\_]*$", message="Contains character that isn't allowed. Allowed characters are a-z, A-Z, 0-9, -_ and space.")]
     )
     # Details
@@ -39,13 +39,10 @@ class School(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'School'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(Lower('name'), 'country', name='name_country')]
 
     def clean(self):
         errors = {}
-
-        # Case insenstive name unique check
-        if School.objects.filter(name__iexact=self.name).exclude(pk=self.pk).exists():
-            errors['name'] = 'School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au'
 
         # Validate school not using name reserved for independent entries
         # TODO: use regex to catch similar

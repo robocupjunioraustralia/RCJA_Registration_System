@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models.functions import Lower
 from common.models import SaveDeleteMixin
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -31,13 +32,13 @@ class Country(models.Model):
         return self.name
 
 class State(SaveDeleteMixin, models.Model):
-    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=30, unique=True)
-    abbreviation = models.CharField('Abbreviation', max_length=3, unique=True)
+    name = models.CharField('Name', max_length=30)
+    abbreviation = models.CharField('Abbreviation', max_length=3)
     # Type fields
     typeCompetition = models.BooleanField('Competition', default=False, help_text='Allow events to be created for this state. Once enabled cannot be disabled.')
     typeUserRegistration = models.BooleanField('User registration', default=False, help_text='Allow users to register to this state. Once enabled cannot be disabled.')
@@ -64,16 +65,14 @@ class State(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'State'
         ordering = ['name']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'country', name='name_country'),
+            models.UniqueConstraint(Lower('abbreviation'), 'country', name='abbreviation_country'),
+            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='country_typeCountryWide'),
+        ]
 
     def clean(self):
         errors = []
-
-        # Case insenstive abbreviation and name unique check
-        if State.objects.filter(name__iexact=self.name).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('State with this name exists.'))
-
-        if State.objects.filter(abbreviation__iexact=self.abbreviation).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('State with this abbreviation exists.'))
 
         # Raise any errors
         if errors:
@@ -102,10 +101,6 @@ class State(SaveDeleteMixin, models.Model):
 
     def preSave(self):
         self.abbreviation = self.abbreviation.upper()
-
-        # Can only be one global state - should be redundant due to admin permissions
-        if self.typeCountryWide:
-            State.objects.exclude(pk=self.pk).update(typeCountryWide=False)
 
     # *****Methods*****
 
@@ -136,19 +131,20 @@ class State(SaveDeleteMixin, models.Model):
 
 class Region(models.Model):
     # Foreign keys
-    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)
     state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True}, help_text='Leave blank for a global region. Global regions are only editable by global administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=30, unique=True)
+    name = models.CharField('Name', max_length=30)
     description = models.CharField('Description', max_length=200, blank=True, null=True)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Region'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     def clean(self):
         errors = []

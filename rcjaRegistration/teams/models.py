@@ -9,18 +9,19 @@ from events.models import BaseEventAttendance, eventCoordinatorEditPermissions, 
 
 class PlatformCategory(models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Platform Category'
         verbose_name_plural = 'Platform Categories'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -44,7 +45,7 @@ class PlatformCategory(models.Model):
 
 class HardwarePlatform(models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -56,6 +57,7 @@ class HardwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Hardware Platform'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -79,7 +81,7 @@ class HardwarePlatform(models.Model):
 
 class SoftwarePlatform(models.Model):
     # Foreign keys
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, null=True, blank=True)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -91,6 +93,7 @@ class SoftwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Software Platform'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
 
     # *****Permissions*****
     @classmethod
