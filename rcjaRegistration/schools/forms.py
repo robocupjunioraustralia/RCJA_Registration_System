@@ -9,11 +9,17 @@ from schools.models import Campus
 class SchoolForm(ModelForm):
     class Meta:
         model = School
-        fields = ['name', 'state', 'region', 'postcode']
+        fields = ['name', 'country', 'state', 'region', 'postcode']
 
-    # Make fields required
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
+        # Set the initial country to the user's home country if this is a new school
+        if not self.instance.pk:
+            self.initial['country'] = user.homeCountry.id
+        self.fields['country'].disabled = True
+        self.fields['country'].widget = forms.HiddenInput()
+
+        # Make fields required
         for field in ['postcode']:
             self.fields[field].required = True
 

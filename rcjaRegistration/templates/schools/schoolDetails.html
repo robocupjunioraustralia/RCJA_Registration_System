@@ -46,6 +46,7 @@
 
             <form method="post" class="ui form">
                 {% csrf_token %}
+                {{ form.country }}
                 {{ campusFormset.management_form }}
                 {{ schoolAdministratorFormset.management_form }}
 

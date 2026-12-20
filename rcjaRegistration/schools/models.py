@@ -39,7 +39,9 @@ class School(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'School'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(Lower('name'), 'country', name='School_name_country')]
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'country', name='School_name_country', violation_error_message='School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au.'),
+        ]
 
     def clean(self):
         errors = {}

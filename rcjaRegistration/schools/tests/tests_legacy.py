@@ -226,7 +226,7 @@ class TestSchoolForm(TestCase):
         schoolSetUp(self)
 
     def createForm(self, data):
-        return SchoolForm(data=data)
+        return SchoolForm(data=data, user=self.user1)
 
     def testValid(self):
         form = self.createForm({
@@ -247,7 +247,7 @@ class TestSchoolForm(TestCase):
         self.assertEqual(form.errors["region"], ["This field is required."])
         self.assertEqual(form.errors["postcode"], ["This field is required."])
 
-    def testTeamNameSameCase(self):
+    def testSchoolNameSameCase(self):
         form = self.createForm({
             'name': 'School 1',
             'state': self.state1.id,
@@ -256,9 +256,9 @@ class TestSchoolForm(TestCase):
         })
 
         self.assertEqual(form.is_valid(), False)
-        self.assertEqual(form.errors['name'], ['School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au'])
+        self.assertIn('School with this name exists. Please ask your school administrator to add you.', form.non_field_errors()[0])
 
-    def testTeamNameDifferentCase(self):
+    def testSchoolNameDifferentCase(self):
         form = self.createForm({
             'name': 'school 1',
             'state': self.state1.id,
@@ -267,7 +267,22 @@ class TestSchoolForm(TestCase):
         })
 
         self.assertEqual(form.is_valid(), False)
-        self.assertEqual(form.errors['name'], ['School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au'])
+        self.assertIn('School with this name exists. Please ask your school administrator to add you.', form.non_field_errors()[0])
+
+    def testCountryIsHiddenAndIgnoresSubmittedValue(self):
+        otherCountry = Country.objects.create(name='Other country', alphaCode='OTH')
+        form = self.createForm({
+            'name': 'School 2',
+            'country': otherCountry.pk,
+            'state': self.state1.id,
+            'region': self.region1.id,
+            'postcode': '3000',
+        })
+
+        self.assertTrue(form.fields['country'].disabled)
+        self.assertTrue(form['country'].is_hidden)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().country, self.user1.homeCountry)
 
     def testIndependentClean(self):
         form = self.createForm({
@@ -298,7 +313,24 @@ class TestSchoolForm(TestCase):
 
 class TestSchoolEditForm(TestSchoolForm):
     def createForm(self, data):
-        return SchoolEditForm(data=data)
+        return SchoolEditForm(data=data, user=self.user1)
+
+    def testExistingInstanceKeepsItsCountry(self):
+        otherCountry = Country.objects.create(name='Other country', alphaCode='OTH')
+        self.school1.country = otherCountry
+        self.school1.save()
+        form = SchoolEditForm(data={
+            'name': 'School 1',
+            'country': self.user1.homeCountry_id,
+            'state': self.state1.id,
+            'region': self.region1.id,
+            'postcode': '3000',
+        }, instance=self.school1, user=self.user1)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        form.save()
+        self.school1.refresh_from_db()
+        self.assertEqual(self.school1.country, otherCountry)
 
     def testValidWithEmail(self):
         form = self.createForm({
@@ -722,7 +754,7 @@ class TestSchoolCreate(TestCase): #TODO update to use new auth model
         response = self.client.post(reverse(self.reverseString),data=payload)
 
         self.assertEqual(response.status_code,self.inValidCreateCode)
-        self.assertContains(response, 'School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au')
+        self.assertContains(response, 'School with this name exists. Please ask your school administrator to add you.')
 
 class TestEditSchoolDetails(TestCase):
     email = 'user@user.com'

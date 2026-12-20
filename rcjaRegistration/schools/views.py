@@ -23,7 +23,7 @@ from regions.utils import getRegionsLookup
 @login_required
 def create(request):
     if request.method == 'POST':
-        form = SchoolForm(request.POST)
+        form = SchoolForm(request.POST, user=request.user)
 
         if form.is_valid(): 
             school = form.save()
@@ -34,7 +34,7 @@ def create(request):
             return redirect(reverse('users:details'))
 
     else:
-        form = SchoolForm()
+        form = SchoolForm(user=request.user)
 
     return render(request, 'schools/createSchool.html', {'form': form, 'regionsLookup': getRegionsLookup()})
 
@@ -82,13 +82,13 @@ def details(request):
     )
 
     # Create get version of the forms here so that exist before the exception is added if missing management data
-    form = SchoolEditForm(instance=school)
+    form = SchoolEditForm(instance=school, user=request.user)
     campusFormset = CampusInlineFormset(instance=school)
     schoolAdministratorFormset = SchoolAdministratorInlineFormset(instance=school, form_kwargs={'user': request.user})
 
     if request.method == 'POST':
         # Create Post versions of forms
-        form = SchoolEditForm(request.POST, instance=school)
+        form = SchoolEditForm(request.POST, instance=school, user=request.user)
         campusFormset = CampusInlineFormset(request.POST, instance=school, error_messages={"missing_management_form": "ManagementForm data is missing or has been tampered with"})
         schoolAdministratorFormset = SchoolAdministratorInlineFormset(request.POST, instance=school, form_kwargs={'user': request.user}, error_messages={"missing_management_form": "ManagementForm data is missing or has been tampered with"})
 
