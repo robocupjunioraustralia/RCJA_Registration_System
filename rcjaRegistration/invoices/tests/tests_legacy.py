@@ -81,6 +81,89 @@ def commonSetUp(self):
             invoiceFooterMessage='Test Footer Text',
         )
 
+class TestInvoiceNumberAllocation(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    email_superUser = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+        self.australia = Country.objects.get(alphaCode='AUS')
+        self.newZealand = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.newZealandState = State.objects.create(country=self.newZealand, name='Auckland', abbreviation='AKL')
+        self.newZealandYear = Year.objects.create(country=self.newZealand, year=2020)
+        self.newZealandEvent = Event.objects.create(
+            year=self.newZealandYear,
+            state=self.newZealandState,
+            name='New Zealand event',
+            eventType='competition',
+            status='published',
+            maxMembersPerTeam=5,
+            entryFeeIncludesGST=True,
+            competition_billingType='team',
+            competition_defaultEntryFee=50,
+            startDate=self.event.startDate,
+            endDate=self.event.endDate,
+            registrationsOpenDate=self.event.registrationsOpenDate,
+            registrationsCloseDate=self.event.registrationsCloseDate,
+            directEnquiriesTo=self.user1,
+        )
+
+    def testIndependentCountrySequences(self):
+        self.invoiceSettings.firstInvoiceNumber = 500
+        self.invoiceSettings.save()
+        InvoiceGlobalSettings.objects.create(
+            country=self.newZealand,
+            invoiceFromName='New Zealand',
+            invoiceFromDetails='Details',
+            firstInvoiceNumber=20,
+        )
+
+        australianFirst = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
+        newZealandFirst = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
+        newZealandSecond = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user2)
+        australianSecond = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user2)
+
+        self.assertEqual(australianFirst.invoiceNumber, 500)
+        self.assertEqual(newZealandFirst.invoiceNumber, 20)
+        self.assertEqual(newZealandSecond.invoiceNumber, 21)
+        self.assertEqual(australianSecond.invoiceNumber, 501)
+
+    def testMissingCountrySettingsDefaultsToOne(self):
+        self.invoiceSettings.firstInvoiceNumber = 500
+        self.invoiceSettings.save()
+        Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
+
+        invoice = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
+
+        self.assertEqual(invoice.invoiceNumber, 1)
+
+    def testCountriesCanAllocateTheSameNumber(self):
+        InvoiceGlobalSettings.objects.create(
+            country=self.newZealand,
+            invoiceFromName='New Zealand',
+            invoiceFromDetails='Details',
+            firstInvoiceNumber=1,
+        )
+
+        australianInvoice = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
+        newZealandInvoice = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
+
+        self.assertEqual(australianInvoice.invoiceNumber, 1)
+        self.assertEqual(newZealandInvoice.invoiceNumber, 1)
+
+    def testExistingInvoiceNumberIsPreserved(self):
+        invoice = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1, invoiceNumber=77)
+        Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user2)
+
+        invoice.notes = 'Updated invoice'
+        invoice.save()
+        invoice.refresh_from_db()
+
+        self.assertEqual(invoice.invoiceNumber, 77)
+
 class TestInvoiceDetailPermissions(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'

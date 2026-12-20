@@ -110,10 +110,10 @@ class Invoice(SaveDeleteMixin, models.Model):
         # Set invoice number
         if self.invoiceNumber is None:
             try:
-                self.invoiceNumber = Invoice.objects.latest('invoiceNumber').invoiceNumber + 1
+                self.invoiceNumber = Invoice.objects.filter(country=self.country).latest('invoiceNumber').invoiceNumber + 1
             except Invoice.DoesNotExist:
                 try:
-                    self.invoiceNumber = InvoiceGlobalSettings.objects.get().firstInvoiceNumber
+                    self.invoiceNumber = InvoiceGlobalSettings.objects.get(country=self.country).firstInvoiceNumber
                 except InvoiceGlobalSettings.DoesNotExist:
                     self.invoiceNumber = 1
         
