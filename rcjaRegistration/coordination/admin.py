@@ -18,6 +18,7 @@ class CoordinatorAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, Expo
     ]
     fields = [
         'user',
+        'country',
         'state',
         'permissionLevel',
         'position'

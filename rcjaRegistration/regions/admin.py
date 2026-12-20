@@ -54,7 +54,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     ]
     fieldsets = (
         (None, {
-            'fields': ('name', 'abbreviation')
+            'fields': ('name', 'abbreviation', 'country')
         }),
         ('Type', {
             'fields': ('typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite')

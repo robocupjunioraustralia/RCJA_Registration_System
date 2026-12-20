@@ -92,6 +92,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     ]
     fields = [
         'name',
+        'country',
         'category',
         'state',
         'description',
