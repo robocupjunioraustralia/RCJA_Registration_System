@@ -39,9 +39,6 @@
             <form method="post" class = "ui form">
                 {% csrf_token %}
                 {% for field in form %}
-                    {% if field.is_hidden %}
-                        {{ field }}
-                    {% else %}
                     <p>
                         {{ field.label_tag }}<br>
                         {{ field }}
@@ -52,7 +49,6 @@
                             <p style="color: red">{{ error }}</p>
                         {% endfor %}
                     </p>
-                    {% endif %}
                 {% endfor %}
                 <input class="primary ui button" type="submit" value="Save" />
             </form>
