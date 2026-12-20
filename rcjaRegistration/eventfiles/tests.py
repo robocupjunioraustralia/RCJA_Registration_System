@@ -1248,6 +1248,12 @@ class Test_EventAvailableFileType_Clean(TestCase):
         self.availableFileType1.uploadDeadline = self.event.registrationsCloseDate + datetime.timedelta(days=-1)
         self.assertRaises(ValidationError, self.availableFileType1.clean)
 
+    def testFileTypeMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherFileType = MentorEventFileType.objects.create(country=otherCountry, name='NZ file', maxFilesizeMB=100)
+        availableFileType = EventAvailableFileType(event=self.event, fileType=otherFileType, uploadDeadline=self.event.startDate)
+        self.assertRaises(ValidationError, availableFileType.full_clean)
+
     def testUploadDeadlineAfterStartDate(self):
         self.availableFileType1.uploadDeadline = self.event.startDate + datetime.timedelta(days=1)
         self.assertRaises(ValidationError, self.availableFileType1.clean)

@@ -81,6 +81,29 @@ def commonSetUp(self):
             invoiceFooterMessage='Test Footer Text',
         )
 
+class TestInvoiceClean(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    email_superUser = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+
+    def testInvoiceCountryMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        invoice = Invoice(country=otherCountry, event=self.event, invoiceToUser=self.user1, invoiceNumber=1)
+        self.assertRaises(ValidationError, invoice.full_clean)
+
+    def testCrossCountryParticipantIsAllowed(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherRegion = Region.objects.create(country=otherCountry, state=otherState, name='Auckland Region')
+        otherSchool = School.objects.create(country=otherCountry, state=otherState, region=otherRegion, name='NZ school')
+        invoice = Invoice(country=self.state1.country, event=self.event, invoiceToUser=self.user1, school=otherSchool, invoiceNumber=1)
+        self.assertEqual(invoice.full_clean(), None)
+
 class TestInvoiceNumberAllocation(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'

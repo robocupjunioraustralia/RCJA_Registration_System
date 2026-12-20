@@ -62,3 +62,19 @@ class TestCoordinatorMethods(TestCase):
     def testCleanDuplicate(self):
         self.coord2 = Coordinator(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.assertRaises(ValidationError, self.coord2.validate_constraints)
+
+class TestCoordinatorClean(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    emailsuper = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+
+    def testStateMustMatchCoordinatorCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        coordinator = Coordinator(country=self.state1.country, state=otherState, user=self.user1, permissionLevel='viewall', position='Test')
+        self.assertRaises(ValidationError, coordinator.full_clean)

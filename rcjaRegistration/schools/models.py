@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models.functions import Lower
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator, MinLengthValidator
@@ -44,7 +44,8 @@ class School(SaveDeleteMixin, models.Model):
         ]
 
     def clean(self):
-        errors = {}
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state', 'region'])
 
         # Validate school not using name reserved for independent entries
         # TODO: use regex to catch similar

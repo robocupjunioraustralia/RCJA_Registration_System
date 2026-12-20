@@ -106,6 +106,16 @@ class Invoice(SaveDeleteMixin, models.Model):
 
     # *****Save & Delete Methods*****
 
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.event is not None:
+            eventCountry = self.event.state.country
+            if self.country != eventCountry:
+                errors['country'] = 'Invoice country must match the event country.'
+        if errors:
+            raise ValidationError(errors)
+
     def preSave(self):
         # Set invoice number
         if self.invoiceNumber is None:

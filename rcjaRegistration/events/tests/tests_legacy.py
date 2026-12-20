@@ -542,6 +542,12 @@ class TestEventClean(TestCase):
         self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
 
     # Status validation
+    def testEventStateMustMatchYearCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        event = Event(year=otherYear, state=self.newState, name='Invalid event', eventType='competition', directEnquiriesTo=self.user)
+        self.assertRaises(ValidationError, event.full_clean)
+
     def testStatusPublished(self):
         self.event.status = 'published'
         try:
@@ -1405,6 +1411,14 @@ class TestAvailableDivisionClean(TestCase):
         self.availableDivision.division=self.division2
         self.assertRaises(ValidationError, self.availableDivision.clean)
 
+    def testDivisionMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherDivision = Division.objects.create(country=otherCountry, state=otherState, name='NZ division')
+        availableDivision = AvailableDivision(event=self.event, division=otherDivision)
+        self.assertRaises(ValidationError, availableDivision.full_clean)
+
 class TestAvailableDivisionMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
@@ -1447,6 +1461,12 @@ class TestDivisionClean(TestCase):
     def testAvailableDivisionValidation(self):
         self.division1.state = self.state2
         self.assertRaises(ValidationError, self.division1.clean)
+
+    def testCategoryMustMatchDivisionCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category = DivisionCategory.objects.create(country=otherCountry, name='NZ category')
+        division = Division(country=self.country, state=self.newState, category=category, name='Invalid division')
+        self.assertRaises(ValidationError, division.full_clean)
 
 class TestDivisionMethods(TestCase):
     def setUp(self):

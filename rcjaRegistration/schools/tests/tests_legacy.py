@@ -94,6 +94,17 @@ class TestSchoolClean(TestCase):
         )
         self.assertRaises(ValidationError, school2.full_clean)  
 
+    def testStateRegionAndCountryMismatch(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherRegion = Region.objects.create(country=otherCountry, state=otherState, name='Auckland Region')
+        school = School(country=self.state1.country, state=otherState, region=otherRegion, name='Invalid school')
+        self.assertRaises(ValidationError, school.full_clean)
+
+    def testNullStateAndRegionRemainValid(self):
+        school = School(country=self.state1.country, state=None, region=None, name='Country school')
+        self.assertEqual(school.clean(), None)
+
 class TestSchoolModelMethods(TestCase):
     email1 = 'user@user.com'
     password = 'chdj48958DJFHJGKDFNM'

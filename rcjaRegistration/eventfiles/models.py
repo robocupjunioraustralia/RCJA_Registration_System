@@ -1,5 +1,5 @@
 from django.db import models
-from common.models import checkRequiredFieldsNotNone
+from common.models import checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.core.exceptions import ValidationError
 from django.conf import settings
 
@@ -91,9 +91,14 @@ class EventAvailableFileType(models.Model):
         ordering = ['event', 'fileType']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['event', 'uploadDeadline'])
+
+        if self.event is not None and self.fileType is not None:
+            if self.fileType.country != self.event.year.country:
+                errors.append(ValidationError('File type must belong to the event country'))
 
         # Validate upload deadline
         if self.event.registrationsCloseDate is not None and self.uploadDeadline < self.event.registrationsCloseDate:

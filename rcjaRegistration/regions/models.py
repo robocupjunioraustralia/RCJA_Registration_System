@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models.functions import Lower
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
@@ -147,15 +147,16 @@ class Region(models.Model):
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Region_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state'])
 
         # Check state change is compatible with existing linked objects
         if self.pk and self.state:
             if self.user_set.exclude(homeState=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing users in this region'))
+                errors.setdefault('__all__', []).append('State not compatible with existing users in this region')
 
             if self.school_set.exclude(state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing schools in this region'))
+                errors.setdefault('__all__', []).append('State not compatible with existing schools in this region')
 
         # Raise any errors
         if errors:

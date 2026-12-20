@@ -1,7 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, validateForeignCountryMatches
 
 from events.models import BaseEventAttendance, eventCoordinatorEditPermissions, eventCoordinatorViewPermissions
 
@@ -59,6 +59,12 @@ class HardwarePlatform(models.Model):
         ordering = ['name']
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='HardwarePlatform_country_name')]
 
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['category'])
+        if errors:
+            raise ValidationError(errors)
+
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
@@ -94,6 +100,12 @@ class SoftwarePlatform(models.Model):
         verbose_name = 'Software Platform'
         ordering = ['name']
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='SoftwarePlatform_country_name')]
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['category'])
+        if errors:
+            raise ValidationError(errors)
 
     # *****Permissions*****
     @classmethod

@@ -461,3 +461,10 @@ class TestUserRegionFieldClean(TestCase):
         )
 
         self.assertRaises(ValidationError, user.clean)
+
+    def testStateRegionAndCountryMismatch(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherRegion = Region.objects.create(country=otherCountry, state=otherState, name='Auckland Region')
+        user = User(email='other-country@test.com', homeCountry=otherCountry, homeState=self.state1, homeRegion=otherRegion)
+        self.assertRaises(ValidationError, user.clean)

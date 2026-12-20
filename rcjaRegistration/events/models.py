@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -99,15 +99,18 @@ class Division(models.Model):
         constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Division_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state', 'category'])
 
         # Check changing state won't cause conflict
         if self.pk and self.state:
             if self.baseeventattendance_set.exclude(event__state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing event attendances in this division'))
+                errors.setdefault('__all__', [])
+                errors['__all__'].append('State not compatible with existing event attendances in this division')
 
             if self.availabledivision_set.exclude(event__state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing available division for this division'))
+                errors.setdefault('__all__', [])
+                errors['__all__'].append('State not compatible with existing available division for this division')
 
         # Raise any errors
         if errors:
@@ -317,9 +320,14 @@ class Event(SaveDeleteMixin, models.Model):
         ordering = ['-startDate']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['state'])
+
+        if self.state is not None and self.year is not None:
+            if self.state.country != self.year.country:
+                errors.append(ValidationError('Event state must belong to the same country as the event year.'))
 
         # Validate status
         if self.pk and self.status != 'published' and (self.baseeventattendance_set.exists() or self.invoice_set.exists()):
@@ -629,9 +637,13 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
         ordering = ['event', 'division']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['event', 'division'])
+
+        if self.division.country != self.event.state.country:
+            errors.append(ValidationError('Division country must match event country'))
 
         # Validate division_entryFee and division_billingType
         if self.division_billingType == 'event' and self.division_entryFee is not None:

@@ -56,3 +56,20 @@ def checkRequiredFieldsNotNone(self, requiredFields):
     # Raise any errors
     if errors:
         raise ValidationError(errors)
+
+
+def validateForeignCountryMatches(instance, countryField, foreignFields):
+    """Return field errors when linked objects belong to another country."""
+    errors = {}
+    country = getattr(instance, countryField, None)
+
+    if country is None:
+        return errors
+
+    for foreignField in foreignFields:
+        foreignObject = getattr(instance, foreignField, None)
+        if foreignObject is not None and foreignObject.country is not None and foreignObject.country != country:
+            foreignVerboseName = instance._meta.get_field(foreignField).verbose_name
+            errors[foreignField] = f'{foreignVerboseName} must belong to the selected country.'
+
+    return errors

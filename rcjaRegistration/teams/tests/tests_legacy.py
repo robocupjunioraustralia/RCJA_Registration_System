@@ -10,7 +10,7 @@ from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
 from events.models import Event, Year, Division, AvailableDivision
 from coordination.models import Coordinator
-from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform
+from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform, PlatformCategory
 from eventfiles.models import MentorEventFileType, EventAvailableFileType
 from association.models import AssociationMember
 
@@ -1395,6 +1395,18 @@ class TestTeamDelete(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, 'Registration has closed for this event', status_code=403)
         Team.objects.get(pk=self.team1.pk)
+
+class TestPlatformClean(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testHardwareAndSoftwareCategoriesMustMatchCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category = PlatformCategory.objects.create(country=otherCountry, name='NZ category')
+        hardware = HardwarePlatform(country=self.newState.country, name='Invalid hardware', category=category)
+        software = SoftwarePlatform(country=self.newState.country, name='Invalid software', category=category)
+        self.assertRaises(ValidationError, hardware.full_clean)
+        self.assertRaises(ValidationError, software.full_clean)
 
 class TestTeamClean(TestCase):
     email1 = 'user1@user.com'

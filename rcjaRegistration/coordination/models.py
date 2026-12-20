@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -36,7 +36,8 @@ class Coordinator(SaveDeleteMixin, models.Model):
         ordering = ['state', 'user']
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state'])
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['user', 'permissionLevel', 'position'])
 

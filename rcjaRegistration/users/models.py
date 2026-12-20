@@ -3,7 +3,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 import django.apps as djangoApps
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, validateForeignCountryMatches
 from django.core.exceptions import PermissionDenied
 from django.core.validators import RegexValidator
 
@@ -98,7 +98,7 @@ class User(SaveDeleteMixin, AbstractUser):
 
     def clean(self):
         super().clean()
-        errors = {}
+        errors = validateForeignCountryMatches(self, 'homeCountry', ['homeState', 'homeRegion'])
 
         # Force case insentive email
         if User.objects.filter(email__iexact=self.email).exclude(pk=self.pk).exists():

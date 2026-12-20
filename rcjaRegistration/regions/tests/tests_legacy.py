@@ -60,6 +60,26 @@ class TestStateClean(TestCase):
         )
         self.assertRaises(ValidationError, state2.validate_constraints)
 
+class TestRegionClean(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    emailsuper = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+
+    def testStateMustMatchRegionCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        region = Region(country=self.state1.country, state=otherState, name='Invalid region')
+        self.assertRaises(ValidationError, region.full_clean)
+
+    def testNullStateRemainsValid(self):
+        region = Region(country=self.state1.country, state=None, name='Country region')
+        self.assertEqual(region.full_clean(), None)
+
 class TestStateMethods(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
