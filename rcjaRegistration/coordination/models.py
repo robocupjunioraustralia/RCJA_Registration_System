@@ -40,10 +40,6 @@ class Coordinator(SaveDeleteMixin, models.Model):
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['user', 'permissionLevel', 'position'])
 
-        # Check only one global coordinator per permissionLevel and user
-        if Coordinator.objects.filter(user=self.user, permissionLevel=self.permissionLevel, state=self.state).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('Already coordinator for this user, permission level and state'))
-
         # Raise any errors
         if errors:
             raise ValidationError(errors)
