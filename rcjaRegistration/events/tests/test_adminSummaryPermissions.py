@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
@@ -149,6 +150,7 @@ class TestSinglePageAdminSummary_MixedStatePermissions(AdminSummaryPermissionsBa
     def test_denied_when_no_event_permission_in_event_state(self):
         self.set_coordinator_permission_level(self.coord_state1_fullcoordinator, 'schoolmanager')
         Coordinator.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             user=self.user_state1_fullcoordinator,
             state=self.state2,
             permissionLevel='full',

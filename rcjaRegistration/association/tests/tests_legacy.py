@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
@@ -10,10 +11,10 @@ from association.models import AssociationMember
 import datetime
 
 def commonSetUp(self):
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
     self.region1 = Region.objects.create(name='Test Region', description='test desc')
 
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1, homeRegion=self.region1, first_name='Fake', last_name='Name', mobileNumber='0412 345 678')
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1, homeRegion=self.region1, first_name='Fake', last_name='Name', mobileNumber='0412 345 678')
 
     self.associationMember1 = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date())
 

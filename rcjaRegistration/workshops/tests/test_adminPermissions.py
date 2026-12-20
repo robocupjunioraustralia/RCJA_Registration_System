@@ -1,3 +1,4 @@
+from regions.models import Country
 from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
@@ -184,7 +185,7 @@ class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsM
 
     def test_event_autocomplete_contains_correct_workshops(self):
         from coordination.models import Coordinator
-        self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+        self.coord_state2_viewcoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
         response = self.client.get(reverse('admin:autocomplete')+f"?app_label=workshops&model_name=workshopattendee&field_name=event", HTTP_REFERER=reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
 
         self.assertContains(response, self.state1_openWorkshop.name)

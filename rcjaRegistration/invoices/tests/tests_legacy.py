@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, modify_settings
 from django.urls import reverse
@@ -33,19 +34,19 @@ class TestInvoiceGlobalSettings(TestCase):
         self.assertRaises(ValidationError, obj2.clean)
 
 def commonSetUp(self):
-        self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
+        self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
         self.user1_association_member = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
+        self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
         self.user2_association_member = AssociationMember.objects.create(user=self.user2, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-        self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
+        self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
         self.user3_association_member = AssociationMember.objects.create(user=self.user3, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-        self.superUser = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True)
+        self.superUser = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True)
 
-        self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
+        self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
         self.region1 = Region.objects.create(name='Test Region', description='test desc')
 
         self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
@@ -69,9 +70,9 @@ def commonSetUp(self):
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=1)).date(),
             directEnquiriesTo = self.user1,
         )
-        self.division1 = Division.objects.create(name='Division 1')
-        self.division2 = Division.objects.create(name='Division 2')
-        self.division3 = Division.objects.create(name='Division 3')
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2')
+        self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
 
         self.invoiceSettings = InvoiceGlobalSettings.objects.create(
             invoiceFromName='From Name',
@@ -138,7 +139,7 @@ class TestInvoiceDetailPermissions(TestCase):
 
     def testSuccessCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -155,7 +156,7 @@ class TestInvoiceDetailPermissions(TestCase):
 
     def testDeniedCoordinator_NotCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -165,7 +166,7 @@ class TestInvoiceDetailPermissions(TestCase):
 
     def testDeniedCoordinator_WrongState(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state2, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -175,7 +176,7 @@ class TestInvoiceDetailPermissions(TestCase):
 
     def testDeniedCoordinator_WrongPermissionLevel(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='schoolmanager')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='schoolmanager')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
@@ -362,7 +363,7 @@ class TestPaypalViewPermissions(TestCase):
     def testDeniedCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
@@ -383,7 +384,7 @@ class TestPaypalViewPermissions(TestCase):
     def testDeniedCoordinator_NotCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email3, password=self.password)
 
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
@@ -394,7 +395,7 @@ class TestPaypalViewPermissions(TestCase):
     def testDeniedCoordinator_WrongState(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state2, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
@@ -405,7 +406,7 @@ class TestPaypalViewPermissions(TestCase):
     def testDeniedCoordinator_WrongPermissionLevel(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='schoolmanager')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='schoolmanager')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
@@ -575,7 +576,7 @@ class TestSetInvoiceToPermissions(TestCase):
 
     def testDeniedCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:setInvoiceTo', kwargs= {'invoiceID':self.invoice.id})
@@ -667,7 +668,7 @@ class TestSetCampusInvoiceePermissions(TestCase):
 
     def testDeniedCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:setCampusInvoice', kwargs= {'invoiceID':self.invoice.id})
@@ -869,7 +870,7 @@ class TestEditInvoicePOAJAXPermissions(TestCase):
 
     def testDeniedCoordinator(self):
         self.invoice = Invoice.objects.create(event=self.event, invoiceToUser=self.user1)
-        self.coordinator = Coordinator.objects.create(user=self.user2, state=self.state1, permissionLevel='viewall')
+        self.coordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state1, permissionLevel='viewall')
         self.client.login(request=HttpRequest(), username=self.email2, password=self.password)
 
         url = reverse('invoices:invoicePOAJAX', kwargs= {'invoiceID':self.invoice.id})

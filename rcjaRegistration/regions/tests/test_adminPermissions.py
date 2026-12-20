@@ -1,3 +1,4 @@
+from regions.models import Country
 from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
@@ -21,6 +22,10 @@ class State_Base:
         'coordinator_set-MIN_NUM_FORMS': 0,
         'coordinator_set-MAX_NUM_FORMS': 1000,
     }
+
+    @classmethod
+    def updatePayload(cls):
+        cls.validPayload['country'] = cls.state1.country.id
 
 class Test_State_NotStaff(State_Base, Base_Test_NotStaff, TestCase):
     pass
@@ -65,7 +70,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     # Additional readonly field tests
 
     def testCorrectReadonlyFields_changeNotUserRegistration_NotCompetition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -77,7 +82,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeNotUserRegistration_Competition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCompetition=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCompetition=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -91,7 +96,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeUserRegistration_NotCompetition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeUserRegistration=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeUserRegistration=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -105,7 +110,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCountryWide=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -119,8 +124,8 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeOtherGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeCountryWide=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -166,8 +171,8 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
     # Additional readonly field tests
 
     def testCorrectReadonlyFields_changeNotRegistration(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -179,8 +184,8 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         ])
 
     def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCountryWide=True)
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -192,9 +197,9 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         ])
 
     def testCorrectReadonlyFields_changeOtherGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeCountryWide=True)
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -294,7 +299,7 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
 
     def test_state_autocomplete_filtered_to_full_permissions(self):
         from coordination.models import Coordinator
-        self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+        self.coord_state2_viewcoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
         response = self.client.get(reverse('admin:autocomplete')+f"?app_label=regions&model_name=region&field_name=state", HTTP_REFERER=reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
 
         self.assertContains(response, 'State 1')

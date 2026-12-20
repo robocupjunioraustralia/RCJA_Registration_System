@@ -1,3 +1,4 @@
+from regions.models import Country
 from common.baseTests.populateDatabase import createStates, createUsers, createEvents
 
 from django.test import TestCase
@@ -37,7 +38,7 @@ class TestEventsBaseQueryset(TestCase):
         self.assertNotIn(self.state1_openCompetition, qs)
 
     def testGlobalEventIncluded(self):
-        self.stateNational = State.objects.create(typeCountryWide=True, name='National', abbreviation='NAT', typeWebsite=True)
+        self.stateNational = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCountryWide=True, name='National', abbreviation='NAT', typeWebsite=True)
         self.state1_openCompetition.countryWide = True
         self.state1_openCompetition.save()
 
@@ -59,7 +60,7 @@ class TestEventsBaseQueryset(TestCase):
         self.assertIn(self.state1_openCompetition, qs)
 
     def testGlobalEventIncluded_globalState(self):
-        self.stateNational = State.objects.create(typeCountryWide=True, typeCompetition=True, name='National', abbreviation='NAT', typeWebsite=True)
+        self.stateNational = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCountryWide=True, typeCompetition=True, name='National', abbreviation='NAT', typeWebsite=True)
         self.state1_openCompetition.state = self.stateNational
         self.state1_openCompetition.save()
 
@@ -101,7 +102,7 @@ class TestStates(TestCase):
 
     def testPaginationTwoPagesLink(self):
         for i in range(50):
-            self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name=f'New State {i}', abbreviation=f'N{i}', typeWebsite=True)
+            self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name=f'New State {i}', abbreviation=f'N{i}', typeWebsite=True)
         
         response = self.client.get('/api/v1/public/states/')
         self.assertTrue('Link' in response.headers)
@@ -112,7 +113,7 @@ class TestStates(TestCase):
 
     def testPaginationPageTwoLoads(self):
         for i in range(50):
-            self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name=f'New State {i}', abbreviation=f'N{i}', typeWebsite=True)
+            self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name=f'New State {i}', abbreviation=f'N{i}', typeWebsite=True)
         
         response = self.client.get('/api/v1/public/states/?page=2')
         self.assertEqual(response.status_code, 200)

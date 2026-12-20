@@ -73,12 +73,13 @@ class TestUserManager(TestCase):
         self.assertEqual(User.objects.get(email='prompt@example.com').homeCountry, self.country)
 
 def unitTestsSetup(self):
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.region1 = Region.objects.create(name='Region 1')
+    country = Country.objects.get(alphaCode='AUS')
+    self.state1 = State.objects.create(country=country, typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.region1 = Region.objects.create(country=country, name='Region 1')
 
     # Use create (instead of create_user) here beause not setting password and testing the user object and manager
-    self.user1 = User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', first_name="First", last_name="Last", homeState=self.state1)
-    self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
+    self.user1 = User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', first_name="First", last_name="Last", homeCountry=country, homeState=self.state1)
+    self.school1 = School.objects.create(country=country, name='School 1', state=self.state1, region=self.region1)
 
 class TestUserModelMethods(TestCase):
     def setUp(self):
@@ -148,8 +149,8 @@ class TestUserModelMethods(TestCase):
         self.assertQuerySetEqual(qs, State.objects.all(), ordered=False)
 
     def test_adminViewableStates_coordinator(self):
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='State 2', abbreviation='ST2', typeWebsite=True)
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Position')
+        self.state2 = State.objects.create(country=self.state1.country, typeCompetition=True, typeUserRegistration=True, name='State 2', abbreviation='ST2', typeWebsite=True)
+        Coordinator.objects.create(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='full', position='Position')
 
         qs = self.user1.adminViewableStates()
         self.assertTrue(qs.exists())
@@ -177,7 +178,7 @@ class TestUpdateUserPermissions(TestCase):
 
     def testStaffCoordinator(self):
         self.assertFalse(self.user1.is_staff)
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.is_staff)
 
@@ -189,12 +190,12 @@ class TestUpdateUserPermissions(TestCase):
 
     def testCoordiantorPermissions(self):
         self.assertFalse(self.user1.user_permissions.exists())
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.exists())
 
     def testCoordinatorRemovedClearsPermisisons(self):
-        self.coord1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
+        self.coord1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.exists())
         self.assertTrue(self.user1.is_staff)
@@ -205,7 +206,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertFalse(self.user1.is_staff)
 
     def testCorrectPermissionsAddedFullState(self):
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='add').exists())
@@ -213,7 +214,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
     def testCorrectPermissionsAddedViewallState(self):
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='viewall', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='viewall', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='add').exists())
@@ -221,7 +222,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
     def testCorrectPermissionsAddedFullGlobal(self):
-        Coordinator.objects.create(user=self.user1, state=None, permissionLevel='full', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=None, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='add').exists())
@@ -229,7 +230,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
     def testCorrectPermissionsAddedViewallGlobal(self):
-        Coordinator.objects.create(user=self.user1, state=None, permissionLevel='viewall', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=None, permissionLevel='viewall', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='add').exists())
@@ -237,7 +238,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
     def testCorrectPermissionsAddedBillingmanager(self):
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='billingmanager', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='billingmanager', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='school').exists())
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='schooladministrator').exists())
@@ -246,7 +247,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='event').exists())
 
     def testCorrectPermissionsAddedSchoolmanager(self):
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='schoolmanager', position='Position') # Calls update user permissions
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='schoolmanager', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='school').exists())
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='schooladministrator').exists())
@@ -329,7 +330,7 @@ class TestUserForm(TestCase):
         self.assertEqual(form.errors["mobileNumber"], ["Contains character that isn't allowed. Allowed characters are a-z, A-Z, 0-9, -_()+ and space."])
 
     def test_invalidRegion(self):
-        self.extraState = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Extra State', abbreviation='ext')
+        self.extraState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Extra State', abbreviation='ext')
         self.extraRegion = Region.objects.create(name='Extra Region', state=self.extraState)
 
         payload = self.validPayload.copy()

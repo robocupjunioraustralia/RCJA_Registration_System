@@ -1,3 +1,4 @@
+from regions.models import Country
 import datetime
 
 from django.test import TestCase
@@ -746,6 +747,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
     def test_unattached_only_independent_group_with_no_participants(self):
         from users.models import User
         orphan_mentor = User.objects.create_user(
+            homeCountry=Country.objects.get(alphaCode='AUS'),
             adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
             email='orphan.indie@test.com',
             password=self.password,

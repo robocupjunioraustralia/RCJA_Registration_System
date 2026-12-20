@@ -28,6 +28,7 @@ class Division_Base:
     @classmethod
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
+        cls.validPayload['country'] = cls.state1.country.id
 
 class Test_Division_NotStaff(Division_Base, Base_Test_NotStaff, TestCase):
     pass

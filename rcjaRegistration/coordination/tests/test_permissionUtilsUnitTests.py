@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.test import TestCase
 from unittest.mock import patch
 from common.baseTests import createStates, createUsers, createEvents
@@ -52,8 +53,8 @@ def commonSetUp(self):
 
     self.email_user_globalCoordinator = 'user11@user.com'
 
-    self.user_globalCoordinator = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_globalCoordinator, password=self.password, homeState=self.state1)
-    self.globalCoordinator = Coordinator.objects.create(user=self.user_globalCoordinator, state=None, permissionLevel='full')
+    self.user_globalCoordinator = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_globalCoordinator, password=self.password, homeState=self.state1)
+    self.globalCoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_globalCoordinator, state=None, permissionLevel='full')
 
 class Test_checkCoordinatorPermission(TestCase):
     def setUp(self):
@@ -649,8 +650,8 @@ class Test_coordinatorFilterQueryset(TestCase):
     def testCoordinatorMixedPermissions(self):
         createEvents(self)
         self.request.user = self.user_notstaff
-        Coordinator.objects.create(user=self.user_notstaff, state=self.state1, permissionLevel='eventmanager', position='Position')
-        Coordinator.objects.create(user=self.user_notstaff, state=self.state2, permissionLevel='schoolmanager', position='Position')
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_notstaff, state=self.state1, permissionLevel='eventmanager', position='Position')
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_notstaff, state=self.state2, permissionLevel='schoolmanager', position='Position')
 
         baseqs = Event.objects.all()
         self.assertTrue(baseqs.filter(state=self.state2).exists())
