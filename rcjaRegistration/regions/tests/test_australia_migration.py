@@ -78,7 +78,10 @@ class AustraliaMigrationTests(TransactionTestCase):
         software = apps.get_model('teams', 'SoftwarePlatform').objects.create(name='Software', category=platform_category)
         file_type = apps.get_model('eventfiles', 'MentorEventFileType').objects.create(name='File type')
 
-        new_apps = self.migrate_forward()
+        self.migrate_forward()
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.latest_migrations)
+        new_apps = executor.loader.project_state(self.latest_migrations).apps
         australia = new_apps.get_model('regions', 'Country').objects.get(alphaCode='AUS')
         instances = [
             ('regions', 'State', state.pk, 'country_id'),
