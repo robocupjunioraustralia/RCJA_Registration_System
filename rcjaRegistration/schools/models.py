@@ -39,7 +39,7 @@ class School(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'School'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(Lower('name'), 'country', name='name_country')]
+        constraints = [models.UniqueConstraint(Lower('name'), 'country', name='School_name_country')]
 
     def clean(self):
         errors = {}
@@ -115,7 +115,7 @@ class Campus(models.Model):
         verbose_name = 'Campus'
         verbose_name_plural = 'Campuses'
         ordering = ['school', 'name']
-        unique_together = ('school', 'name')
+        constraints = [models.UniqueConstraint(fields=['school', 'name'], name='Campus_school_name')]
 
     # *****Permissions*****
     @classmethod
@@ -152,7 +152,7 @@ class SchoolAdministrator(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'School administrator'
-        unique_together = ('school', 'user')
+        constraints = [models.UniqueConstraint(fields=['school', 'user'], name='SchoolAdministrator_school_user')]
         ordering = ['user']
 
     def clean(self):

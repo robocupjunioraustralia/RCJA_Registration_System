@@ -21,7 +21,7 @@ class PlatformCategory(models.Model):
         verbose_name = 'Platform Category'
         verbose_name_plural = 'Platform Categories'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='PlatformCategory_country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -57,7 +57,7 @@ class HardwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Hardware Platform'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='HardwarePlatform_country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -93,7 +93,7 @@ class SoftwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Software Platform'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='SoftwarePlatform_country_name')]
 
     # *****Permissions*****
     @classmethod

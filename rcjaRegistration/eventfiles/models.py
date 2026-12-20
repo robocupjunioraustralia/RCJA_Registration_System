@@ -32,7 +32,7 @@ class MentorEventFileType(models.Model):
     class Meta:
         verbose_name = "Mentor Event File Type"
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='MentorEventFileType_country_name')]
 
     def clean(self):
         errors = []
@@ -87,7 +87,7 @@ class EventAvailableFileType(models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = "Event Available File Type"
-        unique_together = ('event', 'fileType')
+        constraints = [models.UniqueConstraint(fields=['event', 'fileType'], name='EventAvailableFileType_event_fileType')]
         ordering = ['event', 'fileType']
 
     def clean(self):

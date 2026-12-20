@@ -18,7 +18,7 @@ class Question(models.Model):
     class Meta:
         verbose_name = "Question"
         ordering = ['-required', '-creationDateTime']
-        constraints = [models.UniqueConstraint(fields=['country', 'shortTitle'], name='country_shortTitle')]
+        constraints = [models.UniqueConstraint(fields=['country', 'shortTitle'], name='Question_country_shortTitle')]
 
     # *****Save & Delete Methods*****
 
@@ -47,7 +47,7 @@ class QuestionResponse(models.Model):
     class Meta:
         verbose_name = "Question Response"
         ordering = ['question', 'user']
-        unique_together = ('question', 'user')
+        constraints = [models.UniqueConstraint(fields=['question', 'user'], name='QuestionResponse_question_user')]
 
     # *****Permissions*****
     @classmethod

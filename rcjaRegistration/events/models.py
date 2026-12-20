@@ -57,7 +57,7 @@ class DivisionCategory(models.Model):
         verbose_name = 'Division Category'
         verbose_name_plural = 'Division Categories'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='DivisionCategory_country_name')]
 
     # *****Permissions*****
     @classmethod
@@ -96,7 +96,7 @@ class Division(models.Model):
     class Meta:
         verbose_name = 'Division'
         ordering = ['category', 'name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Division_country_name')]
 
     def clean(self):
         errors = []
@@ -156,7 +156,7 @@ class Venue(models.Model):
     class Meta:
         verbose_name = 'Venue'
         ordering = ['name']
-        unique_together = ('name', 'state')
+        constraints = [models.UniqueConstraint(fields=['name', 'state'], name='Venue_name_state')]
 
     def clean(self):
         errors = []
@@ -219,7 +219,7 @@ class Year(models.Model):
         verbose_name = "Year"
         ordering = ['-year']
         constraints = [
-            models.UniqueConstraint(fields=['country', 'year'], name='country_year'),
+            models.UniqueConstraint(fields=['country', 'year'], name='Year_country_year'),
         ]
 
     # *****Permissions*****
@@ -310,8 +310,8 @@ class Event(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Event'
-        unique_together = ('year', 'state', 'name')
         constraints = [
+            models.UniqueConstraint(fields=['year', 'state', 'name'], name='Event_year_state_name'),
             models.CheckConstraint(check=models.Q(eventType='workshop') | models.Q(eventType='competition'), name='eventType_check'),
         ]
         ordering = ['-startDate']
@@ -625,7 +625,7 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Available Division'
-        unique_together = ('event', 'division')
+        constraints = [models.UniqueConstraint(fields=['event', 'division'], name='AvailableDivision_event_division')]
         ordering = ['event', 'division']
 
     def clean(self):

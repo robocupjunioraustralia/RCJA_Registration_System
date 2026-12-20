@@ -66,9 +66,9 @@ class State(SaveDeleteMixin, models.Model):
         verbose_name = 'State'
         ordering = ['name']
         constraints = [
-            models.UniqueConstraint(Lower('name'), 'country', name='name_country'),
-            models.UniqueConstraint(Lower('abbreviation'), 'country', name='abbreviation_country'),
-            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='country_typeCountryWide'),
+            models.UniqueConstraint(Lower('name'), 'country', name='State_name_country'),
+            models.UniqueConstraint(Lower('abbreviation'), 'country', name='State_abbreviation_country'),
+            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='State_country_typeCountryWide'),
         ]
 
     def clean(self):
@@ -144,7 +144,7 @@ class Region(models.Model):
     class Meta:
         verbose_name = 'Region'
         ordering = ['name']
-        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='country_name')]
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Region_country_name')]
 
     def clean(self):
         errors = []
