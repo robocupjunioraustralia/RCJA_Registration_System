@@ -123,6 +123,7 @@ def details(request):
                     defaults={
                         'email': form.cleaned_data['addAdministratorEmail'],
                         'forceDetailsUpdate': True,
+                        'homeCountry': request.user.homeCountry,
                         })
                 SchoolAdministrator.objects.get_or_create(school=school, user=user)
 
