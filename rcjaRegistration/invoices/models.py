@@ -323,12 +323,12 @@ class Invoice(SaveDeleteMixin, models.Model):
             # Split teacher and student
 
             # Teachers
-            teacherAttedees = attendees.filter(division=division, attendeeType='teacher')
+            teacherAttedees = attendees.filter(division=division, attendee__studentType=False)
             if teacherAttedees.count() > 0:
                 invoiceItems.append(self.workshopInvoiceItem(teacherAttedees, division, 'teacher', teacherUnitCost, override))
 
             # Students
-            studentAttedees = attendees.filter(division=division, attendeeType='student')
+            studentAttedees = attendees.filter(division=division, attendee__studentType=True)
             if studentAttedees.count() > 0:
                 invoiceItems.append(self.workshopInvoiceItem(studentAttedees, division, 'student', studentUnitCost, override))
         

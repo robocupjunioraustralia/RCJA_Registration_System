@@ -20,9 +20,9 @@
                 <h1> Edit Student</h1>
                 <div class="form form-group left-aligned-text">
                     {% csrf_token %}
-                    <form id= "studentEditForm" action="" method="post">
+                    <form id= "studentEditForm" action="" method="post" class = "ui form">
                         {% include "students/studentInfo.html" with form=form%}
-                        <button type="submit" value="Submit">Edit Student</button>
+                        <button class="primary ui button" type="submit" value="Submit">Edit Student</button>
                     </form>
                 </div>
             </div>

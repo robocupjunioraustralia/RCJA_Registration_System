@@ -175,6 +175,7 @@ def details(request, eventID):
     if event.boolWorkshop():
         teams = Team.objects.none()
         workshopAttendees = WorkshopAttendee.objects.filter(**filterDict)
+        print(workshopAttendees[0].attendee)
     else:
         teams = Team.objects.filter(**filterDict)
         teams = teams.prefetch_related('teamparticipation_set', 'division', 'campus', 'event')

@@ -14,23 +14,20 @@ class WorkshopAttendee_Base:
     modelURLName = 'workshops_workshopattendee'
     state1Obj = 'state1_event1_workshopAttendee1'
     state2Obj = 'state2_event1_workshopAttendee3'
-    validPayload = {
-        'event': 0,
-        'division': 0,
-        'mentorUser': 0,
-        'school': 0,
-        'firstName': 'New First',
-        'lastName': 'New Last',
-        'yearLevel': '5',
-        'attendeeType': 'student',
-        'gender': 'male',
-    }
+    
 
     @classmethod
     def additionalSetup(cls):
         createEvents(cls)
         createInvoices(cls)
         createWorkshopAttendees(cls)
+        cls.validPayload = {
+                    'event': 0,
+                    'division': 0,
+                    'mentorUser': 0,
+                    'school': 0,
+                    'attendee':cls.newStudent1.pk,
+                }
 
     @classmethod
     def updatePayload(cls):
@@ -108,7 +105,6 @@ class AdditionalWorkshopAttendeePostTestsMixin:
         payload = self.validPayload.copy()
         del payload['school']
         response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.state1_event1_workshopAttendee1.id,)), data=payload)
-
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, f"remove {self.school1_state1} from this team while {self.user_state1_school1_mentor1.fullname_or_email()} is still an admin of this school.")

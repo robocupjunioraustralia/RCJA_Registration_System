@@ -20,9 +20,9 @@
                 <h1> Add Student</h1>
                 <div class="form form-group left-aligned-text">
                     {% csrf_token %}
-                    <form id= "studentAddForm" action="" method="post">
+                    <form id= "studentAddForm" action="" method="post" class = "ui form">
                         {% include "students/studentInfo.html" with form=form%}
-                        <button type="submit" value="Submit">Add Student</button>
+                        <input class="primary ui button" type="submit" value="Add Student"/>
                     </form>
                 </div>
 
@@ -42,11 +42,11 @@
                                 <td data-label="Name">{{student.firstName}} {{student.lastName}} </td>
                                 <td data-label="Year">{{student.yearLevel}}</td>
                                 <td data-label="Gender">
-                                    {{student.gender}}
+                                    {{student.gender.capitalize}}
                                 </td>
                                 <td> 
                                     <a href="{% url 'students:editStudent' student.pk %}"><button class="ui primary button">Edit</button></a></td>
-                                <td> <button onclick="archive({{student.pk}})" >Archive</button></td>
+                                <td> <button class = "ui secondary button" onclick="archive({{student.pk}})" >Archive</button></td>
                             </tr>
                             {% endfor %}
                         </tbody>

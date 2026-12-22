@@ -1,0 +1,230 @@
+{% extends 'common/loggedInbase.html' %}
+{% load widget_tweaks %}
+
+{% block head %}
+
+{% if attendance %}
+<title> Edit attendee </title>
+{% else %}
+<title> Add attendee </title>
+{% endif %}
+
+
+<style type="text/css">
+  body {
+    background-color: white;
+  }
+  .column {
+    max-width: 100%;
+  }
+
+  .formbox {
+    box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+  }
+  .bg {
+      /* Full height */
+    height: 100%; 
+    width:auto;
+    /* Center and scale the image nicely */
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    /*background-color: #CCE2FF;*/
+  }
+  .left-aligned-text {
+  text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="bg">
+  <div class = "">
+    <div class="ui center aligned grid ">
+      <div class = "twelve wide mobile eight wide computer column ui">
+        <div class = "form form-group left-aligned-text">
+          <div>
+            <h1>{{event}}</h1>
+            {% if attendance %}
+            <h2> Editing: {{attendance.attendeeFullName}} </h2>
+            {% else %}
+            <h2>Add a new attendee</h2> 
+            {% endif %}
+
+            <!-- Error messaging -->
+            {% if form.errors %}
+            <div class="ui message left-aligned-text">
+              <div class="">
+                <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+                {{ form.non_field_errors }}
+                
+                <ul>
+                  {% for field in form %}
+                    {% if field.errors %}
+                  <li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
+                  {% endfor %}
+                
+                </ul>
+              </div>
+            </div>
+            <!-- /Error messaging -->
+            {% endif %}
+          
+            {% if divisionsMaxReachedWarnings and not attendance %}
+            <ul>
+              {% for divisionsMaxReachedWarning in divisionsMaxReachedWarnings %}
+              <li style="color:red;">{{ divisionsMaxReachedWarning }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+
+            <form method="post" class = "ui form">
+              {% csrf_token %}
+              <div class = "field">
+                <label>Division:</label>
+                  {{ form.division|attr:"class:ui dropdown"}} 
+              </div>
+              
+              {% if form.campus.field.queryset %}
+              <div class = "field">
+                <label>Campus:</label>
+                  {{ form.campus|attr:"class:ui dropdown"}} 
+              </div>
+              {% endif %}
+
+              <h2>Attendees</h2>
+              {{formset.management_form}}
+              <div class="row" >
+                  <input type="search" id="searchInput" placeholder="Type attendee name..." autocomplete="off" style="width:300px; padding:8px;" name="notFound">
+                  <div id="autocomplete-list"></div>
+              </div>
+              <br>
+
+              <div class="row" id="nameBox">
+              </div>
+              <br>
+              {% if formset.non_form_errors %}
+                <div class="ui message left-aligned-text">
+                    <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+                    {{ formset.non_form_errors }}
+                </div>
+              {% endif %}
+              <div id = "form_set">
+              {% for attendeeform in formset %}
+                {% include 'workshops/attendeeform.html' %}
+              {% endfor %}
+              </div>  
+
+              <!-- Add more attendance forms -->
+              <div id="empty_form" style="display:none">
+                {% with formset.empty_form as attendeeform %}
+                {% include 'workshops/attendeeform.html' %}
+                {% endwith %}
+              </div>
+
+              <input class="primary ui button" type="submit" value="Save" />
+              {% if not attendance %}
+              <input class="primary ui button" type="submit" name="add_text" value="Save & Add Another" />
+              {% endif %}    
+              <a href ="{% url 'events:details' event.id %}" class = "ui button negative" style="margin-top:1rem;">Cancel</a>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>  
+  let emptyForm = document.querySelectorAll("#empty_form")
+  let container = document.querySelector("#form_set")
+  let addButton = document.querySelector("#add_more")
+  let totalForms = document.querySelector("#id_form-TOTAL_FORMS")
+
+  let formNum = totalForms.getAttribute('value')
+
+  const searchInput = document.getElementById('searchInput');
+  const autocompleteList = document.getElementById('autocomplete-list');
+  const studentBox = document.getElementById('nameBox');
+
+  function clearAutocomplete() {
+      autocompleteList.innerHTML = '';
+  }
+
+  function addStudent(student) {
+    
+    let newForm = emptyForm[0].cloneNode(true)
+    let formRegex = RegExp(`form-(\\d){1}-`,'g')
+    console.log(formNum)
+    newForm.querySelector("#__prefix__-name").textContent= student.name
+    newForm.querySelector("#id_form-__prefix__-id").value = student.id
+    newForm.innerHTML = newForm.innerHTML.replace(/__prefix__/g, formNum)
+    container.append(newForm.childNodes[1])
+    formNum++
+    console.log(formNum)
+    console.log(newForm.querySelector(".ui dividing header"))
+    //.textContent = "Student "+(formNum)
+    totalForms.setAttribute('value', formNum)
+
+    if ($('#id_form-TOTAL_FORMS').val() >= $('#id_form-MAX_NUM_FORMS').val()) {
+      searchInput.hidden=true
+    }
+    console.log($('#id_form-TOTAL_FORMS').val())
+    console.log($('#id_form-MAX_NUM_FORMS').val())
+  }
+
+  function createAutocompleteItem(student) {
+      const div = document.createElement('div');
+      div.textContent = student.name;
+      div.addEventListener('click', () => {
+          searchInput.value = "";
+          addStudent(student);
+          clearAutocomplete();
+      });
+      return div;
+  }
+
+  async function fetchAutocomplete() {
+      const query = searchInput.value.trim();
+
+      if (query.length === 0) {
+          clearAutocomplete();
+          return;
+      }
+
+      const url = new URL('/workshopattendee/autocomplete', window.location.origin);
+      url.searchParams.append('q', query);
+
+      try {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Network response was not ok');
+          const students = await response.json();
+
+          clearAutocomplete();
+
+          if (students.length === 0) {
+              const noResult = document.createElement('div');
+              noResult.textContent = 'No results found';
+              autocompleteList.appendChild(noResult);
+              return;
+          }
+
+          students.forEach(student => {
+              autocompleteList.appendChild(createAutocompleteItem(student));
+          });
+      } catch (error) {
+          console.error('Fetch error:', error);
+      }
+  }
+
+  searchInput.addEventListener('input', fetchAutocomplete);
+
+  // Close autocomplete list if clicked outside
+  document.addEventListener('click', (e) => {
+      if (e.target !== searchInput) {
+          clearAutocomplete();
+      }
+  });
+</script>
+{% endblock %}

@@ -48,8 +48,6 @@ class StudentRemoveForm(forms.Form):
 
 class BaseStudentFormSet(forms.BaseFormSet):
     def clean(self):
-        """Checks that no two articles have the same title."""
-
         numStudents = 0
         for form in self.forms:
             if self.can_delete and self._should_delete_form(form):

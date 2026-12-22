@@ -3,7 +3,7 @@
 
 {% block head %}
 
-<title> Student Search </title>
+<title> Edit Teacher </title>
 
 <style>
     .left-aligned-text {
@@ -17,15 +17,17 @@
     <div class="">
         <div class="ui center aligned grid ">
             <div class="twelve wide mobile six wide computer column ui">
+                <h1> Edit Teacher</h1>
                 <div class="form form-group left-aligned-text">
-                    <p>{{info}}</p>
-                    <form id= "studentSelectForm" action="" method=post>
-                        {% include "students/select.html" with form=studentForm%}
-                        <input type="submit" value="Submit">
+                    {% csrf_token %}
+                    <form id= "studentEditForm" action="" method="post" class = "ui form">
+                        {% include "students/teacherInfo.html" with form=form%}
+                        <button class="primary ui button" type="submit" value="Submit">Edit Teacher</button>
                     </form>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
 {% endblock %}

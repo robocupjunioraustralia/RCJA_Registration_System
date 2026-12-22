@@ -248,39 +248,53 @@ def createTeams(self):
     )
 
 def createWorkshopAttendees(self):
+    self.student1 = Student.objects.create(
+        firstName='First 1',
+        lastName='Last 1', 
+        graduationYear=self.year,
+        gender='male',
+        mentorUser=self.user_state1_school1_mentor1,
+        school=self.school1_state1)
     self.state1_event1_workshopAttendee1 = WorkshopAttendee.objects.create(
         event=self.state1_openWorkshop,
+        division=self.division3,
+        attendee=self.student1,
         mentorUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
-        division=self.division3,
-        firstName='First 1',
-        lastName='Last 1',
-        yearLevel=10,
-        attendeeType='student',
-        gender='male,'
     )
+    self.student2 = Student.objects.create(
+        firstName='First 2',
+        lastName='Last 2', 
+        graduationYear=self.year,
+        gender='male',
+        mentorUser=self.user_state1_school1_mentor1,
+        school=self.school1_state1)
     self.state1_event1_workshopAttendee2 = WorkshopAttendee.objects.create(
         event=self.state1_openWorkshop,
-        mentorUser=self.user_state1_school1_mentor1,
-        school=self.school1_state1,
         division=self.division3,
-        firstName='First 2',
-        lastName='Last 2',
-        yearLevel=11,
-        attendeeType='student',
-        gender='male',
+        attendee=self.student2,
+        mentorUser=self.user_state1_school1_mentor1,
     )
+    self.student3 = Student.objects.create(
+        firstName='First 3',
+        lastName='Last 3', 
+        graduationYear=self.year,
+        gender='male',
+        mentorUser=self.user_state1_school1_mentor1,
+        school=self.school1_state1)
     self.state2_event1_workshopAttendee3 = WorkshopAttendee.objects.create(
         event=self.state2_openWorkshop,
-        mentorUser=self.user_state1_school1_mentor1,
-        school=self.school1_state1,
         division=self.division3,
-        firstName='First 3',
-        lastName='Last 3',
-        yearLevel=11,
-        attendeeType='student',
-        gender='male',
+        attendee=self.student3,
+        mentorUser=self.user_state1_school1_mentor1,
     )
+    self.newStudent1 = Student.objects.create(
+            firstName='New First',
+            lastName='New Last', 
+            graduationYear=self.year,
+            gender='male',
+            mentorUser=self.user_state1_school1_mentor1,
+            school=self.school1_state1)
 
 def createInvoices(self):
     self.state1_event1_invoice1 = Invoice.objects.create(

@@ -1,0 +1,46 @@
+{% csrf_token %}
+<!-- Error messaging -->
+{% if form.errors %}
+<div class="ui message left-aligned-text">
+    <div class="">
+    <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+    {{ form.non_field_errors }}
+    
+    <ul>
+        {% for field in form %}
+        {% if field.errors %}
+        <li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
+        {% endfor %}
+    
+    </ul>
+    </div>
+</div>
+<!-- /Error messaging -->
+{% endif %}
+<div class="two fields">
+    <div class = "field">
+        <label>First Name:</label>
+        {{ form.firstName}} 
+    </div>
+    <div class = "field">
+        <label>Last Name:</label>
+        {{form.lastName}}
+    </div>
+</div>
+<div class="two fields">
+    <div class = "field">
+        <label>Email:</label>
+        {{ form.email}} 
+    </div>
+    <div class = "field">
+        <label>Gender:</label>
+        {{form.gender}}
+    </div>
+</div>
+
+<div class = "field">
+    <label>Year Levels:</label>
+    {{ form.yearLevel}} 
+</div>
+
+<input type="hidden" id="teacherID" name="teacherID" value="-1">

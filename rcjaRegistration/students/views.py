@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http.request import HttpRequest
 from django.shortcuts import render
 from django.db.models import Value as V
+from django.db.models import QuerySet
 from django.db.models.functions import Concat
 from django.shortcuts import render, get_object_or_404, redirect
 from django.core.exceptions import PermissionDenied
@@ -11,46 +12,42 @@ from django.urls import reverse
 
 from datetime import datetime
 
-from .models import Student
-from .forms import NewStudentForm, EditStudentForm
+from .models import Student, Teacher
+from .forms import NewStudentForm, NewTeacherForm, EditStudentForm, EditTeacherForm
 from schools.models import SchoolAdministrator
 from users.models import User
 
-def mentorPermission(student: Student, mentor: User) -> bool:
+def mentorPermission(person: Student|Teacher, mentor: User) -> bool:
     school = mentor.currentlySelectedSchool
     if school is not None:
-        return student.school == school
+        return person.school == school
+    elif person.studentType: # Is a student
+        return Student.objects.get(pk=person.pk).mentorUser == mentor
     else:
-        return student.mentorUser == mentor
+        return Teacher.objects.get(pk=person.pk).login == mentor
+    return False
+
+def getAllStudents(user) -> QuerySet:
+    school = user.currentlySelectedSchool
+    if school is not None:
+        return (
+            Student.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
+            .filter(school=school)
+            .exclude(archive=True)
+        )
+    else:
+        return (
+            Student.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
+            .filter(mentorUser=user)
+            .exclude(archive=True)
+        )
 
 @login_required
 def getStudents(request):
     query = request.GET.get("q", "")
-    school = request.user.currentlySelectedSchool
-    if school is not None:
-        students = (
-            Student.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
-            .filter(school=school)
-            .filter(name__startswith=query)
-            .exclude(archive=True)
-        )
-    else:
-        students = (
-            Student.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
-            .filter(mentorUser=request.user)
-            .filter(name__startswith=query)
-            .exclude(archive=True)
-        )
+    students = getAllStudents(request.user).filter(name__startswith=query)
     results = [{"id": student.pk, "name": str(student)} for student in students]
     return JsonResponse(results, safe=False)
-
-
-@login_required
-def searchStudents(request: HttpRequest):
-    info = request.method
-    if request.method == "POST":
-        info += " " + str(request.POST)
-    return render(request, "students/selectStandalone.html", context={"studentForm": 0, "info": info})
 
 @login_required
 def editStudent(request: HttpRequest, studentID: int) -> HttpResponse:
@@ -82,9 +79,10 @@ def archiveStudents(request: HttpRequest):
     except (Student.DoesNotExist, Student.MultipleObjectsReturned):
         return JsonResponse([False], safe=False)
 
-    if mentorPermission(editing, request.user):
+    if not mentorPermission(editing, request.user):
         return JsonResponse([False], safe=False)
     editing.archive = True
+    print("ARCHIVING")
     editing.save()
     return JsonResponse([True], safe=False)
 
@@ -131,5 +129,101 @@ def manageStudents(request: HttpRequest):
             "students": students,
             "year": datetime.now().year,
             "archived_students": archived_students,
+        },
+    )
+
+
+def getAllTeachers(user) -> QuerySet:
+    school = user.currentlySelectedSchool
+    if school is not None:
+        return (
+            Teacher.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
+            .filter(school=school)
+            .exclude(archive=True)
+        )
+    else:
+        return (
+            Teacher.objects.annotate(name=Concat("firstName", V(" "), "lastName"))
+            .filter(login=user)
+            .exclude(archive=True)
+        )
+
+@login_required
+def getTeachers(request):
+    query = request.GET.get("q", "")
+    teachers = getAllTeachers(request.user).filter(name__startswith=query)
+    results = [{"id": student.pk, "name": str(student)} for student in teachers]
+    return JsonResponse(results, safe=False)
+
+@login_required
+def editTeacher(request: HttpRequest, teacherID: int) -> HttpResponse:
+    teacher = get_object_or_404(Teacher, pk=teacherID)
+    if not mentorPermission(teacher, request.user):
+        raise PermissionDenied("You are not an administrator of this teacher")
+
+    if request.method == "POST":
+        form = EditTeacherForm(request.POST, user=request.user, instance=teacher)
+        if form.is_valid():
+            form.save()
+            return redirect(reverse('students:manageTeachers'))
+    else:
+        form = EditTeacherForm(user=request.user, instance=teacher)
+
+    return render(request, "students/editTeacher.html", context = {"form": form})
+
+
+@login_required
+def archiveTeachers(request: HttpRequest):
+    teacherId = 0
+    try:
+        teacherId = int(request.GET.get("student", ""))
+    except ValueError:
+        return JsonResponse([False], safe=False)
+    editing = None
+    try:
+        editing = Teacher.objects.get(pk=teacherId)
+    except (Teacher.DoesNotExist, Teacher.MultipleObjectsReturned):
+        return JsonResponse([False], safe=False)
+
+    if mentorPermission(editing, request.user):
+        return JsonResponse([False], safe=False)
+    editing.archive = True
+    editing.save()
+    return JsonResponse([True], safe=False)
+
+@login_required
+def manageTeachers(request: HttpRequest):
+    resetForm = True
+    if request.method == "POST":
+        resetForm = False
+        form = NewTeacherForm(request.POST, user=request.user)
+        if form.is_valid():
+            form.save()
+            resetForm = True
+    if resetForm:
+        form = NewTeacherForm(user=request.user)
+
+    if request.user.currentlySelectedSchool is not None:
+        teachers = (
+            Teacher.objects.filter(school=request.user.currentlySelectedSchool)
+            .order_by("firstName", "lastName")
+            .exclude(archive=True)
+        )
+        archived_teachers = (
+            Teacher.objects.filter(school=request.user.currentlySelectedSchool)
+            .order_by("firstName", "lastName")
+            .exclude(archive=False)
+        )
+    else:
+        teachers = []
+        archived_teachers = []
+
+    return render(
+        request,
+        "students/manageTeachers.html",
+        {
+            "form": form,
+            "teachers": teachers,
+            "archived_teachers": archived_teachers,
         },
     )

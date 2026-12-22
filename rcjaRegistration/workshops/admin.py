@@ -12,21 +12,23 @@ from events.admin import BaseWorkshopAttendanceAdmin
 class WorkshopAttendeeAdmin(BaseWorkshopAttendanceAdmin):
     list_display = [
         'attendeeFullName',
-        'attendeeType',
         'event',
         'division',
         'creationDateTime',
+        'mentorUserName',
+        'school',
+        'campus',
         'homeState',
     ]
     fieldsets = (
         ('Event', {
             'fields': ('event', 'division')
         }),
-        ('Required details', {
-            'fields': ('attendeeType', 'firstName', 'lastName', 'yearLevel', 'gender')
+        ('School', {
+            'fields': ('mentorUser', 'school', 'campus',)
         }),
-        ('Required details for teachers', {
-            'fields': ('email',)
+        ('Attendee', {
+            'fields': ('attendee',)
         }),
         ('Advanced billing settings', {
             'description': "By default an invoice will be created for paid events. Selecting an invoice override will remove this attendee from that invoice and add it to a different invoice, which can be for a different school or mentor.",
@@ -37,18 +39,19 @@ class WorkshopAttendeeAdmin(BaseWorkshopAttendanceAdmin):
         ('Event', {
             'fields': ('event', 'division')
         }),
-        ('Required details', {
-            'fields': ('attendeeType', 'firstName', 'lastName', 'yearLevel', 'gender')
+        ('School', {
+            'description': "Select this team's mentor.<br>If they are a mentor for one school that school will be autofilled. If they are mentor of more than one school you will need to select the school. Leave school blank if independent.<br>You can select campus after you have clicked save.",
+            'fields': ('mentorUser', 'school',)
         }),
-        ('Required details for teachers', {
-            'fields': ('email',)
-        }),
+        ('Attendee', {
+                    'fields': ('attendee',)
+                }),
     )
 
     search_fields = BaseWorkshopAttendanceAdmin.search_fields + [
-        'firstName',
-        'lastName',
-        'email',
+        'attendee__firstName',
+        'attendee__lastName',
+        'attendee__email',
     ]
 
     actions = [
@@ -56,12 +59,13 @@ class WorkshopAttendeeAdmin(BaseWorkshopAttendanceAdmin):
     ]
     exportFields = [
         'pk',
-        'firstName',
-        'lastName',
-        'email',
-        'attendeeType',
-        'yearLevel',
-        'gender',
+        'attendee__firstName',
+        'attendee__lastName',
+        'attendee__email',
+        'attendee__studentType',
+        'attendee__yearLevel',
+        'attendee__graduationYear',
+        'attendee__gender',
         'event',
         'division',
         'creationDateTime',

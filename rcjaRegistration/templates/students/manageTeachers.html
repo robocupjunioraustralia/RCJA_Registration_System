@@ -1,0 +1,103 @@
+{% extends 'common/loggedInbase.html' %}
+{% load widget_tweaks %}
+
+{% block head %}
+
+<title> Modify Teachers </title>
+
+<style>
+    .left-aligned-text {
+  text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bg">
+    <div class="">
+        <div class="ui center aligned grid ">
+            <div class="twelve wide mobile six wide computer column ui">
+                <h1> Add Teacher</h1>
+                <div class="form form-group left-aligned-text">
+                    {% csrf_token %}
+                    <form id= "teacherAddForm" action="" method="post" class = "ui form">
+                        {% include "students/teacherInfo.html" with form=form%}
+                        <input class="primary ui button" type="submit" value="Add Teacher"/>
+                    </form>
+                </div>
+
+                <h1>Current Teachers</h1>
+                <div class="row">
+                    <table class="ui celled table">
+                        <thead>
+                        <tr><th>Name</th>
+                        <th>Email</th>
+                        <th>Year Level</th>
+                        <th>Edit</th>
+                        <th>Archive</th>
+                        </tr></thead>
+                        <tbody>
+                            {% for teacher in teachers %}
+                            <tr>
+                                <td data-label="Name">{{teacher.firstName}} {{teacher.lastName}} </td>
+                                <td data-label="Email">{{teacher.email}}</td>
+                                <td data-label="Year Level">
+                                    {{teacher.yearLevel}}
+                                </td>
+                                <td> 
+                                    <a href="{% url 'students:editTeacher' teacher.pk %}"><button class="ui primary button">Edit</button></a></td>
+                                <td> <button class = "ui secondary button" onclick="archive({{teacher.pk}})" >Archive</button></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {%if archived_teachers%}
+                <h1>Archived Teachers</h1>
+                <div class="row">
+                    <table class="ui celled table">
+                        <thead>
+                        <tr><th>Name</th>
+                        <th>Email</th>
+                        <th>Gender</th>
+                        <th>Edit</th>
+                        </tr></thead>
+                        <tbody>
+                            {% for teacher in archived_teachers %}
+                            <tr>
+                                <td data-label="Name">{{teacher.firstName}} {{teacher.lastName}} </td>
+                                <td data-label="Email">{{teacher.email}}</td>
+                                <td data-label="Gender">
+                                    {{teacher.gender}}
+                                </td>
+                                <td> <a href="{% url 'students:editTeacher' teacher.pk %}"><button class="ui primary button">Edit</button></a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function archive(teacher){
+        const url = new URL('/students/archiveTeacher', window.location.origin);
+        url.searchParams.append('teacher', teacher);
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Network response was not ok');
+            const result = await response.json();
+            if (result[0]) {
+                location.reload();
+            }
+        } catch (error) {
+            console.error('Fetch error:', error);
+        }
+    }
+
+</script>
+{% endblock %}
+

@@ -1,34 +1,41 @@
 {% csrf_token %}
-{% if form.non_field_errors %}
-<p> Please fix the following</p>
-<p style="color: red">{{ form.non_field_errors }}</p>
+<!-- Error messaging -->
+{% if form.errors %}
+<div class="ui message left-aligned-text">
+    <div class="">
+    <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+    {{ form.non_field_errors }}
+    
+    <ul>
+        {% for field in form %}
+        {% if field.errors %}
+        <li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
+        {% endfor %}
+    
+    </ul>
+    </div>
+</div>
+<!-- /Error messaging -->
 {% endif %}
+<div class="two fields">
+    <div class = "field">
+        <label>First Name:</label>
+        {{ form.firstName}} 
+    </div>
+    <div class = "field">
+        <label>Last Name:</label>
+        {{form.lastName}}
+    </div>
+</div>
+<div class="two fields">
+    <div class = "field">
+        <label>Graduation Year:</label>
+        {{ form.graduationYear}} 
+    </div>
+    <div class = "field">
+        <label>Gender:</label>
+        {{form.gender}}
+    </div>
+</div>
 
-{% for field in form %}
-<p>
-    {{ field.label_tag }}<br>
-    {{ field }}
-    {% if field.help_text %}
-    <small style="color: grey">{{ field.help_text }}</small>
-    {% endif %}
-    {% for error in field.errors %}
-    <p style="color: red">{{ error }}</p>
-    {% endfor %}
-</p>
-{% endfor %}
-    <input type="hidden" id="studentID" name="studentID" value="-1">
-{{ formset.management_form }}
-{% for form2 in formset %}
-{% for field in form2 %}
-<p>
-    {{ field.label_tag }}<br>
-    {{ field }}
-    {% if field.help_text %}
-    <small style="color: grey">{{ field.help_text }}</small>
-    {% endif %}
-    {% for error in field.errors %}
-    <p style="color: red">{{ error }}</p>
-    {% endfor %}
-</p>
-{% endfor %}
-{% endfor %}
+<input type="hidden" id="teacherID" name="teacherID" value="-1">

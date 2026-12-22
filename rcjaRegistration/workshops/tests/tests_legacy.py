@@ -10,6 +10,7 @@ from schools.models import School, SchoolAdministrator, Campus
 from events.models import Event, Year, Division, AvailableDivision
 from coordination.models import Coordinator
 from workshops.models import WorkshopAttendee
+from students.models import Teacher, Student
 
 import datetime
 
@@ -71,28 +72,35 @@ class TestWorkshopAttendeeMethods(TestCase):
     def setUp(self):
         newCommonSetUp(self)
 
-        self.attendee1 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=None,
-            division=self.division1,
-            attendeeType='teacher',
+        teacher = Teacher.objects.create(
             firstName='First1',
-            lastName='Last1',
+            lastName='Last1', 
             yearLevel='10',
             gender='male',
-            email='test@test.com'
+            email='test@test.com',
+            login=self.user1
         )
-        self.attendee2 = WorkshopAttendee(
+        self.attendee1 = WorkshopAttendee.objects.create(
             event=self.event,
+            division=self.division1,
+            attendee=teacher,
+            mentorUser=self.user1,
+        )
+
+        student = Student.objects.create(
+            firstName='First2',
+            lastName='Last2', 
+            graduationYear=self.year,
+            gender='male',
+            mentorUser=self.user1,
+            school=self.school2
+        )
+        self.attendee2 = WorkshopAttendee.objects.create(
+            event=self.event,
+            division=self.division1,
+            attendee=student,
             mentorUser=self.user1,
             school=self.school2,
-            division=self.division1,
-            attendeeType='student',
-            firstName='First2',
-            lastName='Last2',
-            yearLevel='10',
-            gender='male',
         )
 
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user1)
@@ -118,28 +126,36 @@ class TestWorkshopAttendeeClean(TestCase):
     def setUp(self):
         newCommonSetUp(self)
 
-        self.attendee1 = WorkshopAttendee(
+        teacher = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1', 
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            school=self.school1
+        )
+        self.attendee1 = WorkshopAttendee.objects.create(
             event=self.event,
+            division=self.division1,
+            attendee=teacher,
             mentorUser=self.user1,
             school=self.school1,
-            division=self.division1,
-            attendeeType='teacher',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='10',
-            gender='male',
-            email='test@test.com'
         )
-        self.attendee2 = WorkshopAttendee(
+
+        student = Student.objects.create(
+            firstName='First2',
+            lastName='Last2', 
+            graduationYear=self.year,
+            gender='male',
+            mentorUser=self.user1,
+            school=self.school2
+        )
+        self.attendee2 = WorkshopAttendee.objects.create(
             event=self.event,
+            division=self.division1,
+            attendee=student,
             mentorUser=self.user1,
             school=self.school2,
-            division=self.division1,
-            attendeeType='student',
-            firstName='First2',
-            lastName='Last2',
-            yearLevel='10',
-            gender='male',
         )
 
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user1)
@@ -175,16 +191,16 @@ class TestWorkshopAttendeeClean(TestCase):
         self.assertRaises(ValidationError, self.attendee1.clean)     
 
     def testCheckMentorIsAdminOfSchool_noSchool(self):
+        teacher = Teacher(firstName='First3',
+                lastName='Last3',
+                yearLevel='10',
+                gender='male',
+                email='test@test.com')
         self.attendee3 = WorkshopAttendee(
             event=self.event,
             mentorUser=self.user1,
             division=self.division1,
-            attendeeType='teacher',
-            firstName='First3',
-            lastName='Last3',
-            yearLevel='10',
-            gender='male',
-            email='test@test.com'
+            attendee = teacher
         )
         try:
             self.attendee3.clean()
@@ -192,17 +208,18 @@ class TestWorkshopAttendeeClean(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testCheckMentorIsAdminOfSchool(self):
+        teacher = Teacher(firstName='First3',
+            lastName='Last3',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            school=self.school1,)
         self.attendee3 = WorkshopAttendee(
             event=self.event,
             mentorUser=self.user1,
             school=self.school1,
             division=self.division1,
-            attendeeType='teacher',
-            firstName='First3',
-            lastName='Last3',
-            yearLevel='10',
-            gender='male',
-            email='test@test.com'
+            attendee=teacher
         )
         try:
             self.attendee3.clean()
@@ -211,17 +228,18 @@ class TestWorkshopAttendeeClean(TestCase):
 
     def testCheckMentorIsAdminOfSchool_existing(self):
         self.schoolAdmin1.delete()
+        teacher = Teacher.objects.create(firstName='First3',
+            lastName='Last3',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            school=self.school1,)
         self.attendee3 = WorkshopAttendee.objects.create(
             event=self.event,
             mentorUser=self.user1,
             school=self.school1,
             division=self.division1,
-            attendeeType='teacher',
-            firstName='First3',
-            lastName='Last3',
-            yearLevel='10',
-            gender='male',
-            email='test@test.com'
+            attendee = teacher
         )
         try:
             self.attendee3.clean()
@@ -230,97 +248,18 @@ class TestWorkshopAttendeeClean(TestCase):
 
     def testCheckMentorIsAdminOfSchool_notAdmin(self):
         self.schoolAdmin1.delete()
-        self.attendee3 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=self.school1,
-            division=self.division1,
-            attendeeType='teacher',
-            firstName='First3',
+        teacher = Teacher(firstName='First3',
             lastName='Last3',
             yearLevel='10',
             gender='male',
-            email='test@test.com'
-        )
-        self.assertRaises(ValidationError, self.attendee3.clean)
-
-    # Workshop components
-
-    def testTeacherMissingEmail(self):
+            email='test@test.com',
+            school=self.school1,)
         self.attendee3 = WorkshopAttendee(
             event=self.event,
             mentorUser=self.user1,
             school=self.school1,
             division=self.division1,
-            attendeeType='teacher',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='10',
-            gender='male',
-        )
-        self.assertRaises(ValidationError, self.attendee3.clean)
-
-    def testTeacherValidYearLevel(self):
-        self.attendee3 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=self.school1,
-            division=self.division1,
-            attendeeType='teacher',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='3,5-7',
-            gender='male',
-            email='test@test.com'
-        )
-        try:
-            self.attendee3.clean()
-        except ValidationError:
-            self.fail('ValidationError raised unexpectedly')
-
-    def testTeacherInvalidYearLevel(self):
-        self.attendee3 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=self.school1,
-            division=self.division1,
-            attendeeType='teacher',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='10a',
-            gender='male',
-            email='test@test.com'
-        )
-        self.assertRaises(ValidationError, self.attendee3.clean)
-
-    def testStudentValidYearLevel(self):
-        self.attendee3 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=self.school1,
-            division=self.division1,
-            attendeeType='student',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='9',
-            gender='male',
-        )
-        try:
-            self.attendee3.clean()
-        except ValidationError:
-            self.fail('ValidationError raised unexpectedly')
-
-    def testStudentInvalidYearLevel(self):
-        self.attendee3 = WorkshopAttendee(
-            event=self.event,
-            mentorUser=self.user1,
-            school=self.school1,
-            division=self.division1,
-            attendeeType='student',
-            firstName='First1',
-            lastName='Last1',
-            yearLevel='3-5',
-            gender='male',
+            attendee = teacher
         )
         self.assertRaises(ValidationError, self.attendee3.clean)
 
@@ -351,25 +290,27 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
             directEnquiriesTo = self.user1,
         )
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
-        WorkshopAttendee.objects.create(
-            event=self.event,
-            mentorUser=self.user1,
-            division=self.division1,
-            attendeeType='student',
-            firstName='First1',
+        student1 = Student.objects.create(firstName='First1',
             lastName='Last1',
-            yearLevel='10',
+            graduationYear=self.year,
             gender='male',
-        )
+            mentorUser=self.user1,)
         WorkshopAttendee.objects.create(
             event=self.event,
             mentorUser=self.user1,
             division=self.division1,
-            attendeeType='student',
-            firstName='First2',
+            attendee=student1,
+        )
+        student2 = Student.objects.create(firstName='First2',
             lastName='Last2',
-            yearLevel='10',
+            graduationYear=self.year,
             gender='male',
+            mentorUser=self.user1,)
+        WorkshopAttendee.objects.create(
+            event=self.event,
+            mentorUser=self.user1,
+            division=self.division1,
+            attendee=student2,
         )
 
     def testOpenRegoDoesLoad(self):
@@ -391,14 +332,19 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
 
     def testWorkingAttendeeCreate(self):
         numberAttendees = WorkshopAttendee.objects.count()
+        attendee = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            login=self.user1
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
         response = self.client.post(reverse('workshops:create',kwargs={'eventID':self.event.id}),data=payload,follow=False)
         self.assertEqual(response.status_code, 302)
@@ -407,17 +353,21 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
 
     def testWorkingAttendeeCreate_addAnother(self):
         numberAttendees = WorkshopAttendee.objects.count()
+        new = Teacher.objects.create(firstName='First1',
+                    lastName='Last1',
+                    yearLevel='10',
+                    gender='male',
+                    email='test@test.com',
+                    login=self.user1)
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com',
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id': new.pk,
             'add_text': 'blah',
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
+        print(response.content)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/workshopattendee/create/{self.event.id}")
         self.assertEqual(WorkshopAttendee.objects.count(), numberAttendees+1)
@@ -426,14 +376,18 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         self.event.event_maxRegistrationsPerSchool = 2
         self.event.save()
 
+        attendee = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com'
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 403)
@@ -443,14 +397,19 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         self.event.event_maxRegistrationsPerSchool = 3
         self.event.save()
 
+        attendee = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            login=self.user1
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 302)
@@ -460,14 +419,19 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         self.event.event_maxRegistrationsForEvent = 3
         self.event.save()
 
+        attendee = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com',
+            login=self.user1
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 302)
@@ -477,15 +441,20 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         self.event.event_maxRegistrationsForEvent = 2
         self.event.save()
 
+        attendee = Teacher.objects.create(
+            firstName='First1',
+            lastName='Last1',
+            yearLevel='10',
+            gender='male',
+            email='test@test.com'
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
+
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, "Max workshop attendees for this event reached. Contact the organiser if you want to register more workshop attendees for this event.", status_code=403)
@@ -493,16 +462,20 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
     def testInValidCreate_schoolDivisionMax(self):
         self.availableDivision.division_maxRegistrationsPerSchool = 1
         self.availableDivision.save()
-
+        attendee = Teacher.objects.create(
+                        firstName='First1',
+                        lastName='Last1',
+                        yearLevel='10',
+                        gender='male',
+                        email='test@test.com'
+        )
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
+        
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Division: Select a valid choice. That choice is not one of the available choices.")
@@ -520,14 +493,17 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         self.availableDivision.division_maxRegistrationsForDivision = 2
         self.availableDivision.save()
 
+        attendee = Teacher.objects.create(firstName='First1',
+            lastName='Last1',
+            yearLevel=self.year,
+            gender='male',
+            email='test@test.com')
+
         payload = {
             'division':self.division1.id,
-            'attendeeType':'teacher',
-            'firstName':'First1',
-            'lastName':'Last1',
-            'yearLevel':'10',
-            'gender':'male',
-            'email':'test@test.com'
+            'form-TOTAL_FORMS': 1,
+            'form-INITIAL_FORMS': 0,
+            'form-0-id':attendee.pk
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
         self.assertEqual(response.status_code, 200)

@@ -126,7 +126,7 @@
             {% for workshopAttendee in workshopAttendees %}
             <tr id="baseWorkshopAttendanceRow{{workshopAttendee.id}}">
                 <td>{{workshopAttendee.attendeeFullName}}</td>
-                <td>{{workshopAttendee.attendeeType}}</td>
+                <td>{{workshopAttendee.attendee.getType}}</td>
                 <td>{{workshopAttendee.division}}</td>
                 {% if showCampusColumn %}<td>{{workshopAttendee.campus}}</td>{% endif %}
                 {% if event.registrationsOpen %}

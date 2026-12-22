@@ -1,0 +1,35 @@
+{% load widget_tweaks %}
+<div class = "ui segment">
+  <h4 class="ui dividing header">Attendee {{forloop.counter}}</h4>
+  {% if attendeeform.errors or attendeeform.non_field_errors %}
+    <div class="ui message left-aligned-text">
+        <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+        {{ attendeeform.non_field_errors }}
+        <ul>
+        {% for field in attendeeform %}
+          {% if field.errors %}
+            <li>{{ field.label }}: {{ field.errors|striptags }}</li>
+          {% endif %}
+        {% endfor %}
+        </ul>
+
+    </div>
+  {% endif %}
+  {{attendeeform.id}}
+  {% if formset.can_delete %}
+  <div class = "two fields">
+  {% else %}
+  <div class = "one field">
+  {% endif %}
+    <div class="field"> 
+      <p id="__prefix__-name"></p>
+      {{attendeeform.name}}
+    </div>
+    {% if formset.can_delete %}
+    <div class="field">
+      <label> Remove this student?</label>
+        {{attendeeform.DELETE}} <span>This will delete this student from the team record</span>
+    </div>
+    {% endif %}
+  </div>
+</div>

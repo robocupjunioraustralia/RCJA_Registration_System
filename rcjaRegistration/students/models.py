@@ -40,6 +40,7 @@ class Person(SaveDeleteMixin, models.Model):
     )
     genderOptions = (("male", "Male"), ("female", "Female"), ("other", "Other"))
     gender = models.CharField("Gender", choices=genderOptions, max_length=10)
+    studentType = models.BooleanField('Attendee type', help_text="True means a student")
 
     school = models.ForeignKey(
         "schools.School",
@@ -64,8 +65,18 @@ class Person(SaveDeleteMixin, models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def __str__(self):
+        return f"{self.firstName} {self.lastName}"
+
+    def getType(self):
+        if self.studentType:
+            return "Student"
+        else:
+            return "Teacher"
+
 
 class Student(Person):
+    personTypeMapping = 'student'
     mentorUser = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -87,13 +98,14 @@ class Student(Person):
     # Used in state coordinator permission checking
 
     # *****Save & Delete Methods*****
+    def preSave(self):
+        super().preSave()
+        self.studentType = True
+        return 
 
     # *****Methods*****
 
     # *****Get Methods*****
-
-    def __str__(self):
-        return f"{self.firstName} {self.lastName}"
 
 
     def canAccess(self, user) -> bool:
@@ -117,35 +129,25 @@ class Student(Person):
         if year < 0:
             return "Before school"
         return str(year)
-
-    # *****CSV export methods*****
-    """
-    def getStudentNumber(self):
-        students = self.team.student_set.all()
-        studentNumber = 1 # Start at 1 not 0 because columns should start at 1 not 0
-        for student in students:
-            if student == self:
-                return studentNumber
-            studentNumber += 1
-
-    # List of all csv headers for instance of this model
-    def csvHeaders(self):
-        studentNumber = self.getStudentNumber()
-        return [
-            {'header': f'Member {studentNumber} First Name', 'order': f'{studentNumber}a'},
-            {'header': f'Member {studentNumber} Last Name', 'order': f'{studentNumber}b'},
-            {'header': f'Member {studentNumber} Year Level', 'order': f'{studentNumber}c'},
-            {'header': f'Member {studentNumber} Gender', 'order': f'{studentNumber}d'},
-        ]
-
-    # Dictionary of values for each header
-    def csvValues(self):
-        studentNumber = self.getStudentNumber()
-        return {
-            f'Member {studentNumber} First Name': self.firstName,
-            f'Member {studentNumber} Last Name': self.lastName,
-            f'Member {studentNumber} Year Level': self.yearLevel,
-            f'Member {studentNumber} Gender': self.get_gender_display(),
-        }
-    """
     # *****Email methods*****
+
+class Teacher(Person):
+    personTypeMapping = 'teacher'
+    yearLevel = models.CharField('Year level', max_length=10, validators=[RegexValidator(regex=r"(^[0-9,-]+$)", message="Year level can contain numbers, comma and hyphen")] )
+    email = models.EmailField('Email')
+    login = models.ForeignKey( # To allow an independent mentor to make themselves a teacher
+            settings.AUTH_USER_MODEL,
+            null=True,
+            blank=True,
+            verbose_name="User Account",
+            on_delete=models.PROTECT,
+        )
+
+    class Meta:
+        verbose_name = 'Teacher'
+        ordering = ['school', 'lastName', 'firstName']
+
+    def preSave(self):
+        super().preSave()
+        self.studentType = False
+        return 
