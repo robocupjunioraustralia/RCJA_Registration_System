@@ -82,6 +82,10 @@
                         <h2>School Administrators</h2>
                         {% include "schools/adminMergeSchools_changesTable.html" with items=schoolAdministratorChanges firstColumnHeader="User" showCampusColumn=True userField=True invoiceField=False %}
 
+                        <h2>Student and Teacher changes</h2>
+                        {% include "schools/adminMergeSchools_changesTable.html" with items=personChanges firstColumnHeader="Person" showCampusColumn=True userField=False invoiceField=False %}
+
+
                         <h2>Team & workshop attendee changes</h2>
                         {% include "schools/adminMergeSchools_changesTable.html" with items=eventAttendeeChanges firstColumnHeader="Team/ workshop attendee" showCampusColumn=True userField=False invoiceField=False %}
 

@@ -6,7 +6,7 @@ from django.http import HttpRequest
 from regions.models import State,Region
 from schools.models import School, SchoolAdministrator
 from teams.models import Team, TeamParticipation
-from students.models import Student
+from students.models import Student, Teacher
 from events.models import Event, Division, Year, AvailableDivision, Venue
 from users.models import User
 from coordination.models import Coordinator
@@ -1495,10 +1495,13 @@ class TestSummaryPage(TestCase):
             directEnquiriesTo = self.user     
             )
 
-        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendeeType='student', firstName='Student',lastName='Student',yearLevel=1,gender='male')
-        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendeeType='teacher', firstName='Teacher',lastName='Teacher',yearLevel=1,gender='female')
-        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendeeType='student', firstName='Student2',lastName='Student2',yearLevel=1,gender='other')
-        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendeeType='student', firstName='Student3',lastName='Student2',yearLevel=1,gender='other')
+        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user, attendee=third1)
+        teacher = Teacher.objects.create(firstName='Teacher',lastName='Teacher',yearLevel=1,gender='female')
+        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, attendee=teacher, mentorUser = self.user)
+        student1 = Student.objects.create( firstName='Student2',lastName='Student2',graduationYear=self.year,gender='other')
+        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendee=student1)
+        student2 = Student.objects.create(firstName='Student3',lastName='Student2',graduationYear=self.year,gender='other')
+        WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.newSchool, mentorUser=self.user,attendee=student2)
 
     def createGetQuery(self, state: str, year: int):
         return f"?state={State.objects.get(name=state).id}&year={year}"

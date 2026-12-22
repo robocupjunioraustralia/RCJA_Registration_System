@@ -10,11 +10,13 @@ from schools.models import School, Campus
 from teams.models import Team
 from workshops.models import WorkshopAttendee
 from invoices.models import Invoice
+from students.models import Student
 
 def createAdditionalTeamsAndWorkshopAttendees(obj):
     obj.school2_team1 = Team.objects.create(school=obj.school2_state1, event=obj.state1_closedCompetition1, division=obj.division1_state1, mentorUser=obj.user_state1_school2_mentor3, name='School 2 Team 1')
     obj.school2_team2 = Team.objects.create(school=obj.school2_state1, event=obj.state1_closedCompetition1, division=obj.division1_state1, mentorUser=obj.user_state1_school2_mentor3, name='School 2 Team 2')
-    obj.school3_workshopAttendee1 = WorkshopAttendee.objects.create(school=obj.school3_state2, event=obj.state1_openWorkshop, division=obj.division3, mentorUser=obj.user_state2_school3_mentor4, firstName='Frank', lastName='Smith', attendeeType='student', yearLevel='5', gender='other')
+    student = Student.objects.create(firstName='Frank', lastName='Smith', graduationYear=obj.year, gender='other', school=obj.school3_state2, mentorUser=obj.user_state2_school3_mentor4, )
+    obj.school3_workshopAttendee1 = WorkshopAttendee.objects.create(school=obj.school3_state2, event=obj.state1_openWorkshop, division=obj.division3, mentorUser=obj.user_state2_school3_mentor4, attendee=student)
 
 class Base_Test_MergeSchools(TestCase):
     @classmethod

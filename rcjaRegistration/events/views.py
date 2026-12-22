@@ -175,7 +175,6 @@ def details(request, eventID):
     if event.boolWorkshop():
         teams = Team.objects.none()
         workshopAttendees = WorkshopAttendee.objects.filter(**filterDict)
-        print(workshopAttendees[0].attendee)
     else:
         teams = Team.objects.filter(**filterDict)
         teams = teams.prefetch_related('teamparticipation_set', 'division', 'campus', 'event')
@@ -360,13 +359,13 @@ def getEventsForSummary(state, year):
             attendances = BaseEventAttendance.objects.filter(event=event)
             for attendance in attendances:
                 attendance = attendance.childObject()
-                if attendance.attendeeType == "student":
+                if attendance.attendee.studentType:
                     studentNumber += 1
                 else:
                     teacherNumber += 1
-                if attendance.gender == "male":
+                if attendance.attendee.gender == "male":
                     maleNumber += 1
-                elif attendance.gender == "female":
+                elif attendance.attendee.gender == "female":
                     femaleNumber += 1
                 else:
                     otherNumber += 1

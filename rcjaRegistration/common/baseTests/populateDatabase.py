@@ -274,6 +274,7 @@ def createWorkshopAttendees(self):
         division=self.division3,
         attendee=self.student2,
         mentorUser=self.user_state1_school1_mentor1,
+        school=self.school1_state1
     )
     self.student3 = Student.objects.create(
         firstName='First 3',
@@ -287,6 +288,7 @@ def createWorkshopAttendees(self):
         division=self.division3,
         attendee=self.student3,
         mentorUser=self.user_state1_school1_mentor1,
+        school=self.school1_state1
     )
     self.newStudent1 = Student.objects.create(
             firstName='New First',

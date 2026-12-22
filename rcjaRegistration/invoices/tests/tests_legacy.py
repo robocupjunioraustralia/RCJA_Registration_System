@@ -11,7 +11,8 @@ from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
 from events.models import Event, Year, Division, AvailableDivision
 from coordination.models import Coordinator
-from teams.models import Team, Student
+from teams.models import Team, TeamParticipation
+from students.models import Student, Teacher
 from workshops.models import WorkshopAttendee
 from association.models import AssociationMember
 
@@ -976,16 +977,19 @@ def createTeams(self, school, campuses=None):
                 )
 
 def createStudents(self):
-    self.students = []
+    self.teamParticipations = []
     for team in self.teams:
         for i in range(3):
-            self.students.append(
-                Student.objects.create(
-                    team=team,
-                    firstName='First name',
-                    lastName='Last name',
-                    yearLevel=5,
-                    gender='other',
+            student = Student.objects.create(
+                firstName='First name',
+                lastName='Last name',
+                graduationYear=self.year,
+                gender='other',
+            ) 
+            self.teamParticipations.append(               
+                TeamParticipation.objects.create(
+                    team = team,
+                    student = student
                 )
             )
 
@@ -1097,21 +1101,27 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
 
     def testAddStudent(self):
+        print("START")
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
 
-        self.newStudent = Student.objects.create(
-            team=self.teams[0],
+        newStudent = Student.objects.create(
             firstName='First name',
             lastName='Last name',
-            yearLevel=5,
+            graduationYear=self.year,
             gender='other',
         )
+        TeamParticipation.objects.create(
+            team = self.teams[0],
+            student = newStudent
+        )
+        print("UPDATE")
         self.invoice.refresh_from_db()
-
+        print(self.invoice.invoiceAmountInclGST())
+        print("FINISH")
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(37 * 50, 2))
 
     def testDeleteStudent(self):
@@ -1121,7 +1131,7 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
 
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
 
-        self.students[0].delete()
+        self.teamParticipations[0].delete()
         self.invoice.refresh_from_db()
 
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(35 * 50, 2))
@@ -1289,8 +1299,8 @@ class TestInvoiceCalculations_Campuses(TestCase):
 
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(18 * 50, 2))
 
-        self.students[0].team = self.teams[1]
-        self.students[0].save()
+        self.teamParticipations[0].team = self.teams[1]
+        self.teamParticipations[0].save()
         self.invoice.refresh_from_db()
 
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(17 * 50, 2))
@@ -1432,29 +1442,31 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=1)).date(),
             directEnquiriesTo = cls.user1,
         )
+        student1 = Student.objects.create(firstName='Name 1',
+                    lastName='Last 1',
+                    graduationYear=cls.year,
+                    gender='other',
+                    school=cls.school1,
+                    mentorUser=cls.user1)
         cls.attendee1 = WorkshopAttendee.objects.create(
             event=cls.event,
             school=cls.school1,
             mentorUser=cls.user1,
             division=cls.division1,
-            attendeeType='student',
-            firstName='Name 1',
-            lastName='Last 1',
-            yearLevel='5',
-            gender='other',
-            email='test@test.com'
+            attendee=student1
         )
+        teacher1 = Teacher.objects.create(firstName='Name 2',
+                    lastName='Last 2',
+                    yearLevel='5',
+                    gender='other',
+                    email='test@test.com',
+                    school=cls.school1,)
         cls.attendee2 = WorkshopAttendee.objects.create(
             event=cls.event,
             school=cls.school1,
             mentorUser=cls.user1,
             division=cls.division1,
-            attendeeType='teacher',
-            firstName='Name 2',
-            lastName='Last 2',
-            yearLevel='5',
-            gender='other',
-            email='test@test.com'
+            attendee=teacher1,
         )
         cls.invoice = Invoice.objects.get(event=cls.event, school=cls.school1)
         cls.invoice2 = Invoice.objects.create(event=cls.event, school=cls.school2, invoiceToUser=cls.user2)
@@ -1479,18 +1491,18 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
 
     def testAddAttendee(self):
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
-
+        student = Student.objects.create(firstName='Name 2',
+                    lastName='Last 2',
+                    graduationYear=self.year,
+                    gender='other',
+                    school=self.school1,
+                    mentorUser=self.user1)
         WorkshopAttendee.objects.create(
             event=self.event,
             school=self.school1,
             mentorUser=self.user1,
             division=self.division1,
-            attendeeType='student',
-            firstName='Name 2',
-            lastName='Last 2',
-            yearLevel='5',
-            gender='other',
-            email='test@test.com'
+            attendee=student
         )
 
         self.invoice.refresh_from_db()

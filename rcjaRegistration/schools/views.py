@@ -149,6 +149,7 @@ def adminMergeSchools(request, school1ID, school2ID):
     eventAttendeeChanges = []
     campusChanges = []
     schoolAdministratorChanges = []
+    personChanges = []
     invoiceChanges = []
 
     validated = False
@@ -206,6 +207,19 @@ def adminMergeSchools(request, school1ID, school2ID):
 
                         if "merge" in request.POST:
                             school1Administrator.save()
+
+                    # People
+                    for person in school1.person_set.all():
+                        person.oldSchool = person.school
+
+                        person.oldCampus = person.campus
+                        newCampus = school1NewCampus if not keepExistingCampuses else (person.campus or school1NewCampus)
+                        person.campus = newCampus
+
+                        personChanges.append(person)
+
+                        if "merge" in request.POST:
+                            person.save(skipPrePostSave=True)
 
                     # Invoices
                     for invoice in school1.invoice_set.all():
@@ -279,6 +293,20 @@ def adminMergeSchools(request, school1ID, school2ID):
 
                             if "merge" in request.POST:
                                 schoolAdministrator, created = SchoolAdministrator.objects.update_or_create(school=school1, user=school2Administrator.user, defaults={'campus': newCampus})
+
+                        # Students and Teachers
+                        for school2Person in school2.person_set.all():
+                            school2Person.oldSchool = school2Person.school
+                            school2Person.school = school1
+    
+                            school2Person.oldCampus = school2Person.campus
+                            newCampus = school2NewCampus if not keepExistingCampuses else (school2Person.campus or school2NewCampus)
+                            school2Person.campus = newCampus
+    
+                            personChanges.append(school2Person)
+    
+                            if "merge" in request.POST:
+                                school2Person.save(skipPrePostSave=True)                        
 
                         # Invoices
                         for invoice in school2.invoice_set.all():
@@ -367,6 +395,7 @@ def adminMergeSchools(request, school1ID, school2ID):
         'school2': school2,
         'validated': validated,
         'campusChanges': campusChanges,
+        'personChanges': personChanges,
         'schoolAdministratorChanges': schoolAdministratorChanges,
         "invoiceChanges": invoiceChanges,
         'eventAttendeeChanges': eventAttendeeChanges,
