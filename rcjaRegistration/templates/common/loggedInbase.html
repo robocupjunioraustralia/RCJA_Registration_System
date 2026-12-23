@@ -66,9 +66,13 @@
             My Invoices
         </a>
         <a class="item" href="{% url 'students:manageStudents' %}">
-                <i class="address book icon"></i>
-                My Students
-            </a>
+            <i class="address book icon"></i>
+            My Students
+        </a>
+        <a class="item" href="{% url 'students:manageTeachers' %}">
+            <i class="address book icon"></i>
+            My Teachers
+        </a>
         <a class="item" href="{% url 'association:membership' %}">
             <i class="briefcase icon"></i>
             Association Membership
@@ -108,6 +112,10 @@
             <a class="item" href="{% url 'students:manageStudents' %}">
                 <i class="address book icon"></i>
                 My Students
+            </a>
+            <a class="item" href="{% url 'students:manageTeachers' %}">
+                <i class="address book icon"></i>
+                My Teachers
             </a>
         </div>
         <div class = "right menu">

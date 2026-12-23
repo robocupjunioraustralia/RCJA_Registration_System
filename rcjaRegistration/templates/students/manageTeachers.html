@@ -59,7 +59,7 @@
                         <thead>
                         <tr><th>Name</th>
                         <th>Email</th>
-                        <th>Gender</th>
+                        <th>Year Level</th>
                         <th>Edit</th>
                         </tr></thead>
                         <tbody>
@@ -67,8 +67,8 @@
                             <tr>
                                 <td data-label="Name">{{teacher.firstName}} {{teacher.lastName}} </td>
                                 <td data-label="Email">{{teacher.email}}</td>
-                                <td data-label="Gender">
-                                    {{teacher.gender}}
+                                <td data-label="Year Level">
+                                    {{teacher.yearLevel}}
                                 </td>
                                 <td> <a href="{% url 'students:editTeacher' teacher.pk %}"><button class="ui primary button">Edit</button></a></td>
                             </tr>

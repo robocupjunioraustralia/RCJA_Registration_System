@@ -175,16 +175,16 @@ def editTeacher(request: HttpRequest, teacherID: int) -> HttpResponse:
 def archiveTeachers(request: HttpRequest):
     teacherId = 0
     try:
-        teacherId = int(request.GET.get("student", ""))
+        teacherId = int(request.GET.get("teacher", ""))
     except ValueError:
         return JsonResponse([False], safe=False)
     editing = None
     try:
         editing = Teacher.objects.get(pk=teacherId)
     except (Teacher.DoesNotExist, Teacher.MultipleObjectsReturned):
+        print("Problem finding teacher")
         return JsonResponse([False], safe=False)
-
-    if mentorPermission(editing, request.user):
+    if not mentorPermission(editing, request.user):
         return JsonResponse([False], safe=False)
     editing.archive = True
     editing.save()
