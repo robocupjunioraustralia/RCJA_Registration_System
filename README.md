@@ -32,3 +32,13 @@
 ## CI Instructions
 
 CI is currently provided by github actions. To see if tests pass, you can look at the actions menu (next to the pull requests button), or the little cross or tick next to your commit. Code coverage is visible in the action, or, you can look at the coverage report at codecov.
+
+### Dependency auto-merge
+The `auto-merge-deps.yml` workflow enables auto-merge with a merge commit for non-draft PRs
+authored by `dependabot[bot]` from branches in this repository. Only semver patch
+and minor updates qualify; major updates require manual review.
+Enable **Allow auto-merge** and **Allow merge commits** in the repository's
+**Settings > General > Pull Requests**. Configure branch protection or rulesets
+with required status checks and any required reviews: auto-merge respects these
+requirements, but a PR can merge immediately if none are configured.
+
