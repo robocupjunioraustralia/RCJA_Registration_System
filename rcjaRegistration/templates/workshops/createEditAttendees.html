@@ -112,14 +112,14 @@
               {% endif %}
               <div id = "form_set">
               {% for attendeeform in formset %}
-                {% include 'workshops/attendeeform.html' %}
+                {% include 'workshops/attendeeForm.html' %}
               {% endfor %}
               </div>  
 
               <!-- Add more attendance forms -->
               <div id="empty_form" style="display:none">
                 {% with formset.empty_form as attendeeform %}
-                {% include 'workshops/attendeeform.html' %}
+                {% include 'workshops/attendeeForm.html' %}
                 {% endwith %}
               </div>
 
