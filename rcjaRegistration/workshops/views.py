@@ -69,7 +69,6 @@ class CreateEditWorkshopAttendees(CreateEditBaseEventAttendance):
         return render(request, 'workshops/createEditAttendees.html', {'form': form, "formset": self.AttendeeInLineFormSet, 'event':event, 'attendance':attendance, 'divisionsMaxReachedWarnings': getDivisionsMaxReachedWarnings(event, request.user)})
 
     def post(self, request, eventID=None, attendeeID=None):
-        print("START POST")
         if attendeeID is not None:
             attendance = get_object_or_404(WorkshopAttendee, pk=attendeeID)
             event = attendance.event
@@ -93,15 +92,12 @@ class CreateEditWorkshopAttendees(CreateEditBaseEventAttendance):
         )
 
         if all([x.is_valid() for x in (form, formset)]):
-            print("VALID")
             division = Division.objects.get(pk = form.cleaned_data['division'])
-            print("DIVISION", division)
             if request.user.currentlySelectedSchool:
                 school = School.objects.get(pk=request.user.currentlySelectedSchool.id)
             else:
                 school = None
             for data in formset.cleaned_data:
-                print("DATA", data)
                 if "id" not in data:
                     continue
                 attendee = Person.objects.get(pk=data["id"])
@@ -113,10 +109,6 @@ class CreateEditWorkshopAttendees(CreateEditBaseEventAttendance):
                 return redirect(reverse('workshops:create', kwargs = {"eventID":event.id}))
 
             return redirect(reverse('events:details', kwargs = {'eventID':event.id}))
-        else:
-            print("ERRORS")
-            print(form.errors)
-            print(formset.errors)
 
         # Default to displaying the form again if form not valid
         return render(request, 'workshops/createEditAttendees.html', {'form': form, 'formset':formset, 'event':event, 'attendance':attendance, 'divisionsMaxReachedWarnings': getDivisionsMaxReachedWarnings(event, request.user)})

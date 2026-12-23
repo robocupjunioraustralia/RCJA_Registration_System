@@ -80,7 +80,6 @@ class WorkshopAttendeeForm(BaseEventAttendanceFormInitMixin, forms.ModelForm):
         cleanedData = super().clean()
 
         if WorkshopAttendee.objects.filter(attendee__pk=cleanedData['attendee'], event = self.instance.event).exclude(pk = self.instance).exists():
-            print("ERROR")
             self.add_error('attendee', "The attendee is already attending this event.")
             return cleanedData
         return cleanedData

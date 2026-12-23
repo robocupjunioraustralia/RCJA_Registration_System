@@ -367,7 +367,6 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
             'add_text': 'blah',
         }
         response = self.client.post(reverse('workshops:create', kwargs={'eventID':self.event.id}), data=payload, follow=False)
-        print(response.content)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/workshopattendee/create/{self.event.id}")
         self.assertEqual(WorkshopAttendee.objects.count(), numberAttendees+1)

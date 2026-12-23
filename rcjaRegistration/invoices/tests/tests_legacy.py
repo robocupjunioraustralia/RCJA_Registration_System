@@ -1101,7 +1101,6 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
 
     def testAddStudent(self):
-        print("START")
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
@@ -1118,10 +1117,7 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
             team = self.teams[0],
             student = newStudent
         )
-        print("UPDATE")
         self.invoice.refresh_from_db()
-        print(self.invoice.invoiceAmountInclGST())
-        print("FINISH")
         self.assertEqual(self.invoice.invoiceAmountInclGST(), round(37 * 50, 2))
 
     def testDeleteStudent(self):

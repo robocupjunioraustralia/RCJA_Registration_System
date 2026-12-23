@@ -195,8 +195,7 @@ class CreateEditTeam(CreateEditBaseEventAttendance):
             team.save()
             for data in formset.cleaned_data:
                 # See if new or repeated
-                if "id" not in data:
-                    print("Error: " + str(data))  # TODO
+                if "id" not in data:  # TODO
                     continue
                 student = Student.objects.get(pk=data["id"])
                 if not TeamParticipation.objects.filter(team=team, student=student):

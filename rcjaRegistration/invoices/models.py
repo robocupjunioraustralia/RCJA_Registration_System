@@ -121,7 +121,6 @@ class Invoice(SaveDeleteMixin, models.Model):
             self.invoicedDate = self.event.paymentDueDate
 
     def postSave(self):
-        print("POST SAVE")
         self.calculateAndSaveAllTotals()
 
     def postDelete(self):
@@ -461,9 +460,6 @@ class Invoice(SaveDeleteMixin, models.Model):
     def amountGST_unrounded(self):
         if self.cache_amountGST_unrounded is None:
             self.calculateAndSaveAllTotals()
-            print("NOT CACHED")
-        else:
-            print("CACHED")
         return self.cache_amountGST_unrounded
 
     def amountGST(self):
@@ -476,9 +472,6 @@ class Invoice(SaveDeleteMixin, models.Model):
     def totalQuantity(self):
         if self.cache_totalQuantity is None:
             self.calculateAndSaveAllTotals()
-            print("NOT CACHED")
-        else:
-            print("CACHED")
         return self.cache_totalQuantity
 
     # Invoice amount
@@ -489,9 +482,6 @@ class Invoice(SaveDeleteMixin, models.Model):
     def invoiceAmountExclGST_unrounded(self):
         if self.cache_invoiceAmountExclGST_unrounded is None:
             self.calculateAndSaveAllTotals()
-            print("NOT CACHED")
-        else:
-            print("CACHED")
         return self.cache_invoiceAmountExclGST_unrounded
 
     def invoiceAmountExclGST(self):
@@ -504,9 +494,6 @@ class Invoice(SaveDeleteMixin, models.Model):
     def invoiceAmountInclGST_unrounded(self):
         if self.cache_invoiceAmountInclGST_unrounded is None:
             self.calculateAndSaveAllTotals()
-            print("NOT CACHED")
-        else:
-            print("CACHED")
         return self.cache_invoiceAmountInclGST_unrounded
 
     def invoiceAmountInclGST(self):

@@ -146,7 +146,6 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
             "form-0-id":self.student1.pk,
         }
         response = self.client.post(reverse('teams:create',kwargs={'eventID':self.newEvent.id}),data=payload,follow=False)
-        print(response.content)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/events/{self.newEvent.id}")
         self.assertEqual(Team.objects.count(), numberTeams+1)
@@ -1209,7 +1208,6 @@ class TestCopyTeam(TestCase):
             "form-0-id":self.student1.pk,
         }
         response = self.client.post(url, data=payload)
-        print(response.content)
         self.assertEqual(response.status_code, 302)
         
 

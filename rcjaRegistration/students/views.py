@@ -82,7 +82,6 @@ def archiveStudents(request: HttpRequest):
     if not mentorPermission(editing, request.user):
         return JsonResponse([False], safe=False)
     editing.archive = True
-    print("ARCHIVING")
     editing.save()
     return JsonResponse([True], safe=False)
 
