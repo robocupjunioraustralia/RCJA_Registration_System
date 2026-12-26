@@ -1,7 +1,7 @@
 from django.http import HttpRequest
 from django.urls import reverse
 
-from .populateDatabase import createStates, createUsers, createSchools
+from .populateDatabase import createStates, createUsers, createSchools, createCountry2
 
 """ Status codes
 Get
@@ -48,6 +48,7 @@ class Base:
         createStates(cls)
         createUsers(cls)
         createSchools(cls)
+        createCountry2(cls)
         cls.additionalSetup()
 
         # IDs of objects for admin being tested
@@ -61,6 +62,11 @@ class Base:
 
         # Set the country-wide object id if it is specified or None if not applicable - applicable tests only run if not none
         cls.countryWideObjID = getattr(cls, cls.countryWideObj).id if hasattr(cls, 'countryWideObj') else None
+
+        # Objects from country 2, which coordinators from country 1 should not have access to
+        # Only used by country-wide coordinator tests
+        cls.country2ObjID = getattr(cls, cls.country2Obj).id if hasattr(cls, 'country2Obj') else None
+        cls.country2CountryWideObjID = getattr(cls, cls.country2CountryWideObj).id if hasattr(cls, 'country2CountryWideObj') else None
 
         cls.updatePayload()
 
@@ -269,6 +275,87 @@ class Base_Test_FullCoordinator(CoordinatorBase):
         if self.changePostCode == POST_SUCCESS:
             response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
             self.assertContains(response, 'Save and continue editing')
+
+class Base_Test_CountryWideFullCoordinator(CoordinatorBase):
+    """Test admin access with a country-wide coordinator (no state) with full permissions to country 1"""
+    listLoadsCode = GET_SUCCESS
+    changeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_SUCCESS
+    wrongStateCode = GET_SUCCESS
+
+    addLoadsCode = GET_SUCCESS
+    deleteLoadsCode = GET_SUCCESS
+
+    addPostCode = POST_SUCCESS
+    changePostCode = POST_SUCCESS
+
+    # Map of payload field name to the name of a country 2 object attribute, used to test add is rejected for foreign keys to country 2 objects
+    country2AddPayload = {}
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.coord_state1_fullcoordinator.state = None
+        cls.coord_state1_fullcoordinator.save()
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)
+        self.loggedInUser = self.user_state1_fullcoordinator
+
+    def testChangeEditable(self):
+        if self.changePostCode == POST_SUCCESS:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
+            self.assertContains(response, 'Save and continue editing')
+
+    def testCountryWideChangeEditable(self):
+        if self.countryWideObjID is not None and self.changePostCode == POST_SUCCESS:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
+            self.assertContains(response, 'Save and continue editing')
+
+    # Other country
+
+    def assertObjectNotFoundRedirect(self, response):
+        # Objects excluded from the admin queryset redirect to the admin index rather than loading
+        self.assertEqual(response.status_code, GET_DENIED)
+        self.assertEqual(response.url, reverse('admin:index'))
+
+    def testChangeDeniedOtherCountry(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.country2ObjID,)))
+        self.assertObjectNotFoundRedirect(response)
+
+    def testCountryWideChangeDeniedOtherCountry(self):
+        if self.country2CountryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.country2CountryWideObjID,)))
+            self.assertObjectNotFoundRedirect(response)
+
+    def testDeleteDeniedOtherCountry(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_delete', args=(self.country2ObjID,)))
+        if self.deleteLoadsCode == GET_SUCCESS:
+            self.assertObjectNotFoundRedirect(response)
+        else:
+            self.assertEqual(response.status_code, self.deleteLoadsCode)
+
+    def testPostChangeDeniedOtherCountry(self):
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.country2ObjID,)), data=self.validPayload)
+        if self.changePostCode == POST_SUCCESS:
+            self.assertObjectNotFoundRedirect(response)
+        else:
+            self.assertEqual(response.status_code, self.changePostCode)
+
+    def testPostAddOtherCountryForeignKey(self):
+        if self.addPostCode != POST_SUCCESS or not self.country2AddPayload:
+            return
+
+        payload = self.validPayload.copy()
+        for field, objName in self.country2AddPayload.items():
+            payload[field] = getattr(self, objName).id
+
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        formErrors = response.context['adminform'].form.errors
+        for field in self.country2AddPayload:
+            self.assertIn('Select a valid choice. That choice is not one of the available choices.', formErrors.get(field, []))
 
 class Base_Test_ViewCoordinator(CoordinatorBase):
     """Test admin access with a coordinator with view permisisons to state 1"""

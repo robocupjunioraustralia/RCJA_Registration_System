@@ -1,5 +1,5 @@
 from regions.models import Country
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -147,11 +147,12 @@ class AdditionalWorkshopAttendeePostTestsMixin:
         self.assertNotContains(response, self.state1_openCompetition.name)
 
 class Test_WorkshopAttendee_SuperUser(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 4
     expectedStrings = [
         'First 1 Last 1',
         'First 2 Last 2',
         'First 3 Last 3',
+        'NZFirst NZLast',
     ]
     expectedMissingStrings = []
 
@@ -169,6 +170,7 @@ class WorkshopAttendee_Coordinators_Base(WorkshopAttendee_Base):
     ]
     expectedMissingStrings = [
         'First 3 Last 3',
+        'NZFirst NZLast',
     ]
 
 class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -190,6 +192,22 @@ class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsM
 
         self.assertContains(response, self.state1_openWorkshop.name)
         self.assertNotContains(response, self.state2_openWorkshop.name)
+
+class Test_WorkshopAttendee_CountryWideFullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_state1_event1_workshopAttendee1'
+    country2AddPayload = {
+        'event': 'country2_state1_openWorkshop',
+    }
+
+    expectedListItems = 3
+    expectedStrings = [
+        'First 1 Last 1',
+        'First 2 Last 2',
+        'First 3 Last 3',
+    ]
+    expectedMissingStrings = [
+        'NZFirst NZLast',
+    ]
 
 class Test_WorkshopAttendee_ViewCoordinator(WorkshopAttendee_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     def test_event_autocomplete_contains_correct_workshops(self):

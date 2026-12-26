@@ -1,5 +1,5 @@
 from regions.models import Country
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
@@ -31,10 +31,11 @@ class Test_State_NotStaff(State_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 2
+    expectedListItems = 3
     expectedStrings = [
         'State 1',
         'State 2',
+        'NZ State',
     ]
     expectedMissingStrings = []
 
@@ -145,6 +146,7 @@ class State_Coordinators_Base(State_Base):
     ]
     expectedMissingStrings = [
         'State 2',
+        'NZ State',
     ]
 
 class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -210,6 +212,38 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
             ('typeWebsite', 'Website'),
         ])
 
+class Test_State_CountryWideFullCoordinator(State_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_state1'
+
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+
+    expectedListItems = 2
+    expectedStrings = [
+        'State 1',
+        'State 2',
+    ]
+    expectedMissingStrings = [
+        'NZ State',
+    ]
+
+    # Inlines
+
+    expectedChangeInlines = [
+        'Coordinators',
+    ]
+    expectedMissingChangeInlines = []
+
+    # Readonly fields
+
+    expectedChangeReadonlyFields = [
+        ('typeCompetition', 'Competition'),
+        ('typeUserRegistration', 'User registration'),
+        ('typeCountryWide', 'Country-wide'),
+        ('typeWebsite', 'Website'),
+    ]
+
 class Test_State_ViewCoordinator(State_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
 
     # Inlines
@@ -250,11 +284,13 @@ class Test_Region_NotStaff(Region_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_Region_SuperUser(Region_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 5
     expectedStrings = [
         'Region 1',
         'Region 2',
         'Region 3',
+        'NZ Country-wide Region',
+        'NZ State Region',
     ]
     expectedMissingStrings = []
 
@@ -279,6 +315,8 @@ class Region_Coordinators_Base(Region_Base):
     ]
     expectedMissingStrings = [
         'Region 3',
+        'NZ Country-wide Region',
+        'NZ State Region',
     ]
 
 class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -306,21 +344,23 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
         self.assertContains(response, 'State 1')
         self.assertNotContains(response, 'State 2')
 
-class Test_Region_CountryWideFullCoordinator(Test_Region_FullCoordinator):
-    wrongStateCode = GET_SUCCESS
+class Test_Region_CountryWideFullCoordinator(Region_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_region2_state1'
+    country2CountryWideObj = 'country2_region1'
+    country2AddPayload = {
+        'state': 'country2_state1',
+    }
+
     expectedListItems = 3
     expectedStrings = [
         'Region 1',
         'Region 2',
         'Region 3',
     ]
-    expectedMissingStrings = []
-
-    @classmethod
-    def additionalSetup(cls):
-        super().additionalSetup()
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
+    expectedMissingStrings = [
+        'NZ Country-wide Region',
+        'NZ State Region',
+    ]
 
     def testPostAddBlankState(self):
         payload = self.validPayload.copy()

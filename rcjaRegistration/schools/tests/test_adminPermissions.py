@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, POST_VALIDATION_FAILURE
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
@@ -34,12 +34,13 @@ class Test_School_NotStaff(School_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_School_SuperUser(School_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 4
+    expectedListItems = 5
     expectedStrings = [
         'School 1',
         'School 2',
         'School 3',
         'School 4',
+        'NZ School',
     ]
     expectedMissingStrings = []
 
@@ -76,6 +77,7 @@ class School_Coordinators_Base(School_Base):
     expectedMissingStrings = [
         'School 3',
         'School 4',
+        'NZ School',
     ]
 
 class Test_School_FullCoordinator(School_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -98,6 +100,23 @@ class Test_School_FullCoordinator(School_Coordinators_Base, Base_Test_FullCoordi
     def test_has_no_mergeSchools_action(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
         self.assertNotContains(response, 'Merge schools')
+
+class Test_School_CountryWideFullCoordinator(School_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_school1_state1'
+    country2AddPayload = {
+        'state': 'country2_state1',
+    }
+
+    expectedListItems = 4
+    expectedStrings = [
+        'School 1',
+        'School 2',
+        'School 3',
+        'School 4',
+    ]
+    expectedMissingStrings = [
+        'NZ School',
+    ]
 
 class Test_School_ViewCoordinator(School_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass
@@ -123,11 +142,12 @@ class Test_SchoolAdministrator_NotStaff(SchoolAdministrator_Base, Base_Test_NotS
     pass
 
 class Test_SchoolAdministrator_SuperUser(SchoolAdministrator_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 4
+    expectedListItems = 5
     expectedStrings = [
         'School 1',
         'School 2',
         'School 3',
+        'NZ School',
     ]
     expectedMissingStrings = []
 
@@ -147,6 +167,7 @@ class SchoolAdministrator_Coordinators_Base(SchoolAdministrator_Base):
     ]
     expectedMissingStrings = [
         'School 3',
+        'NZ School',
     ]
 
 class Test_SchoolAdministrator_FullCoordinator(SchoolAdministrator_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -165,6 +186,22 @@ class Test_SchoolAdministrator_FullCoordinator(SchoolAdministrator_Coordinators_
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the errors below.') # Multiple errors because of checkRequiredFieldsNotNone validation
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+class Test_SchoolAdministrator_CountryWideFullCoordinator(SchoolAdministrator_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_schooladmin_mentor1'
+    country2AddPayload = {
+        'school': 'country2_school1_state1',
+    }
+
+    expectedListItems = 4
+    expectedStrings = [
+        'School 1',
+        'School 2',
+        'School 3',
+    ]
+    expectedMissingStrings = [
+        'NZ School',
+    ]
 
 class Test_SchoolAdministrator_ViewCoordinator(SchoolAdministrator_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass

@@ -1,5 +1,5 @@
 from regions.models import Country
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -152,11 +152,12 @@ class AdditionalTeamPostTestsMixin:
         self.assertNotContains(response, self.state1_openWorkshop.name)
 
 class Test_Team_SuperUser(AdditionalTeamPostTestsMixin, Team_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 4
     expectedStrings = [
         'Team 1',
         'Team 2',
         'Team 3',
+        'NZ Team',
     ]
     expectedMissingStrings = []
 
@@ -174,6 +175,7 @@ class Team_Coordinators_Base(Team_Base):
     ]
     expectedMissingStrings = [
         'Team 3',
+        'NZ Team',
     ]
 
 class Test_Team_FullCoordinator(AdditionalTeamPostTestsMixin, Team_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -195,6 +197,22 @@ class Test_Team_FullCoordinator(AdditionalTeamPostTestsMixin, Team_Coordinators_
 
         self.assertContains(response, self.state1_openCompetition.name)
         self.assertNotContains(response, self.state2_openCompetition.name)
+
+class Test_Team_CountryWideFullCoordinator(AdditionalTeamPostTestsMixin, Team_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_state1_event1_team1'
+    country2AddPayload = {
+        'event': 'country2_state1_openCompetition',
+    }
+
+    expectedListItems = 3
+    expectedStrings = [
+        'Team 1',
+        'Team 2',
+        'Team 3',
+    ]
+    expectedMissingStrings = [
+        'NZ Team',
+    ]
 
 class Test_Team_ViewCoordinator(Team_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     def test_event_autocomplete_contains_correct_competitions(self):

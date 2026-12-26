@@ -327,6 +327,122 @@ def createInvoices(self):
         event=self.state2_openWorkshop
     )
 
+def createCountry2(self):
+    """Create a second country with its own states, users, coordinators, schools, events and registrations.
+    Names avoid the numbered names used for country 1 objects so list content assertions don't match by substring."""
+    self.country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    # States and regions
+
+    self.country2_state1 = State.objects.create(country=self.country2, typeCompetition=True, typeUserRegistration=True, name='NZ State', abbreviation='NZS', typeWebsite=True)
+    self.country2_region1 = Region.objects.create(country=self.country2, name='NZ Country-wide Region')
+    self.country2_region2_state1 = Region.objects.create(country=self.country2, name='NZ State Region', state=self.country2_state1)
+
+    # Users and coordinators
+
+    self.email_user_country2_state1_fullcoordinator = 'nzfullcoordinator@user.com'
+    self.email_user_country2_state1_viewcoordinator = 'nzviewcoordinator@user.com'
+    self.email_user_country2_countrywidecoordinator = 'nzcountrywidecoordinator@user.com'
+    self.email_user_country2_state1_school1_mentor1 = 'nzmentor@user.com'
+
+    def createCountry2User(email):
+        return User.objects.create_user(homeCountry=self.country2, adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=email, password=self.password, homeState=self.country2_state1)
+
+    self.user_country2_state1_fullcoordinator = createCountry2User(self.email_user_country2_state1_fullcoordinator)
+    self.user_country2_state1_viewcoordinator = createCountry2User(self.email_user_country2_state1_viewcoordinator)
+    self.user_country2_countrywidecoordinator = createCountry2User(self.email_user_country2_countrywidecoordinator)
+    self.user_country2_state1_school1_mentor1 = createCountry2User(self.email_user_country2_state1_school1_mentor1)
+
+    self.coord_country2_state1_fullcoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_state1_fullcoordinator, state=self.country2_state1, permissionLevel='full', position='Text')
+    self.coord_country2_state1_viewcoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_state1_viewcoordinator, state=self.country2_state1, permissionLevel='viewall', position='Text')
+    self.coord_country2_countrywidecoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_countrywidecoordinator, state=None, permissionLevel='full', position='Text')
+
+    self.country2_associationMember1 = AssociationMember.objects.create(
+        user=self.user_country2_state1_school1_mentor1,
+        birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
+        rulesAcceptedDate=datetime.datetime.now(),
+        membershipStartDate=datetime.datetime.now(),
+    )
+
+    # Schools
+
+    self.country2_school1_state1 = School.objects.create(country=self.country2, name='NZ School', state=self.country2_state1, region=self.country2_region1)
+    self.country2_campus1_school1 = Campus.objects.create(school=self.country2_school1_state1, name='NZ Campus')
+    self.country2_schooladmin_mentor1 = SchoolAdministrator.objects.create(school=self.country2_school1_state1, campus=self.country2_campus1_school1, user=self.user_country2_state1_school1_mentor1)
+
+    # Events
+
+    # No InvoiceGlobalSettings for country 2: invoice surcharge code still assumes a single settings row
+    self.country2_year = Year.objects.create(country=self.country2, year=2021, displayEventsOnWebsite=True)
+    self.country2_venue1_state1 = Venue.objects.create(name='NZ Venue', state=self.country2_state1)
+
+    def createCountry2Event(name, eventType):
+        return Event.objects.create(
+            year=self.country2_year,
+            state=self.country2_state1,
+            name=name,
+            eventType=eventType,
+            status='published',
+            competition_defaultEntryFee=50,
+            startDate=(datetime.datetime.now() + datetime.timedelta(days=15)).date(),
+            endDate=(datetime.datetime.now() + datetime.timedelta(days=15)).date(),
+            registrationsOpenDate=(datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
+            registrationsCloseDate=(datetime.datetime.now() + datetime.timedelta(days=1)).date(),
+            directEnquiriesTo=self.user_country2_state1_fullcoordinator,
+            venue=self.country2_venue1_state1,
+        )
+
+    self.country2_state1_openCompetition = createCountry2Event('NZ Open Competition', 'competition')
+    self.country2_state1_openWorkshop = createCountry2Event('NZ Open Workshop', 'workshop')
+
+    self.country2_division1_state1 = Division.objects.create(country=self.country2, name='NZ State Division', state=self.country2_state1)
+    self.country2_division2 = Division.objects.create(country=self.country2, name='NZ Country-wide Division')
+
+    for event in [self.country2_state1_openCompetition, self.country2_state1_openWorkshop]:
+        AvailableDivision.objects.create(event=event, division=self.country2_division2)
+
+    # Invoices, created before teams and workshop attendees which would otherwise create them automatically
+
+    self.country2_state1_event1_invoice1 = Invoice.objects.create(
+        country=self.country2,
+        invoiceToUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        event=self.country2_state1_openCompetition,
+    )
+    self.country2_state1_workshopEvent1_invoice1 = Invoice.objects.create(
+        country=self.country2,
+        invoiceToUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        event=self.country2_state1_openWorkshop,
+    )
+
+    # Teams and workshop attendees
+
+    self.country2_hardwarePlatform = HardwarePlatform.objects.create(country=self.country2, name='NZ HW')
+    self.country2_softwarePlatform = SoftwarePlatform.objects.create(country=self.country2, name='NZ SW')
+
+    self.country2_state1_event1_team1 = Team.objects.create(
+        event=self.country2_state1_openCompetition,
+        division=self.country2_division2,
+        mentorUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        name='NZ Team',
+        hardwarePlatform=self.country2_hardwarePlatform,
+        softwarePlatform=self.country2_softwarePlatform,
+    )
+
+    self.country2_state1_event1_workshopAttendee1 = WorkshopAttendee.objects.create(
+        event=self.country2_state1_openWorkshop,
+        mentorUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        division=self.country2_division2,
+        firstName='NZFirst',
+        lastName='NZLast',
+        yearLevel=10,
+        attendeeType='student',
+        gender='male',
+    )
+
 def createQuestionsAndResponses(self):
     self.question1 = Question.objects.create(
         country=Country.objects.get(alphaCode='AUS'),

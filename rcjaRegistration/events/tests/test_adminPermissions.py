@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -34,12 +34,14 @@ class Test_Division_NotStaff(Division_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_Division_SuperUser(Division_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 4
+    expectedListItems = 6
     expectedStrings = [
         'Division 1',
         'Division 2',
         'Division 3',
         'Division 4',
+        'NZ State Division',
+        'NZ Country-wide Division',
     ]
     expectedMissingStrings = []
 
@@ -59,6 +61,8 @@ class Division_Coordinators_Base(Division_Base):
     ]
     expectedMissingStrings = [
         'Division 2',
+        'NZ State Division',
+        'NZ Country-wide Division',
     ]
 
 class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -78,8 +82,13 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
-class Test_Division_CountryWideFullCoordinator(Test_Division_FullCoordinator):
-    wrongStateCode = GET_SUCCESS
+class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_division1_state1'
+    country2CountryWideObj = 'country2_division2'
+    country2AddPayload = {
+        'state': 'country2_state1',
+    }
+
     expectedListItems = 4
     expectedStrings = [
         'Division 1',
@@ -87,13 +96,10 @@ class Test_Division_CountryWideFullCoordinator(Test_Division_FullCoordinator):
         'Division 3',
         'Division 4',
     ]
-    expectedMissingStrings = []
-
-    @classmethod
-    def additionalSetup(cls):
-        super().additionalSetup()
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
+    expectedMissingStrings = [
+        'NZ State Division',
+        'NZ Country-wide Division',
+    ]
 
     def testPostAddBlankState(self):
         payload = self.validPayload.copy()
@@ -146,11 +152,12 @@ class AdditionalVenueTestsMixin:
         self.assertNotContains(response, "Filtered to: ")
 
 class Test_Venue_SuperUser(AdditionalVenueTestsMixin, Venue_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 4
     expectedStrings = [
         'Venue 1',
         'Venue 2',
         'Venue 3',
+        'NZ Venue',
     ]
     expectedMissingStrings = []
 
@@ -170,6 +177,7 @@ class Venue_Coordinators_Base(Venue_Base):
     ]
     expectedMissingStrings = [
         'Venue 3',
+        'NZ Venue',
     ]
 
 class Test_Venue_FullCoordinator(AdditionalVenueTestsMixin, Venue_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -188,6 +196,22 @@ class Test_Venue_FullCoordinator(AdditionalVenueTestsMixin, Venue_Coordinators_B
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the errors below.') # Multiple errors because of checkRequiredFieldsNotNone validation
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+class Test_Venue_CountryWideFullCoordinator(AdditionalVenueTestsMixin, Venue_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_venue1_state1'
+    country2AddPayload = {
+        'state': 'country2_state1',
+    }
+
+    expectedListItems = 3
+    expectedStrings = [
+        'Venue 1',
+        'Venue 2',
+        'Venue 3',
+    ]
+    expectedMissingStrings = [
+        'NZ Venue',
+    ]
 
 class Test_Venue_ViewCoordinator(Venue_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     # Test filtering message
@@ -373,7 +397,7 @@ class AdditionalEventTestsMixin:
         self.assertContains(response, "Filtered to: ")
 
 class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 8
+    expectedListItems = 10
     expectedStrings = [
         'State 1 Open Competition',
         'State 1 Open Workshop',
@@ -381,6 +405,8 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
         'State 1 Closed Competition 2',
         'State 1 Past Competition',
         'State 2 Open Competition',
+        'NZ Open Competition',
+        'NZ Open Workshop',
     ]
     expectedMissingStrings = []
 
@@ -423,6 +449,8 @@ class Event_Coordinators_Base(Event_Base):
     ]
     expectedMissingStrings = [
         'State 2 Open Competition',
+        'NZ Open Competition',
+        'NZ Open Workshop',
     ]
 
 class Test_Event_FullCoordinator(AdditionalEventTestsMixin, Event_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -464,6 +492,26 @@ class Test_Event_FullCoordinator(AdditionalEventTestsMixin, Event_Coordinators_B
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the errors below.') # Multiple errors because of checkRequiredFieldsNotNone validation
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+class Test_Event_CountryWideFullCoordinator(AdditionalEventTestsMixin, Event_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2Obj = 'country2_state1_openCompetition'
+    country2AddPayload = {
+        'state': 'country2_state1',
+    }
+
+    expectedListItems = 8
+    expectedStrings = [
+        'State 1 Open Competition',
+        'State 1 Open Workshop',
+        'State 1 Closed Competition 1',
+        'State 1 Closed Competition 2',
+        'State 1 Past Competition',
+        'State 2 Open Competition',
+    ]
+    expectedMissingStrings = [
+        'NZ Open Competition',
+        'NZ Open Workshop',
+    ]
 
 class Test_Event_ViewCoordinator(Event_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     expectedChangeMissingFields = [
