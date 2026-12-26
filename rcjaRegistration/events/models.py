@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -45,24 +45,43 @@ def eventCoordinatorViewPermissions(level):
 
 class DivisionCategory(models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Division Category'
         verbose_name_plural = 'Division Categories'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='DivisionCategory_country_name')]
 
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'division_set': 'country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Save & Delete Methods*****
 
@@ -79,12 +98,13 @@ class DivisionCategory(models.Model):
 
 class Division(models.Model):
     # Foreign keys
-    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a global division. Global divisions are only editable by global administrators.')
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
+    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a country-wide division. Global divisions are only editable by country-wide administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
     description = models.CharField('Description', max_length=200, blank=True)
     category = models.ForeignKey(DivisionCategory, verbose_name='Category', on_delete=models.SET_NULL, null=True, blank=True)
     active = models.BooleanField('Active', default=True)
@@ -93,17 +113,29 @@ class Division(models.Model):
     class Meta:
         verbose_name = 'Division'
         ordering = ['category', 'name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Division_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['state', 'category'],
+            reverseRelations={
+                'availabledivision_set': 'event__state__country',
+                'baseeventattendance_set': 'event__state__country',
+            },
+        )
 
         # Check changing state won't cause conflict
         if self.pk and self.state:
             if self.baseeventattendance_set.exclude(event__state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing event attendances in this division'))
+                errors.setdefault('__all__', [])
+                errors['__all__'].append('State not compatible with existing event attendances in this division')
 
             if self.availabledivision_set.exclude(event__state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing available division for this division'))
+                errors.setdefault('__all__', [])
+                errors['__all__'].append('State not compatible with existing available division for this division')
 
         # Raise any errors
         if errors:
@@ -114,11 +146,15 @@ class Division(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorEditPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -152,7 +188,7 @@ class Venue(models.Model):
     class Meta:
         verbose_name = 'Venue'
         ordering = ['name']
-        unique_together = ('name', 'state')
+        constraints = [models.UniqueConstraint(fields=['name', 'state'], name='Venue_name_state')]
 
     def clean(self):
         errors = []
@@ -176,6 +212,10 @@ class Venue(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.state.country
 
     # *****Save & Delete Methods*****
 
@@ -202,7 +242,8 @@ class Venue(models.Model):
 
 class Year(models.Model):
     # Fields and primary key
-    year = models.PositiveIntegerField('Year', primary_key=True)
+    year = models.PositiveIntegerField('Year')
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -213,13 +254,33 @@ class Year(models.Model):
     class Meta:
         verbose_name = "Year"
         ordering = ['-year']
+        constraints = [
+            models.UniqueConstraint(fields=['country', 'year'], name='Year_country_year'),
+        ]
 
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'event_set': 'state__country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Save & Delete Methods*****
 
@@ -238,7 +299,7 @@ class Event(SaveDeleteMixin, models.Model):
     # Foreign keys
     year = models.ForeignKey(Year, verbose_name='Year', on_delete=models.PROTECT)
     state = models.ForeignKey('regions.State', verbose_name = 'State', on_delete=models.PROTECT, limit_choices_to={'typeCompetition': True})
-    globalEvent = models.BooleanField('Global event', default=False, help_text='Global events appear to users as not belonging to a state. Recommeneded for national events. Billing still uses state based settings.')
+    countryWide = models.BooleanField('Country-wide event', default=False, help_text='Country-wide events appear to users as not belonging to a state. Recommended for national events. Billing still uses state based settings.')
 
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
@@ -302,16 +363,21 @@ class Event(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Event'
-        unique_together = ('year', 'state', 'name')
         constraints = [
+            models.UniqueConstraint(fields=['year', 'state', 'name'], name='Event_year_state_name'),
             models.CheckConstraint(check=models.Q(eventType='workshop') | models.Q(eventType='competition'), name='eventType_check'),
         ]
         ordering = ['-startDate']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['state'])
+
+        if self.state is not None and self.year is not None:
+            if self.state.country != self.year.country:
+                errors.append(ValidationError('Event state must belong to the same country as the event year.'))
 
         # Validate status
         if self.pk and self.status != 'published' and (self.baseeventattendance_set.exists() or self.invoice_set.exists()):
@@ -385,6 +451,10 @@ class Event(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.state.country
 
     # *****Save & Delete Methods*****
 
@@ -587,7 +657,7 @@ class Event(SaveDeleteMixin, models.Model):
     bannerImageFilesize.short_description = 'Size'
 
     def __str__(self):
-        if not (self.globalEvent or self.state.typeGlobal):
+        if not (self.countryWide or self.state.typeCountryWide):
             return f'{self.name} {self.year} ({self.state.abbreviation})'
         else:
             return f'{self.name} {self.year}'
@@ -617,13 +687,17 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Available Division'
-        unique_together = ('event', 'division')
+        constraints = [models.UniqueConstraint(fields=['event', 'division'], name='AvailableDivision_event_division')]
         ordering = ['event', 'division']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['event', 'division'])
+
+        if self.division.country != self.event.state.country:
+            errors.append(ValidationError('Division country must match event country'))
 
         # Validate division_entryFee and division_billingType
         if self.division_billingType == 'event' and self.division_entryFee is not None:
@@ -655,6 +729,10 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
 
     # *****Save & Delete Methods*****
 
@@ -751,6 +829,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.event.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
+
     # *****Save & Delete Methods*****
 
     def createUpdateInvoices(self):
@@ -761,7 +843,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                     school=self.school,
                     campus=self.campus,
                     event=self.event,
-                    defaults={'invoiceToUser': self.mentorUser}
+                    defaults={
+                        'invoiceToUser': self.mentorUser,
+                        'country': self.event.state.country,
+                    }
                 )
 
             elif self.school:
@@ -769,7 +854,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                 invoice, created = Invoice.objects.get_or_create(
                     school=self.school,
                     event=self.event,
-                    defaults={'invoiceToUser': self.mentorUser}
+                    defaults={
+                        'invoiceToUser': self.mentorUser,
+                        'country': self.event.state.country,
+                    }
                 )
 
             else:
@@ -777,7 +865,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
                 invoice, created = Invoice.objects.get_or_create(
                     invoiceToUser=self.mentorUser,
                     event=self.event,
-                    school=None
+                    school=None,
+                    defaults={
+                        'country': self.event.state.country,
+                    }
                 )
 
             if not created:

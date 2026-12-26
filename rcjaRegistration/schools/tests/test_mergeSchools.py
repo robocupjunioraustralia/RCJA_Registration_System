@@ -1,3 +1,4 @@
+from regions.models import Country
 from common.baseTests import createStates, createUsers, createSchools, createEvents, createTeams, createWorkshopAttendees
 
 from django.test import TestCase
@@ -318,8 +319,8 @@ class Test_MergeSchools_superuser(Base_Test_MergeSchools, TestCase):
         self.assertEqual(Invoice.objects.filter(school=self.school2_state1).count(), 0)
 
     def test_zero_invoices_deleted(self):
-        Invoice.objects.create(school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus1_school1)
-        Invoice.objects.create(school=self.school2_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school2_mentor3, campus=self.campus3_school2)
+        Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus1_school1)
+        Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), school=self.school2_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school2_mentor3, campus=self.campus3_school2)
 
         self.assertEqual(Invoice.objects.filter(school=self.school1_state1).count(), 5)
         self.assertEqual(Invoice.objects.filter(school=self.school2_state1).count(), 2)
@@ -335,8 +336,8 @@ class Test_MergeSchools_superuser(Base_Test_MergeSchools, TestCase):
         self.assertEqual(Invoice.objects.filter(school=self.school2_state1).count(), 0)
 
     def test_invoice_clash_school1_exception_raised(self):
-        self.newInvoice1 = Invoice.objects.create(school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1)
-        self.newInvoice2 = Invoice.objects.create(school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus1_school1)
+        self.newInvoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1)
+        self.newInvoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), school=self.school1_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus1_school1)
 
         self.newInvoice1.invoicepayment_set.create(amountPaid=100, datePaid=datetime.datetime.today())
         self.newInvoice2.invoicepayment_set.create(amountPaid=100, datePaid=datetime.datetime.today())
@@ -352,7 +353,7 @@ class Test_MergeSchools_superuser(Base_Test_MergeSchools, TestCase):
         self.assertContains(response, "because already a conflicting invoice")
 
     def test_invoice_clash_school2_exception_raised(self):
-        self.newInvoice = Invoice.objects.create(school=self.school2_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus3_school2)
+        self.newInvoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), school=self.school2_state1, event=self.state1_closedCompetition1, invoiceToUser=self.user_state1_school1_mentor1, campus=self.campus3_school2)
 
         self.newInvoice.invoicepayment_set.create(amountPaid=100, datePaid=datetime.datetime.today())
 

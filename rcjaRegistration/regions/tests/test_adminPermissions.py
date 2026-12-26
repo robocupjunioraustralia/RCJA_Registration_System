@@ -1,4 +1,5 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
+from regions.models import Country
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
@@ -13,6 +14,11 @@ class State_Base:
     modelURLName = 'regions_state'
     state1Obj = 'state1'
     state2Obj = 'state2'
+    country2Obj = 'country2_state1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ State',
+    ]
     validPayload = {
         'name': 'New State',
         'abbreviation': 'new',
@@ -22,14 +28,19 @@ class State_Base:
         'coordinator_set-MAX_NUM_FORMS': 1000,
     }
 
+    @classmethod
+    def updatePayload(cls):
+        cls.validPayload['country'] = cls.state1.country.id
+
 class Test_State_NotStaff(State_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 2
+    expectedListItems = 3
     expectedStrings = [
         'State 1',
         'State 2',
+        'NZ State',
     ]
     expectedMissingStrings = []
 
@@ -49,12 +60,12 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     expectedAddEditableFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
     expectedAddReadonlyFields = []
     expectedChangeEditableFields = [
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
     expectedChangeReadonlyFields = [
@@ -65,25 +76,25 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     # Additional readonly field tests
 
     def testCorrectReadonlyFields_changeNotUserRegistration_NotCompetition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
     def testCorrectReadonlyFields_changeNotUserRegistration_Competition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeCompetition=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCompetition=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkEditable(response, [
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
         self.checkReadonly(response, [
@@ -91,21 +102,21 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ])
 
     def testCorrectReadonlyFields_changeUserRegistration_NotCompetition(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeUserRegistration=True)
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeUserRegistration=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
         self.checkReadonly(response, [
             ('typeUserRegistration', 'User registration'),
         ])
 
-    def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeGlobal=True)
+    def testCorrectReadonlyFields_changeCountryWide(self):
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
@@ -114,18 +125,18 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeOtherGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeGlobal=True)
+    def testCorrectReadonlyFields_changeOtherCountryWide(self):
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkReadonly(response, [
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
         ])
         self.checkEditable(response, [
             ('typeCompetition', 'Competition'),
@@ -140,6 +151,7 @@ class State_Coordinators_Base(State_Base):
     ]
     expectedMissingStrings = [
         'State 2',
+        'NZ State',
     ]
 
 class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -159,51 +171,82 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
     expectedChangeReadonlyFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
 
     # Additional readonly field tests
 
     def testCorrectReadonlyFields_changeNotRegistration(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3', typeGlobal=True)
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+    def testCorrectReadonlyFields_changeCountryWide(self):
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeOtherGlobal(self):
-        self.state3 = State.objects.create(name='State 3', abbreviation='ST3')
-        self.state4 = State.objects.create(name='State 4', abbreviation='ST4', typeGlobal=True)
-        Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
+    def testCorrectReadonlyFields_changeOtherCountryWide(self):
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
 
         self.checkReadonly(response, [
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
-            ('typeGlobal', 'Global'),
+            ('typeCountryWide', 'Country-wide'),
             ('typeWebsite', 'Website'),
         ])
+
+class Test_State_CountryWideFullCoordinator(State_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+
+    expectedListItems = 2
+    expectedStrings = [
+        'State 1',
+        'State 2',
+    ]
+    expectedMissingStrings = [
+        'NZ State',
+    ]
+
+    # Inlines
+
+    expectedChangeInlines = [
+        'Coordinators',
+    ]
+    expectedMissingChangeInlines = []
+
+    # Readonly fields
+
+    expectedChangeReadonlyFields = [
+        ('typeCompetition', 'Competition'),
+        ('typeUserRegistration', 'User registration'),
+        ('typeCountryWide', 'Country-wide'),
+        ('typeWebsite', 'Website'),
+    ]
 
 class Test_State_ViewCoordinator(State_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
 
@@ -219,7 +262,7 @@ class Test_State_ViewCoordinator(State_Coordinators_Base, Base_Test_ViewCoordina
     expectedChangeReadonlyFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeGlobal', 'Global'),
+        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
 
@@ -230,7 +273,13 @@ class Region_Base:
     modelURLName = 'regions_region'
     state1Obj = 'region2_state1'
     state2Obj = 'region3_state2'
-    globalObj = 'region1'
+    countryWideObj = 'region1'
+    country2Obj = 'country2_region2_state1'
+    expectedCountry2ListItems = 2
+    expectedCountry2Strings = [
+        'NZ Country-wide Region',
+        'NZ State Region',
+    ]
     validPayload = {
         'name': 'New Region',
         'state': 0,
@@ -239,16 +288,19 @@ class Region_Base:
     @classmethod
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
+        cls.validPayload['country'] = cls.state1.country_id
 
 class Test_Region_NotStaff(Region_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_Region_SuperUser(Region_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 5
     expectedStrings = [
         'Region 1',
         'Region 2',
         'Region 3',
+        'NZ Country-wide Region',
+        'NZ State Region',
     ]
     expectedMissingStrings = []
 
@@ -265,7 +317,7 @@ class Test_Region_SuperUser(Region_Base, Base_Test_SuperUser, TestCase):
         self.assertContains(response, 'State 2')
 
 class Region_Coordinators_Base(Region_Base):
-    globalChangeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_SUCCESS
     expectedListItems = 2
     expectedStrings = [
         'Region 1',
@@ -273,6 +325,8 @@ class Region_Coordinators_Base(Region_Base):
     ]
     expectedMissingStrings = [
         'Region 3',
+        'NZ Country-wide Region',
+        'NZ State Region',
     ]
 
 class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -294,27 +348,29 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
 
     def test_state_autocomplete_filtered_to_full_permissions(self):
         from coordination.models import Coordinator
-        self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+        self.coord_state2_viewcoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
         response = self.client.get(reverse('admin:autocomplete')+f"?app_label=regions&model_name=region&field_name=state", HTTP_REFERER=reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
 
         self.assertContains(response, 'State 1')
         self.assertNotContains(response, 'State 2')
 
-class Test_Region_GlobalFullCoordinator(Test_Region_FullCoordinator):
-    wrongStateCode = GET_SUCCESS
+class Test_Region_CountryWideFullCoordinator(Region_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2CountryWideObj = 'country2_region1'
+    country2AddPayload = {
+        'country': 'country2',
+        'state': 'country2_state1',
+    }
+
     expectedListItems = 3
     expectedStrings = [
         'Region 1',
         'Region 2',
         'Region 3',
     ]
-    expectedMissingStrings = []
-
-    @classmethod
-    def additionalSetup(cls):
-        super().additionalSetup()
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
+    expectedMissingStrings = [
+        'NZ Country-wide Region',
+        'NZ State Region',
+    ]
 
     def testPostAddBlankState(self):
         payload = self.validPayload.copy()
@@ -328,9 +384,9 @@ class Test_Region_GlobalFullCoordinator(Test_Region_FullCoordinator):
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_SUCCESS)
 
-    def testGlobalChangeEditable(self):
-        if self.globalObjID is not None:
-            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.globalObjID,)))
+    def testCountryWideChangeEditable(self):
+        if self.countryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
             self.assertContains(response, 'Save and continue editing')
 
     def test_state_autocomplete_filtered_to_full_permissions(self):

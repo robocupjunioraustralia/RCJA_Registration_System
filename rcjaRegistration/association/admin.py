@@ -191,3 +191,4 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     }
 
     statePermissionsFilterLookup = 'user__homeState__coordinator'
+    countryFilterLookup = 'user__homeCountry'

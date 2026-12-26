@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
@@ -9,14 +10,14 @@ from regions.models import State, Region
 # Create your tests here.
 
 def commonSetUp(self):
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
-    self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
+    self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
 
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
 
-    self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state1)
-    self.usersuper = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
+    self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state1)
+    self.usersuper = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
 
 class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
     email1 = 'user1@user.com'
@@ -30,7 +31,7 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
     def testCoordinatorUserChange(self):
         # Setup
-        self.coordinator1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.assertEqual(self.user1.is_staff, True)
         self.assertEqual(self.user1.is_superuser, False)
 
@@ -48,7 +49,7 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
     def testDelete(self):
         # Setup
-        self.coordinator1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.assertTrue(self.user1.is_staff)
         self.assertFalse(self.user1.is_superuser)
 
@@ -65,8 +66,8 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
     def testDeleteRemovesAdminStateFilter(self):
         # Setup
-        self.coordinator1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
-        self.coordinator2 = Coordinator.objects.create(user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator2 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
         self.user1.currentlySelectedAdminState = self.state1
         self.user1.save()
 
@@ -101,7 +102,7 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
         # Setup
         self.client.login(request=HttpRequest(), username=self.emailsuper, password=self.password)
 
-        self.coordinator1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.assertTrue(self.user1.is_staff)
         self.assertFalse(self.user1.is_superuser)
         numCoordinators = Coordinator.objects.count()

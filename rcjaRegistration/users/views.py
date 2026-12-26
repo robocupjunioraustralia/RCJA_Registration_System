@@ -114,6 +114,34 @@ def redirectCurrentPage(request):
         return redirect('/')
 
 @login_required
+def setCurrentAdminCountry(request, countryID):
+    if request.method != "POST":
+        raise PermissionDenied("Forbidden method")
+
+    # Restrict to staff
+    if not request.user.is_staff:
+        raise PermissionDenied("Must be staff")
+
+    if countryID == 0:
+        request.user.currentlySelectedAdminCountry = None
+
+    else:
+        from regions.models import Country
+        country = get_object_or_404(Country, pk=countryID)
+
+        # Check permissions
+        if not checkCoordinatorPermission(request, Country, country, 'view'):
+            raise PermissionDenied("You do not have permission to view this country")
+
+        # Set current country on user
+        request.user.currentlySelectedAdminCountry = country
+
+    # Save field
+    request.user.save(update_fields=['currentlySelectedAdminCountry'])
+    
+    return redirectCurrentPage(request)
+
+@login_required
 def setCurrentAdminYear(request, year):
     if request.method != "POST":
         raise PermissionDenied("Forbidden method")
@@ -126,9 +154,7 @@ def setCurrentAdminYear(request, year):
         request.user.currentlySelectedAdminYear = None
 
     else:
-        from events.models import Year
-        year = get_object_or_404(Year, pk=year)
-
+        # TODO: Validate that the user has permission to the selected year - ie exists for their country
         # Set current year on user
         request.user.currentlySelectedAdminYear = year
 

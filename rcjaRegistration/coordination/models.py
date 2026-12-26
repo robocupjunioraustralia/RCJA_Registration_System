@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 
 class Coordinator(SaveDeleteMixin, models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.CASCADE)
     state = models.ForeignKey('regions.state', verbose_name='State', on_delete=models.CASCADE, null=True, blank=True) # Don't restrict to registration states to allow delegation of website administration
     # Creation and update time
@@ -29,19 +30,16 @@ class Coordinator(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'Coordinator'
         constraints = [
-            models.UniqueConstraint(fields=['user', 'permissionLevel'], condition=Q(state=None), name='user_permissions'),
-            models.UniqueConstraint(fields=['user', 'state', 'permissionLevel'], name='user_state_permissions'),
+            models.UniqueConstraint(fields=['user', 'country', 'permissionLevel'], condition=Q(state=None), name='Coordinator_user_country_permissionLevel', violation_error_message='Coordinator with this user, country and permission level already exists.'),
+            models.UniqueConstraint(fields=['user', 'state', 'permissionLevel'], name='Coordinator_user_state_permissionLevel'),
         ]
         ordering = ['state', 'user']
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state'])
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['user', 'permissionLevel', 'position'])
-
-        # Check only one global coordinator per permissionLevel and user
-        if Coordinator.objects.filter(user=self.user, permissionLevel=self.permissionLevel, state=self.state).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('Already coordinator for this user, permission level and state'))
 
         # Raise any errors
         if errors:
@@ -63,6 +61,10 @@ class Coordinator(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
     def preSave(self):

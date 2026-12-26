@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 # **********MODELS**********
 
 class InvoiceGlobalSettings(models.Model):
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -25,11 +26,9 @@ class InvoiceGlobalSettings(models.Model):
     class Meta:
         verbose_name = 'Invoice settings'
         verbose_name_plural = 'Invoice settings'
-
-    # Allow only one instance of model
-    def clean(self):
-        if InvoiceGlobalSettings.objects.exclude(pk=self.pk).exists():
-            raise(ValidationError('May only be one global settings object'))
+        constraints = [
+            models.UniqueConstraint(fields=['country'], name='InvoiceGlobalSettings_country')
+        ]
 
     # *****Save & Delete Methods*****
 
@@ -42,6 +41,7 @@ class InvoiceGlobalSettings(models.Model):
 
 class Invoice(SaveDeleteMixin, models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, editable=False)
     event = models.ForeignKey('events.Event', verbose_name = 'Event', on_delete=models.CASCADE, editable=False)
 
     # User and school foreign keys
@@ -54,7 +54,7 @@ class Invoice(SaveDeleteMixin, models.Model):
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
 
     # Fields
-    invoiceNumber = models.PositiveIntegerField('Invoice number', unique=True, editable=False)
+    invoiceNumber = models.PositiveIntegerField('Invoice number', editable=False)
     invoicedDate = models.DateField('Invoiced date', null=True, blank=True) # Set when invoice first viewed
     purchaseOrderNumber = models.CharField('Purchase order number', max_length=30, blank=True)
     notes = models.TextField('Notes', blank=True)
@@ -69,9 +69,10 @@ class Invoice(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'Invoice'
         constraints = [
-            models.UniqueConstraint(fields=['event', 'school'], condition=Q(campus=None), name='event_school'),
-            models.UniqueConstraint(fields=['event', 'invoiceToUser'], condition=Q(school=None), name='event_user'),
-            models.UniqueConstraint(fields=['event', 'school', 'campus'], name='event_school_campus'),
+            models.UniqueConstraint(fields=['country', 'invoiceNumber'], name='Invoice_country_invoiceNumber'),
+            models.UniqueConstraint(fields=['event', 'school'], condition=Q(campus=None), name='Invoice_event_school', violation_error_message='An invoice for this event and school already exists.'),
+            models.UniqueConstraint(fields=['event', 'invoiceToUser'], condition=Q(school=None), name='Invoice_event_invoiceToUser', violation_error_message='An invoice for this event and user already exists.'),
+            models.UniqueConstraint(fields=['event', 'school', 'campus'], name='Invoice_event_school_campus'),
         ]
         ordering = ['-invoiceNumber']
 
@@ -103,16 +104,30 @@ class Invoice(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.event.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.event is not None:
+            eventCountry = self.event.state.country
+            if self.country != eventCountry:
+                errors['country'] = 'Invoice country must match the event country.'
+        if errors:
+            raise ValidationError(errors)
 
     def preSave(self):
         # Set invoice number
         if self.invoiceNumber is None:
             try:
-                self.invoiceNumber = Invoice.objects.latest('invoiceNumber').invoiceNumber + 1
+                self.invoiceNumber = Invoice.objects.filter(country=self.country).latest('invoiceNumber').invoiceNumber + 1
             except Invoice.DoesNotExist:
                 try:
-                    self.invoiceNumber = InvoiceGlobalSettings.objects.get().firstInvoiceNumber
+                    self.invoiceNumber = InvoiceGlobalSettings.objects.get(country=self.country).firstInvoiceNumber
                 except InvoiceGlobalSettings.DoesNotExist:
                     self.invoiceNumber = 1
         
@@ -560,6 +575,10 @@ class InvoicePayment(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.invoice.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.invoice.country
 
     # *****Save & Delete Methods*****
 

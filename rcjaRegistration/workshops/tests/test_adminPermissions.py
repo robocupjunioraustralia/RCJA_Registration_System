@@ -1,4 +1,5 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
+from regions.models import Country
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -14,6 +15,11 @@ class WorkshopAttendee_Base:
     modelURLName = 'workshops_workshopattendee'
     state1Obj = 'state1_event1_workshopAttendee1'
     state2Obj = 'state2_event1_workshopAttendee3'
+    country2Obj = 'country2_state1_event1_workshopAttendee1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZFirst NZLast',
+    ]
     validPayload = {
         'event': 0,
         'division': 0,
@@ -146,11 +152,12 @@ class AdditionalWorkshopAttendeePostTestsMixin:
         self.assertNotContains(response, self.state1_openCompetition.name)
 
 class Test_WorkshopAttendee_SuperUser(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 4
     expectedStrings = [
         'First 1 Last 1',
         'First 2 Last 2',
         'First 3 Last 3',
+        'NZFirst NZLast',
     ]
     expectedMissingStrings = []
 
@@ -168,6 +175,7 @@ class WorkshopAttendee_Coordinators_Base(WorkshopAttendee_Base):
     ]
     expectedMissingStrings = [
         'First 3 Last 3',
+        'NZFirst NZLast',
     ]
 
 class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -184,11 +192,26 @@ class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsM
 
     def test_event_autocomplete_contains_correct_workshops(self):
         from coordination.models import Coordinator
-        self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+        self.coord_state2_viewcoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
         response = self.client.get(reverse('admin:autocomplete')+f"?app_label=workshops&model_name=workshopattendee&field_name=event", HTTP_REFERER=reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
 
         self.assertContains(response, self.state1_openWorkshop.name)
         self.assertNotContains(response, self.state2_openWorkshop.name)
+
+class Test_WorkshopAttendee_CountryWideFullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2AddPayload = {
+        'event': 'country2_state1_openWorkshop',
+    }
+
+    expectedListItems = 3
+    expectedStrings = [
+        'First 1 Last 1',
+        'First 2 Last 2',
+        'First 3 Last 3',
+    ]
+    expectedMissingStrings = [
+        'NZFirst NZLast',
+    ]
 
 class Test_WorkshopAttendee_ViewCoordinator(WorkshopAttendee_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     def test_event_autocomplete_contains_correct_workshops(self):

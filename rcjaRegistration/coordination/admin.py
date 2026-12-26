@@ -3,7 +3,7 @@ from common.adminMixins import ExportCSVMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions
 
 from .models import Coordinator
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Register your models here.
 
@@ -18,6 +18,7 @@ class CoordinatorAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, Expo
     ]
     fields = [
         'user',
+        'country',
         'state',
         'permissionLevel',
         'position'
@@ -63,11 +64,15 @@ class CoordinatorAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, Expo
     fkFilterFields = {
         'state': {
             'stateCoordinatorRequired': True,
-            'globalCoordinatorRequired': True,
+            'countryWideCoordinatorRequired': True,
             'permissionLevels': ['full'],
             'fieldAdmin': StateAdmin,
+        },
+        'country': {
+            'fieldAdmin': CountryAdmin,
         },
     }
 
     filteringPermissionLevels = ['full']
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'

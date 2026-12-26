@@ -56,3 +56,32 @@ def checkRequiredFieldsNotNone(self, requiredFields):
     # Raise any errors
     if errors:
         raise ValidationError(errors)
+
+
+def validateForeignCountryMatches(instance, countryField, foreignFields, reverseRelations=None):
+    """Return field and non-field errors for country mismatches in both directions."""
+    errors = {}
+    country = getattr(instance, countryField, None)
+
+    if country is None:
+        return errors
+
+    for foreignField in foreignFields:
+        foreignObject = getattr(instance, foreignField, None)
+        if foreignObject is not None and foreignObject.country is not None and foreignObject.country != country:
+            foreignVerboseName = instance._meta.get_field(foreignField).verbose_name
+            errors[foreignField] = f'{foreignVerboseName} must belong to the selected country.'
+
+    if instance.pk:
+        for relationName, lookup in (reverseRelations or {}).items():
+            relationManager = getattr(instance, relationName, None)
+            if relationManager is None:
+                continue
+
+            if relationManager.exclude(**{lookup: country}).exclude(**{lookup: None}).exists():
+                downstreamModelName = relationManager.model._meta.object_name
+                modelName = instance._meta.object_name
+                message = f'Cannot change country due to {downstreamModelName} connected to this {modelName}'
+                errors.setdefault(countryField, []).append(message)
+
+    return errors

@@ -5,11 +5,12 @@ from django.conf import settings
 
 class Question(models.Model):
     # Fields and primary key
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    shortTitle = models.CharField('Short title', max_length=20, unique=True, help_text="This will appear in the admin where the full question text won't fit. Users will never see this.")
+    shortTitle = models.CharField('Short title', max_length=20, help_text="This will appear in the admin where the full question text won't fit. Users will never see this.")
     questionText = models.TextField('Question text')
     required = models.BooleanField('Required', default=True, help_text='Users must accept required questions to register')
 
@@ -17,6 +18,7 @@ class Question(models.Model):
     class Meta:
         verbose_name = "Question"
         ordering = ['-required', '-creationDateTime']
+        constraints = [models.UniqueConstraint(fields=['country', 'shortTitle'], name='Question_country_shortTitle')]
 
     # *****Save & Delete Methods*****
 
@@ -45,7 +47,7 @@ class QuestionResponse(models.Model):
     class Meta:
         verbose_name = "Question Response"
         ordering = ['question', 'user']
-        unique_together = ('question', 'user')
+        constraints = [models.UniqueConstraint(fields=['question', 'user'], name='QuestionResponse_question_user')]
 
     # *****Permissions*****
     @classmethod
@@ -60,6 +62,10 @@ class QuestionResponse(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.user.homeState
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.user.homeCountry
 
     # *****Save & Delete Methods*****
 

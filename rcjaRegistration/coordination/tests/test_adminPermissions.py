@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Admin_Test, POST_VALIDATION_FAILURE, GET_DENIED_ALL, GET_SUCCESS, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Admin_Test, POST_VALIDATION_FAILURE, GET_DENIED_ALL, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -14,6 +14,7 @@ class Coordinator_Base:
     modelURLName = 'coordination_coordinator'
     state1Obj = 'coord_state1_fullcoordinator'
     state2Obj = 'coord_state2_fullcoordinator'
+    country2Obj = 'coord_country2_state1_fullcoordinator'
     validPayload = {
         'user': 0,
         'state': 0,
@@ -25,17 +26,28 @@ class Coordinator_Base:
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
         cls.validPayload['user'] = cls.user_state1_school1_mentor1.id
+        cls.validPayload['country'] = cls.state1.country_id
 
 class Test_Coordinator_NotStaff(Coordinator_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_Coordinator_SuperUser(Coordinator_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 4
+    expectedCountry2ListItems = 3
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
+    ]
+
+    expectedListItems = 7
     expectedStrings = [
         'user2@user.com',
         'user3@user.com',
         'user4@user.com',
         'user5@user.com',
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
     ]
     expectedMissingStrings = []
 
@@ -46,6 +58,12 @@ class Test_Coordinator_SuperUser(Coordinator_Base, Base_Test_SuperUser, TestCase
         self.assertEqual(response.status_code, POST_SUCCESS)
 
 class Coordinator_Coordinators_Base(Coordinator_Base):
+    expectedCountry2ListItems = 3 # Includes the logged in user's country 2 coordinator
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+    ]
+
     expectedListItems = 2
     expectedStrings = [
         'user2@user.com',
@@ -54,6 +72,9 @@ class Coordinator_Coordinators_Base(Coordinator_Base):
     expectedMissingStrings = [
         'user4@user.com',
         'user5@user.com',
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
     ]
 
 class Test_Coordinator_FullCoordinator(Coordinator_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -73,8 +94,20 @@ class Test_Coordinator_FullCoordinator(Coordinator_Coordinators_Base, Base_Test_
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
-class Test_Coordinator_GlobalFullCoordinator(Test_Coordinator_FullCoordinator):
-    wrongStateCode = GET_SUCCESS
+class Test_Coordinator_CountryWideFullCoordinator(Coordinator_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2CountryWideObj = 'coord_country2_countrywidecoordinator'
+    country2AddPayload = {
+        'country': 'country2',
+        'state': 'country2_state1',
+    }
+
+    expectedCountry2ListItems = 4 # Includes the logged in user's country 2 coordinator
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
+    ]
+
     expectedListItems = 4
     expectedStrings = [
         'user2@user.com',
@@ -82,12 +115,19 @@ class Test_Coordinator_GlobalFullCoordinator(Test_Coordinator_FullCoordinator):
         'user4@user.com',
         'user5@user.com',
     ]
-    expectedMissingStrings = []
+    expectedMissingStrings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
+    ]
 
-    @classmethod
-    def additionalSetup(cls):
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
+    def testPostAddBlankState(self):
+        payload = self.validPayload.copy()
+        del payload['state']
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Please correct the error below.')
+        self.assertContains(response, 'This field is required.')
 
     def testPostAddWrongState(self):
         payload = self.validPayload.copy()

@@ -1,7 +1,9 @@
 from django.db import models
-from common.models import SaveDeleteMixin
+from django.db.models.functions import Lower
+from common.models import SaveDeleteMixin, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -16,17 +18,68 @@ PARTICIPANT_DEED_BLEACH_TAGS = ['p', 'b', 'i', 'u', 'em', 'strong', 'a', 'br', '
 
 # **********MODELS**********
 
+class Country(models.Model):
+    name = models.CharField('Name', max_length=100, unique=True)
+    alphaCode = models.CharField('Country code', max_length=3, unique=True, validators=[RegexValidator(regex=r'^[A-Z]{3}$', message='Enter a three-letter uppercase country code.')])
+    associationMembershipEnabled = models.BooleanField('Association membership enabled', default=False)
+
+    # *****Meta and clean*****
+    class Meta:
+        verbose_name = 'Country'
+        verbose_name_plural = 'Countries'
+        ordering = ['name']
+
+    # *****Permissions*****
+    @classmethod
+    def stateCoordinatorPermissions(cls, level):
+        if level in ['full', 'viewall', 'eventmanager', 'billingmanager', 'schoolmanager', 'webeditor']:
+            return [
+                'view',
+            ]
+
+        return []
+
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'view',
+                'change',
+            ]
+        return []
+
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self
+
+    # *****Save & Delete Methods*****
+
+
+    # *****Methods*****
+
+    # *****Get Methods*****
+
+    def __str__(self):
+        return self.name
+
+    # *****CSV export methods*****
+
+    # *****Email methods*****
+
 class State(SaveDeleteMixin, models.Model):
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=30, unique=True)
-    abbreviation = models.CharField('Abbreviation', max_length=3, unique=True)
+    name = models.CharField('Name', max_length=30)
+    abbreviation = models.CharField('Abbreviation', max_length=3)
     # Type fields
     typeCompetition = models.BooleanField('Competition', default=False, help_text='Allow events to be created for this state. Once enabled cannot be disabled.')
     typeUserRegistration = models.BooleanField('User registration', default=False, help_text='Allow users to register to this state. Once enabled cannot be disabled.')
-    typeGlobal = models.BooleanField('Global', default=False, help_text='Associate this state with global events.')
+    typeCountryWide = models.BooleanField('Country-wide', default=False, help_text='Associate this state with country-wide events.')
     typeWebsite = models.BooleanField('Website', default=False, help_text='Display this state on the public website.')
     # Bank details
     bankAccountName = models.CharField('Bank Account Name', max_length=200, blank=True, null=True)
@@ -49,18 +102,28 @@ class State(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'State'
         ordering = ['name']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'country', name='State_name_country'),
+            models.UniqueConstraint(Lower('abbreviation'), 'country', name='State_abbreviation_country'),
+            models.UniqueConstraint(fields=['country'], condition=models.Q(typeCountryWide=True), name='State_country_typeCountryWide', violation_error_message='A country-wide state already exists for this country.'),
+        ]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'region_set': 'country',
+                'division_set': 'country',
+                'coordinator_set': 'country',
+                'school_set': 'country',
+                'user_set': 'homeCountry',
+                'event_set': 'state__country',
+            },
+        )
 
-        # Case insenstive abbreviation and name unique check
-        if State.objects.filter(name__iexact=self.name).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('State with this name exists.'))
-
-        if State.objects.filter(abbreviation__iexact=self.abbreviation).exclude(pk=self.pk).exists():
-            errors.append(ValidationError('State with this abbreviation exists.'))
-
-        # Raise any errors
         if errors:
             raise ValidationError(errors)
 
@@ -83,14 +146,14 @@ class State(SaveDeleteMixin, models.Model):
     def getState(self):
         return self
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     def preSave(self):
         self.abbreviation = self.abbreviation.upper()
-
-        # Can only be one global state - should be redundant due to admin permissions
-        if self.typeGlobal:
-            State.objects.exclude(pk=self.pk).update(typeGlobal=False)
 
     # *****Methods*****
 
@@ -121,29 +184,40 @@ class State(SaveDeleteMixin, models.Model):
 
 class Region(models.Model):
     # Foreign keys
+    country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)
     state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True}, help_text='Leave blank for a global region. Global regions are only editable by global administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=30, unique=True)
+    name = models.CharField('Name', max_length=30)
     description = models.CharField('Description', max_length=200, blank=True, null=True)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Region'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='Region_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['state'],
+            reverseRelations={
+                'school_set': 'country',
+                'user_set': 'homeCountry',
+            },
+        )
 
         # Check state change is compatible with existing linked objects
         if self.pk and self.state:
             if self.user_set.exclude(homeState=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing users in this region'))
+                errors.setdefault('__all__', []).append('State not compatible with existing users in this region')
 
             if self.school_set.exclude(state=self.state).exists():
-                errors.append(ValidationError('State not compatible with existing schools in this region'))
+                errors.setdefault('__all__', []).append('State not compatible with existing schools in this region')
 
         # Raise any errors
         if errors:
@@ -166,11 +240,15 @@ class Region(models.Model):
 
         return []
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
 
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 

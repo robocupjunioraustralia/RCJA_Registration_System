@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from .models import School, Campus, SchoolAdministrator
 
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Register your models here.
 
@@ -94,9 +94,13 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'state': {
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'
     fieldFilteringModel = School
 
     # Actions
@@ -162,6 +166,7 @@ class CampusAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'
 
     fields = [
         'school',
@@ -243,3 +248,4 @@ class SchoolAdministratorAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPe
         }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'

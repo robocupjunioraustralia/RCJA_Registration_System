@@ -9,7 +9,7 @@ from common.filters import FilteredRelatedOnlyFieldListFilter
 from .models import User
 
 from userquestions.admin import QuestionResponseInline
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Unregister group
 admin.site.unregister(Group)
@@ -73,6 +73,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'first_name',
             'last_name',
             'mobileNumber',
+            'homeCountry',
             'homeState',
             'homeRegion',
         )}),
@@ -106,6 +107,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
                 'first_name',
                 'last_name',
                 'mobileNumber',
+                'homeCountry',
                 'homeState',
                 'homeRegion',
             ),
@@ -192,9 +194,13 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'permissionLevels': ['full'],
             'fieldAdmin': StateAdmin,
         },
+        'homeCountry': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'homeState__coordinator'
+    countryFilterLookup = 'homeCountry'
     stateSelectedFilterLookup = 'baseeventattendance__event__state'
     yearSelectedFilterLookup = 'baseeventattendance__event__year'
 

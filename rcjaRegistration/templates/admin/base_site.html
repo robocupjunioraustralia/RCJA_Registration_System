@@ -16,6 +16,25 @@
         </h1>
 
         <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center; justify-content: flex-end">
+            {% if user.is_staff and user.adminViewableCountries|length > 1 %}
+                <form method="post">
+                    {% csrf_token %}
+                    <select name="country_filter" onchange="this.form.action = this.value; this.form.submit()" style="margin: 0; width: 150px">
+                        {% if not user.currentlySelectedAdminCountry %}
+                            <option value disabled selected>Filter by Country</option>
+                        {% else %}
+                            <option value disabled>Filter by Country</option>
+                            <option value selected style="display: none">Country: {{ user.currentlySelectedAdminCountry.name }}</option>
+                        {% endif %}
+                        <option value="{% url 'users:setCurrentAdminCountry' 0 %}">All</option>
+
+                        {% for country in user.adminViewableCountries %}
+                            <option value="{% url 'users:setCurrentAdminCountry' country.id %}">{{ country.name }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            {% endif %}
+            
             {% if user.is_staff %}
                 <form method="post">
                     {% csrf_token %}

@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, modify_settings
 from django.urls import reverse
@@ -12,13 +13,13 @@ from coordination.models import Coordinator
 import datetime
 
 def commonSetUp(self):
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
-    self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
-    self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
-    self.usersuper = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
+    self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password)
+    self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
+    self.usersuper = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
 
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
 
 class TestStateClean(TestCase):
     email1 = 'user1@user.com'
@@ -32,7 +33,7 @@ class TestStateClean(TestCase):
 
     def testValid(self):
         state2 = State(
-            
+            country=self.state1.country,
             name='New South Wales',
             abbreviation='NSW',
         )
@@ -45,19 +46,47 @@ class TestStateClean(TestCase):
 
     def testNameCaseInsensitive(self):
         state2 = State(
-            
+            country=self.state1.country,
             name='VicToria',
             abbreviation='VIC1',
         )
-        self.assertRaises(ValidationError, state2.clean)
+        self.assertRaises(ValidationError, state2.validate_constraints)
 
     def testAbbreviationCaseInsensitive(self):
         state2 = State(
-            
+            country=self.state1.country,
             name='Thing',
             abbreviation='vic',
         )
-        self.assertRaises(ValidationError, state2.clean)
+        self.assertRaises(ValidationError, state2.validate_constraints)
+
+class TestRegionClean(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    emailsuper = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+
+    def testStateMustMatchRegionCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        region = Region(country=self.state1.country, state=otherState, name='Invalid region')
+        self.assertRaises(ValidationError, region.full_clean)
+
+    def testNullStateRemainsValid(self):
+        region = Region(country=self.state1.country, state=None, name='Country region')
+        self.assertEqual(region.full_clean(), None)
+
+    def testRegionCountryCannotChangeWithSchool(self):
+        from schools.models import School
+        region = Region.objects.create(country=self.state1.country, state=self.state1, name='Existing region')
+        School.objects.create(country=self.state1.country, state=self.state1, region=region, name='Existing school')
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        region.country = otherCountry
+        self.assertRaises(ValidationError, region.full_clean)
 
 class TestStateMethods(TestCase):
     email1 = 'user1@user.com'
@@ -77,6 +106,7 @@ class TestStateMethods(TestCase):
 
     def testSave_abbreviation(self):
         state2 = State(
+            country=self.state1.country,
             name='New South Wales',
             abbreviation='nsw',
         )
@@ -84,14 +114,3 @@ class TestStateMethods(TestCase):
         self.assertEqual('nsw', state2.abbreviation)
         state2.save()
         self.assertEqual('NSW', state2.abbreviation)
-
-    def testTypeGlobal_otherGlobalState(self):
-        self.state1.typeGlobal = True
-        self.state1.save()
-        self.assertEqual(self.state1.typeGlobal, True)
-
-        self.state2.typeGlobal = True
-        self.state2.save()
-        self.assertEqual(self.state2.typeGlobal, True)
-        self.state1.refresh_from_db()
-        self.assertEqual(self.state1.typeGlobal, False)

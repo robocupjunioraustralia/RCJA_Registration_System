@@ -2,7 +2,7 @@ from django.contrib import admin
 from common.adminMixins import ExportCSVMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermissionLevel
 
-from .models import State, Region
+from .models import Country, State, Region
 from events.models import Event, Division, Venue
 from schools.models import School
 
@@ -19,6 +19,28 @@ class CoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularIn
         'user',
     ]
 
+@admin.register(Country)
+class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
+    list_display = [
+        '__str__',
+        'alphaCode',
+    ]
+    search_fields = [
+        'name',
+        'alphaCode'
+    ]
+    actions = [
+        'export_as_csv'
+    ]
+    exportFields = [
+        'pk',
+        'name',
+        'alphaCode'
+    ]
+
+    countryFilterLookup = 'pk'
+    fieldFilteringModel = Country
+
 @admin.register(State)
 class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
@@ -26,7 +48,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'abbreviation',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
         'bankAccountName',
         'bankAccountBSB',
@@ -35,10 +57,10 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     ]
     fieldsets = (
         (None, {
-            'fields': ('name', 'abbreviation')
+            'fields': ('name', 'abbreviation', 'country')
         }),
         ('Type', {
-            'fields': ('typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite')
+            'fields': ('typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite')
         }),
         ('Bank details', {
             'fields': ('bankAccountName', 'bankAccountBSB', 'bankAccountNumber', 'paypalEmail')
@@ -71,7 +93,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'abbreviation',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
         'bankAccountName',
         'bankAccountBSB',
@@ -93,15 +115,15 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         readonly_fields = super().get_readonly_fields(request, obj)
 
         # Don't allow creating new global state if one already exists
-        if State.objects.filter(typeGlobal=True).exclude(id=obj.id if obj is not None else None).exists():
-            readonly_fields = readonly_fields + ['typeGlobal']
+        if State.objects.filter(typeCountryWide=True).exclude(id=obj.id if obj is not None else None).exists():
+            readonly_fields = readonly_fields + ['typeCountryWide']
 
         if obj is None:
             return readonly_fields
 
         # Restrict changing of type fields
         if not request.user.is_superuser:
-            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite']
+            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite']
         if obj.typeCompetition:
             readonly_fields = readonly_fields + ['typeCompetition']
         if obj.typeUserRegistration:
@@ -133,7 +155,14 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
 
     # State based filtering
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     statePermissionsFilterLookup = 'coordinator'
+    countryFilterLookup = 'country'
     fieldFilteringModel = State
 
 @admin.register(Region)
@@ -154,7 +183,11 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    countryFilterLookup = 'country'
+    countryWidePermissionsFilterLookup = 'state'

@@ -11,12 +11,19 @@ from django.urls import reverse
 from .models import PlatformCategory, HardwarePlatform, SoftwarePlatform, Team, Student
 
 from events.admin import BaseWorkshopAttendanceAdmin
+from regions.admin import CountryAdmin
 
 # Register your models here.
 
 @admin.register(PlatformCategory)
 class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 @admin.register(HardwarePlatform)
 class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
@@ -28,6 +35,14 @@ class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
         'category',
     ]
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
+
 @admin.register(SoftwarePlatform)
 class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
@@ -37,6 +52,14 @@ class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_filter = [
         'category',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 class StudentInline(InlineAdminPermissions, admin.TabularInline):
     model = Student
@@ -232,6 +255,7 @@ class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCS
     }
 
     statePermissionsFilterLookup = 'team__event__state__coordinator'
+    countryFilterLookup = 'team__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'team__event__state'
     yearSelectedFilterLookup = 'team__event__year'

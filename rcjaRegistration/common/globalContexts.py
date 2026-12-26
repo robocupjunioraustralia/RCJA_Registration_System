@@ -3,7 +3,8 @@ from django.conf import settings
 
 def yearsContext(request):
     return {
-        'years': Year.objects.all(),
+        # TODO: Permissions check: filter years based on user's permissions
+        'years': Year.objects.order_by('-year').values_list('year', flat=True).distinct(),
     }
 
 def environmentContext(request):

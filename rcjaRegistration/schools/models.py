@@ -1,5 +1,6 @@
 from django.db import models
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone
+from django.db.models.functions import Lower
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator, MinLengthValidator
@@ -8,6 +9,7 @@ from django.core.validators import RegexValidator, MinLengthValidator
 
 class School(SaveDeleteMixin, models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -15,7 +17,6 @@ class School(SaveDeleteMixin, models.Model):
     name = models.CharField(
         'Name',
         max_length=100,
-        unique=True,
         validators=[RegexValidator(regex=r"^[0-9a-zA-Z \-\_]*$", message="Contains character that isn't allowed. Allowed characters are a-z, A-Z, 0-9, -_ and space.")]
     )
     # Details
@@ -38,13 +39,13 @@ class School(SaveDeleteMixin, models.Model):
     class Meta:
         verbose_name = 'School'
         ordering = ['name']
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'country', name='School_name_country', violation_error_message='School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au.'),
+        ]
 
     def clean(self):
-        errors = {}
-
-        # Case insenstive name unique check
-        if School.objects.filter(name__iexact=self.name).exclude(pk=self.pk).exists():
-            errors['name'] = 'School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au'
+        super().clean()
+        errors = validateForeignCountryMatches(self, 'country', ['state', 'region'])
 
         # Validate school not using name reserved for independent entries
         # TODO: use regex to catch similar
@@ -79,6 +80,10 @@ class School(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -117,7 +122,7 @@ class Campus(models.Model):
         verbose_name = 'Campus'
         verbose_name_plural = 'Campuses'
         ordering = ['school', 'name']
-        unique_together = ('school', 'name')
+        constraints = [models.UniqueConstraint(fields=['school', 'name'], name='Campus_school_name')]
 
     # *****Permissions*****
     @classmethod
@@ -127,6 +132,10 @@ class Campus(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.school.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.school.country
 
     # *****Save & Delete Methods*****
 
@@ -154,7 +163,7 @@ class SchoolAdministrator(SaveDeleteMixin, models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'School administrator'
-        unique_together = ('school', 'user')
+        constraints = [models.UniqueConstraint(fields=['school', 'user'], name='SchoolAdministrator_school_user')]
         ordering = ['user']
 
     def clean(self):
@@ -171,6 +180,10 @@ class SchoolAdministrator(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.school.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.school.country
 
     # *****Save & Delete Methods*****
 

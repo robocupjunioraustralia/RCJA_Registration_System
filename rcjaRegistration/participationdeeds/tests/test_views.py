@@ -1,3 +1,4 @@
+from regions.models import Country
 import datetime
 
 from django.test import TestCase
@@ -732,7 +733,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
 
     def test_unattached_only_group_with_no_participants(self):
         from schools.models import School
-        orphan_school = School.objects.create(name='Orphan School', state=self.state1, region=self.region1)
+        orphan_school = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Orphan School', state=self.state1, region=self.region1)
         self.create_unattached_deed(
             school=orphan_school,
             firstName='OrphanUnattached',
@@ -746,6 +747,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
     def test_unattached_only_independent_group_with_no_participants(self):
         from users.models import User
         orphan_mentor = User.objects.create_user(
+            homeCountry=Country.objects.get(alphaCode='AUS'),
             adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
             email='orphan.indie@test.com',
             password=self.password,

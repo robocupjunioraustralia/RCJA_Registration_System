@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
 
-from regions.models import State,Region
+from regions.models import Country, State,Region
 from schools.models import School, SchoolAdministrator
 from teams.models import Team, Student
 from events.models import Event, Division, Year, AvailableDivision, Venue, DivisionCategory
@@ -21,27 +21,33 @@ import datetime
 def commonSetUp(obj):
     obj.username = 'user@user.com'
     obj.password = 'password'
-    obj.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password)
+    obj.country = Country.objects.get(alphaCode='AUS')
+    obj.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password, homeCountry=obj.country)
     obj.newState = State.objects.create(
+        country=obj.country,
         typeCompetition=True, typeUserRegistration=True,
         name='Victoria',
         abbreviation='VIC'
     )
     obj.state2 = State.objects.create(
+        country=obj.country,
         typeCompetition=True, typeUserRegistration=True,
         name='New South Wales',
         abbreviation='NSW'
     )
     obj.globalState = State.objects.create(
-        typeCompetition=True, typeUserRegistration=True, typeGlobal = True,
+        country=obj.country,
+        typeCompetition=True, typeUserRegistration=True, typeCountryWide = True,
         name='National',
         abbreviation='NAT'
     )
     obj.newRegion = Region.objects.create(
+        country=obj.country,
         name='Test Region',
         description='test desc'
     )
     obj.newSchool = School.objects.create(
+        country=obj.country,
         name='Melbourne High',
         state=obj.newState,
         region=obj.newRegion
@@ -50,9 +56,9 @@ def commonSetUp(obj):
         school=obj.newSchool,
         user=obj.user
     )
-    obj.year = Year.objects.create(year=2019)
-    obj.divCategory = DivisionCategory.objects.create(name='Test')
-    obj.division = Division.objects.create(name='test',category = obj.divCategory)
+    obj.year = Year.objects.create(year=2019, country=obj.country)
+    obj.divCategory = DivisionCategory.objects.create(name='Test', country=obj.country)
+    obj.division = Division.objects.create(name='test',category = obj.divCategory, country=obj.country)
 
     obj.oldEvent = Event.objects.create(
         year=obj.year,
@@ -124,6 +130,7 @@ def commonSetUp(obj):
     obj.newTeamStudent = Student.objects.create(team=obj.newEventTeam,firstName='test',lastName='new',yearLevel=1,gender='male')
 
     obj.invoiceSettings = InvoiceGlobalSettings.objects.create(
+        country=obj.country,
         invoiceFromName='From Name',
         invoiceFromDetails='Test Details Text',
         invoiceFooterMessage='Test Footer Text',
@@ -199,7 +206,7 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
     def testNewEventOtherStateGlobalEventLoad(self):
         self.newEventTeam.delete()
         self.newEvent.state = self.state2
-        self.newEvent.globalEvent = True
+        self.newEvent.countryWide = True
         self.newEvent.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
@@ -340,11 +347,12 @@ class TestEventDetailsPage_Competition_school(TestCase):
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password)
+        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password, homeCountry=self.country)
 
         # Already one team for this user in common setup
         # Teams that should be visible
@@ -416,11 +424,12 @@ class TestEventDetailsPage_Competition_independent(TestEventDetailsPage_Competit
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password)
+        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password, homeCountry=self.country)
 
         # Already one team for this user in common setup
         # Teams that should be visible
@@ -512,8 +521,8 @@ class TestEventDetailsPage_Workshop_superuser(TestCase):
 class TestEventClean(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.division1 = Division.objects.create(name='Division 1')
-        self.division2 = Division.objects.create(name='Division 2', state=self.newState)
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.newState)
         self.event = Event(
             year=self.year,
             state=self.newState,
@@ -528,11 +537,29 @@ class TestEventClean(TestCase):
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=-1)).date(),
             directEnquiriesTo = self.user     
         )
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2', country=self.country)
         self.venue1 = Venue.objects.create(name='Venue 1', state=self.newState)
         self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
 
     # Status validation
+    def testYearCountryCannotChangeWithEvent(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Event.objects.create(
+            year=self.year,
+            state=self.newState,
+            name='Existing event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        self.year.country = otherCountry
+        self.assertRaises(ValidationError, self.year.full_clean)
+
+    def testEventStateMustMatchYearCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        event = Event(year=otherYear, state=self.newState, name='Invalid event', eventType='competition', directEnquiriesTo=self.user)
+        self.assertRaises(ValidationError, event.full_clean)
+
     def testStatusPublished(self):
         self.event.status = 'published'
         try:
@@ -785,7 +812,7 @@ class TestEventClean(TestCase):
     # Test file upload deadline checking
 
     def testSuccessCleanWithAvailableEventFile(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=4)).date())
         self.availableFileType1.save()
@@ -795,21 +822,21 @@ class TestEventClean(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testUploadDeadlineBeforeRegistrationClose(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.registrationsCloseDate + datetime.timedelta(days=-1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineAfterStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.startDate + datetime.timedelta(days=1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineNoRegistrationCloseOrStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.registrationsOpenDate = None
         self.event.registrationsCloseDate = None
         self.event.startDate = None
@@ -826,7 +853,7 @@ class TestEventClean(TestCase):
 class TestEventMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.division1 = Division.objects.create(name='Division 1')
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
         self.event = Event.objects.create(
             year=self.year,
             state=self.newState,
@@ -893,11 +920,11 @@ class TestEventMethods(TestCase):
         self.assertEqual(str(self.event), "Event 1 2019 (VIC)")
 
     def testStr_global(self):
-        self.event.globalEvent = True
+        self.event.countryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
     def testStr_globalState(self):
-        self.event.state.typeGlobal = True
+        self.event.state.typeCountryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
     def testDirectEnquiriesToName(self):
@@ -1300,7 +1327,7 @@ class TestEventAdminMethods(TestCase):
 
 
 def newSetupEvent(self):
-    self.division1 = Division.objects.create(name='Division 1')
+    self.division1 = Division.objects.create(name='Division 1', country=self.country)
     self.event = Event(
         year=self.year,
         state=self.newState,
@@ -1391,10 +1418,18 @@ class TestAvailableDivisionClean(TestCase):
         self.assertRaises(ValidationError, self.availableDivision.clean)
 
     def testStateValidation(self):
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
-        self.division2 = Division.objects.create(name='Division 2', state=self.state2)
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.state2)
         self.availableDivision.division=self.division2
         self.assertRaises(ValidationError, self.availableDivision.clean)
+
+    def testDivisionMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherDivision = Division.objects.create(country=otherCountry, state=otherState, name='NZ division')
+        availableDivision = AvailableDivision(event=self.event, division=otherDivision)
+        self.assertRaises(ValidationError, availableDivision.full_clean)
 
 class TestAvailableDivisionMethods(TestCase):
     def setUp(self):
@@ -1408,7 +1443,7 @@ class TestDivisionClean(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
 
     def testSuccessValidation_noState(self):
         try:
@@ -1439,11 +1474,35 @@ class TestDivisionClean(TestCase):
         self.division1.state = self.state2
         self.assertRaises(ValidationError, self.division1.clean)
 
+    def testCategoryMustMatchDivisionCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category = DivisionCategory.objects.create(country=otherCountry, name='NZ category')
+        division = Division(country=self.country, state=self.newState, category=category, name='Invalid division')
+        self.assertRaises(ValidationError, division.full_clean)
+
+    def testDivisionCountryCannotChangeWithAvailableDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.division1.country = otherCountry
+        self.assertRaises(ValidationError, self.division1.full_clean)
+
+    def testDivisionCategoryCountryCannotChangeWithDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.divCategory.country = otherCountry
+
+        with self.assertRaises(ValidationError) as context:
+            self.divCategory.full_clean()
+
+        self.assertIn('country', context.exception.message_dict)
+        self.assertIn(
+            'Cannot change country due to Division connected to this DivisionCategory',
+            context.exception.message_dict['country'],
+        )
+
 class TestDivisionMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
 
     def testStrNoState(self):
         self.assertEqual(str(self.division1), 'Division 1')
@@ -1467,7 +1526,7 @@ class TestVenueClean(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
         createVenues(self)
 
     def testSuccess(self):
@@ -1491,7 +1550,7 @@ class TestVenueMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2', country=self.country)
         createVenues(self)
 
     def testGetState(self):
@@ -1502,7 +1561,7 @@ class TestSummaryPage(TestCase):
         commonSetUp(self)
         username = 'admin@admin.com'
         password = 'password'
-        self.admin = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=username, password=password)
+        self.admin = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=username, password=password, homeCountry=self.country)
         self.client.login(request=HttpRequest(), username=username, password=password)
 
         # self.oldeventTeam = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='test')
@@ -1560,6 +1619,16 @@ class TestSummaryPage(TestCase):
         url = reverse('events:summaryReport') + self.createGetQuery('Victoria', 2019)
         response = self.client.get(url, follow=True)
         self.assertContains(response, "Victoria Activity Summary Report 2019")
+
+    def testDuplicateCalendarYearsHaveOneChoiceAndDoNotBreakReport(self):
+        other_country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Year.objects.create(country=other_country, year=self.year.year)
+
+        response = self.client.get(reverse('events:summaryReport'), {'state': self.newState.pk, 'year': self.year.year})
+
+        self.assertContains(response, 'test old not reg')
+        self.assertEqual(response.context['year'], self.year.year)
+        self.assertEqual(list(response.context['form'].fields['year'].choices), [(self.year.year, self.year.year)])
 
     def testCorrectNumberOfEventsForMainState(self):
         url = reverse('events:summaryReport') + self.createGetQuery('Victoria', 2019)
@@ -1626,12 +1695,13 @@ class TestAdminSummaryContext(TestCase):
         newSetupEvent(self)
 
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
 
-        self.division2 = Division.objects.create(name='Div2',category = self.divCategory)
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Div2',category = self.divCategory)
         self.oldEventWithTeams.divisions.add(self.division2)
 
         # self.oldeventTeam = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='test')

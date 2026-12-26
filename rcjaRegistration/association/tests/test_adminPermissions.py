@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createAssociationMemberships, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createAssociationMemberships, POST_VALIDATION_FAILURE, POST_SUCCESS, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED
 
 from django.test import TestCase
 from django.urls import reverse
@@ -12,6 +12,11 @@ class AssociationMember_Base:
     modelURLName = 'association_associationmember'
     state1Obj = 'state1_associationMember1'
     state2Obj = 'state2_associationMember3'
+    country2Obj = 'country2_associationMember1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'nzmentor@user.com',
+    ]
     validPayload = {
         'birthday': (datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
         'user': 0,
@@ -238,11 +243,12 @@ class AssociationBulkActionsTestsMixin:
         self.assertContains(response, 'Rules must be accepted before approval.')
 
 class Test_AssociationMember_SuperUser(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, AssociationMember_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 8
+    expectedListItems = 9
     expectedStrings = [
         'user6@user.com',
         'user7@user.com',
         'user9@user.com',
+        'nzmentor@user.com',
     ]
     expectedMissingStrings = []
 
@@ -260,6 +266,7 @@ class AssociationMember_Coordinators_Base(AssociationMember_Base):
     ]
     expectedMissingStrings = [
         'user9@user.com',
+        'nzmentor@user.com',
     ]
 
     def test_bulkApprove_action_hidden(self):
@@ -277,36 +284,17 @@ class Test_AssociationMember_FullCoordinator(AssociationMember_Coordinators_Base
         self.assertNotContains(response, 'Save and continue editing')
         self.assertContains(response, 'Close')
 
-class Test_AssociationMember_GlobalFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, Test_AssociationMember_FullCoordinator):
-    addLoadsCode = GET_SUCCESS
-    deleteLoadsCode = GET_SUCCESS
+class Test_AssociationMember_CountryWideFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, AssociationMember_Base, Base_Test_CountryWideFullCoordinator, TestCase):
 
-    addPostCode = POST_SUCCESS
-    changePostCode = POST_SUCCESS
-
-    wrongStateCode = GET_SUCCESS
     expectedListItems = 8
     expectedStrings = [
         'user6@user.com',
         'user7@user.com',
         'user9@user.com',
     ]
-    expectedMissingStrings = []
-
-    @classmethod
-    def additionalSetup(cls):
-        super().additionalSetup()
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
-
-    def testChangeReadOnly(self):
-        pass
-
-    def test_bulkApprove_action_hidden(self):
-        pass
-
-    def test_bulkReject_action_hidden(self):
-        pass
+    expectedMissingStrings = [
+        'nzmentor@user.com',
+    ]
 
 class Test_AssociationMember_StateAssociationManager(Test_AssociationMember_FullCoordinator):
     @classmethod
@@ -315,7 +303,7 @@ class Test_AssociationMember_StateAssociationManager(Test_AssociationMember_Full
         cls.coord_state1_fullcoordinator.permissionLevel = 'associationmanager'
         cls.coord_state1_fullcoordinator.save()
 
-class Test_AssociationMember_GlobalAssociationManager(Test_AssociationMember_GlobalFullCoordinator):
+class Test_AssociationMember_CountryWideAssociationManager(Test_AssociationMember_CountryWideFullCoordinator):
     @classmethod
     def additionalSetup(cls):
         super().additionalSetup()

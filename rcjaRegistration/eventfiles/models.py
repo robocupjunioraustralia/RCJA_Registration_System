@@ -1,5 +1,5 @@
 from django.db import models
-from common.models import checkRequiredFieldsNotNone
+from common.models import checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.core.exceptions import ValidationError
 from django.conf import settings
 
@@ -16,12 +16,13 @@ from rcjaRegistration.storageBackends import PrivateMediaStorage
 # **********MODELS**********
 
 class MentorEventFileType(models.Model):
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
 
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
     description = models.CharField('Description', max_length=200, blank=True)
     systemMaxFileSizeMB = 1000
     maxFilesizeMB = models.PositiveIntegerField('Max file size (MB)', default=100)
@@ -31,12 +32,21 @@ class MentorEventFileType(models.Model):
     class Meta:
         verbose_name = "Mentor Event File Type"
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='MentorEventFileType_country_name')]
 
     def clean(self):
-        errors = []
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'eventavailablefiletype_set': 'event__state__country',
+            },
+        )
 
         if self.maxFilesizeMB > MentorEventFileType.systemMaxFileSizeMB:
-            errors.append(ValidationError("Max file size exceeds maximum allowed (1000MB)"))
+            errors.setdefault('__all__', []).append("Max file size exceeds maximum allowed (1000MB)")
 
         # Raise any errors
         if errors:
@@ -48,7 +58,11 @@ class MentorEventFileType(models.Model):
         # Only superusers can edit file type
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -85,13 +99,18 @@ class EventAvailableFileType(models.Model):
     # *****Meta and clean*****
     class Meta:
         verbose_name = "Event Available File Type"
-        unique_together = ('event', 'fileType')
+        constraints = [models.UniqueConstraint(fields=['event', 'fileType'], name='EventAvailableFileType_event_fileType')]
         ordering = ['event', 'fileType']
 
     def clean(self):
+        super().clean()
         errors = []
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['event', 'uploadDeadline'])
+
+        if self.event is not None and self.fileType is not None:
+            if self.fileType.country != self.event.year.country:
+                errors.append(ValidationError('File type must belong to the event country'))
 
         # Validate upload deadline
         if self.event.registrationsCloseDate is not None and self.uploadDeadline < self.event.registrationsCloseDate:
@@ -114,6 +133,10 @@ class EventAvailableFileType(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
 
     # *****Save & Delete Methods*****
 
@@ -181,6 +204,10 @@ class MentorEventFileUpload(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.eventAttendance.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.eventAttendance.event.state.country
 
 
     # *****Save & Delete Methods*****

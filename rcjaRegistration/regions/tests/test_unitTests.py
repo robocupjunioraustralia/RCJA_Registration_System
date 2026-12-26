@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 from regions.utils import getRegionsLookup
-from regions.models import State, Region
+from regions.models import Country, State, Region
 
 from users.models import User
 from schools.models import School
@@ -16,8 +16,8 @@ class TestRegionClean(TestCase):
         createStates(cls)
 
     def testValidNoState(self):
-        School.objects.create(name='New School', state=self.state2, region=self.region2_state1)
-        User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', homeState=self.state2, homeRegion=self.region2_state1)
+        School.objects.create(name='New School', country=Country.objects.get(alphaCode='AUS'), state=self.state2, region=self.region2_state1)
+        User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', homeCountry=Country.objects.get(alphaCode='AUS'), homeState=self.state2, homeRegion=self.region2_state1)
 
         try:
             self.region1.clean()
@@ -33,13 +33,13 @@ class TestRegionClean(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testInvalidStateUser(self):
-        User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', homeState=self.state2, homeRegion=self.region2_state1)
+        User.objects.create(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='test@test.com', homeCountry=Country.objects.get(alphaCode='AUS'), homeState=self.state2, homeRegion=self.region2_state1)
 
         self.assertEqual(self.region2_state1.state, self.state1)
         self.assertRaises(ValidationError, self.region2_state1.clean)
 
     def testInvalidStateSchool(self):
-        School.objects.create(name='New School', state=self.state2, region=self.region2_state1)
+        School.objects.create(name='New School', country=Country.objects.get(alphaCode='AUS'), state=self.state2, region=self.region2_state1)
 
         self.assertEqual(self.region2_state1.state, self.state1)
         self.assertRaises(ValidationError, self.region2_state1.clean)

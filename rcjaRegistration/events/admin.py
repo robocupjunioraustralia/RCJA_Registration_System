@@ -20,13 +20,19 @@ from teams.models import Team
 from workshops.models import WorkshopAttendee
 from invoices.models import Invoice
 
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Register your models here.
 
 @admin.register(DivisionCategory)
 class DivisionCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 class DivisionActiveFilter(admin.SimpleListFilter):
     title = _('Active')
@@ -92,6 +98,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     ]
     fields = [
         'name',
+        'country',
         'category',
         'state',
         'description',
@@ -105,10 +112,14 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    countryFilterLookup = 'country'
+    countryWidePermissionsFilterLookup = 'state'
 
 @admin.register(Venue)
 class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -159,6 +170,7 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'state__country'
 
 @admin.register(Year)
 class YearAdmin(AdminPermissions, admin.ModelAdmin):
@@ -166,6 +178,14 @@ class YearAdmin(AdminPermissions, admin.ModelAdmin):
         '__str__',
         'displayEventsOnWebsite',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
     model = AvailableDivision
@@ -197,7 +217,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'startDate',
         'registrationsCloseDate',
         'directEnquiriesToName',
@@ -208,7 +228,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     competition_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -234,7 +254,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     workshop_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -256,7 +276,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     add_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name')
+            'fields': ('year', ('state', 'countryWide'), 'name')
         }),
         ('Event type', {
             'description': "Please choose carefully, this can't be changed after the event is created",
@@ -337,7 +357,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'eventType',
         ('state', admin.RelatedOnlyFieldListFilter),
-        'globalEvent',
+        'countryWide',
     ]
     search_fields = [
         'name',
@@ -357,7 +377,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'name',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'eventType',
         'startDate',
         'endDate',
@@ -464,6 +484,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'state__country'
     fieldFilteringModel = Event
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'state'
@@ -589,6 +610,7 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         }
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    countryFilterLookup = 'event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'event__state'
     yearSelectedFilterLookup = 'event__year'

@@ -1,3 +1,4 @@
+from regions.models import Country
 from invoices.models import InvoiceGlobalSettings, Invoice, InvoicePayment
 from users.models import User
 from regions.models import State, Region
@@ -12,12 +13,13 @@ from workshops.models import WorkshopAttendee
 import datetime
 
 def createStates(self):
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='State 1', abbreviation='ST1', typeWebsite=True)
-    self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='State 2', abbreviation='ST2', typeWebsite=True)
+    country = Country.objects.get(alphaCode='AUS')
+    self.state1 = State.objects.create(country=country, typeCompetition=True, typeUserRegistration=True, name='State 1', abbreviation='ST1', typeWebsite=True)
+    self.state2 = State.objects.create(country=country, typeCompetition=True, typeUserRegistration=True, name='State 2', abbreviation='ST2', typeWebsite=True)
 
-    self.region1 = Region.objects.create(name='Region 1')
-    self.region2_state1 = Region.objects.create(name='Region 2', state=self.state1)
-    self.region3_state2 = Region.objects.create(name='Region 3', state=self.state2)
+    self.region1 = Region.objects.create(country=country, name='Region 1')
+    self.region2_state1 = Region.objects.create(country=country, name='Region 2', state=self.state1)
+    self.region3_state2 = Region.objects.create(country=country, name='Region 3', state=self.state2)
 
 def createUsers(self):
     self.email_user_state1_super1 = 'super1@user.com'
@@ -34,40 +36,40 @@ def createUsers(self):
     self.email_user_state1_independent_mentor5 = 'user10@user.com'
     self.password = 'chdj48958DJFHJGKDFNM' # Complex random password so passes validation tests
 
-    self.user_state1_super1 = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_super1, password=self.password, homeState=self.state1)
+    self.user_state1_super1 = User.objects.create_superuser(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_super1, password=self.password, homeState=self.state1)
     self.user_state1_super1_association_member = AssociationMember.objects.create(user=self.user_state1_super1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
     
-    self.user_state2_super2 = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_super2, password=self.password, homeState=self.state2)
+    self.user_state2_super2 = User.objects.create_superuser(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_super2, password=self.password, homeState=self.state2)
     
-    self.user_notstaff = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_notstaff, password=self.password)
+    self.user_notstaff = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_notstaff, password=self.password)
     self.user_notstaff_association_member = AssociationMember.objects.create(user=self.user_notstaff, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
     
-    self.user_state1_fullcoordinator = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_fullcoordinator, password=self.password, homeState=self.state1)
+    self.user_state1_fullcoordinator = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_fullcoordinator, password=self.password, homeState=self.state1)
     self.user_state1_fullcoordinator_association_member = AssociationMember.objects.create(user=self.user_state1_fullcoordinator, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
     
-    self.user_state1_viewcoordinator = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_viewcoordinator, password=self.password, homeState=self.state1)
+    self.user_state1_viewcoordinator = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_viewcoordinator, password=self.password, homeState=self.state1)
     self.user_state1_viewcoordinator_association_member = AssociationMember.objects.create(user=self.user_state1_viewcoordinator, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
     
-    self.user_state2_fullcoordinator = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_fullcoordinator, password=self.password, homeState=self.state2)
+    self.user_state2_fullcoordinator = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_fullcoordinator, password=self.password, homeState=self.state2)
     self.user_state2_fullcoordinator_association_member = AssociationMember.objects.create(user=self.user_state2_fullcoordinator, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.user_state2_viewcoordinator = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_viewcoordinator, password=self.password, homeState=self.state2)
-    self.user_state1_school1_mentor1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school1_mentor1, password=self.password, homeState=self.state1)
-    self.user_state1_school1_mentor2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school1_mentor2, password=self.password, homeState=self.state1)
-    self.user_state1_school2_mentor3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school2_mentor3, password=self.password, homeState=self.state1)
-    self.user_state2_school3_mentor4 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_school3_mentor4, password=self.password, homeState=self.state2)
-    self.user_state1_independent_mentor5 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_independent_mentor5, password=self.password, homeState=self.state1)
+    self.user_state2_viewcoordinator = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_viewcoordinator, password=self.password, homeState=self.state2)
+    self.user_state1_school1_mentor1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school1_mentor1, password=self.password, homeState=self.state1)
+    self.user_state1_school1_mentor2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school1_mentor2, password=self.password, homeState=self.state1)
+    self.user_state1_school2_mentor3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_school2_mentor3, password=self.password, homeState=self.state1)
+    self.user_state2_school3_mentor4 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state2_school3_mentor4, password=self.password, homeState=self.state2)
+    self.user_state1_independent_mentor5 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_user_state1_independent_mentor5, password=self.password, homeState=self.state1)
 
-    self.coord_state1_fullcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state1, permissionLevel='full', position='Text')
-    self.coord_state1_viewcoordinator = Coordinator.objects.create(user=self.user_state1_viewcoordinator, state=self.state1, permissionLevel='viewall', position='Text')
-    self.coord_state2_fullcoordinator = Coordinator.objects.create(user=self.user_state2_fullcoordinator, state=self.state2, permissionLevel='full', position='Text')
-    self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state2_viewcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+    self.coord_state1_fullcoordinator = Coordinator.objects.create(country=self.state1.country, user=self.user_state1_fullcoordinator, state=self.state1, permissionLevel='full', position='Text')
+    self.coord_state1_viewcoordinator = Coordinator.objects.create(country=self.state1.country, user=self.user_state1_viewcoordinator, state=self.state1, permissionLevel='viewall', position='Text')
+    self.coord_state2_fullcoordinator = Coordinator.objects.create(country=self.state2.country, user=self.user_state2_fullcoordinator, state=self.state2, permissionLevel='full', position='Text')
+    self.coord_state2_viewcoordinator = Coordinator.objects.create(country=self.state2.country, user=self.user_state2_viewcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
 
 def createSchools(self):
-    self.school1_state1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-    self.school2_state1 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-    self.school3_state2 = School.objects.create(name='School 3', state=self.state2, region=self.region1)
-    self.school4_state2 = School.objects.create(name='School 4', state=self.state2, region=self.region1)
+    self.school1_state1 = School.objects.create(country=self.state1.country, name='School 1', state=self.state1, region=self.region1)
+    self.school2_state1 = School.objects.create(country=self.state1.country, name='School 2', state=self.state1, region=self.region1)
+    self.school3_state2 = School.objects.create(country=self.state2.country, name='School 3', state=self.state2, region=self.region1)
+    self.school4_state2 = School.objects.create(country=self.state2.country, name='School 4', state=self.state2, region=self.region1)
 
     self.campus1_school1 = Campus.objects.create(school=self.school1_state1, name='Campus 1')
     self.campus2_school1 = Campus.objects.create(school=self.school1_state1, name='Campus 2')
@@ -81,8 +83,9 @@ def createSchools(self):
     self.schooladmin_mentor4 = SchoolAdministrator.objects.create(school=self.school3_state2, user=self.user_state2_school3_mentor4)
 
 def createEvents(self):
-    self.year = Year.objects.create(year=2021, displayEventsOnWebsite=True)
+    self.year = Year.objects.create(country=self.state1.country, year=2021, displayEventsOnWebsite=True)
     self.invoiceSettings = InvoiceGlobalSettings.objects.create(
+        country=self.state1.country,
         invoiceFromName='From Name',
         invoiceFromDetails='Test Details Text',
         invoiceFooterMessage='Test Footer Text',
@@ -218,11 +221,11 @@ def createEvents(self):
 
     # Divisions
 
-    self.division1_state1 = Division.objects.create(name='Division 1', state=self.state1)
-    self.division2_state2 = Division.objects.create(name='Division 2', state=self.state2)
-    self.division3 = Division.objects.create(name='Division 3')
-    self.division4 = Division.objects.create(name='Division 4')
-    self.division5 = Division.objects.create(name='Division 5', active=False)
+    self.division1_state1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1', state=self.state1)
+    self.division2_state2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.state2)
+    self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
+    self.division4 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 4')
+    self.division5 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 5', active=False)
 
     # Available Divisions
 
@@ -231,8 +234,8 @@ def createEvents(self):
         setattr(self, f'availableDivision4_{event}', AvailableDivision.objects.create(event=getattr(self, event), division=self.division4))
 
 def createTeams(self):
-    self.hardwarePlatform = HardwarePlatform.objects.create(name='HW 1')
-    self.softwarePlatform = SoftwarePlatform.objects.create(name='HW 1')
+    self.hardwarePlatform = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='HW 1')
+    self.softwarePlatform = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='HW 1')
 
     self.state1_event1_team1 = Team.objects.create(
         event=self.state1_openCompetition,
@@ -299,29 +302,150 @@ def createWorkshopAttendees(self):
 
 def createInvoices(self):
     self.state1_event1_invoice1 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state1_openCompetition
     )
     self.state2_event1_invoice2 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state2_openCompetition
     )
 
     self.state1_workshopEvent1_invoice1 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state1_openWorkshop
     )
     self.state2_workshopEvent1_invoice2 = Invoice.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         invoiceToUser=self.user_state1_school1_mentor1,
         school=self.school1_state1,
         event=self.state2_openWorkshop
     )
 
+def createCountry2(self):
+    """Create a second country with its own states, users, coordinators, schools, events and registrations.
+    Names avoid the numbered names used for country 1 objects so list content assertions don't match by substring."""
+    self.country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    # States and regions
+
+    self.country2_state1 = State.objects.create(country=self.country2, typeCompetition=True, typeUserRegistration=True, name='NZ State', abbreviation='NZS', typeWebsite=True)
+    self.country2_region1 = Region.objects.create(country=self.country2, name='NZ Country-wide Region')
+    self.country2_region2_state1 = Region.objects.create(country=self.country2, name='NZ State Region', state=self.country2_state1)
+
+    # Users and coordinators
+
+    self.email_user_country2_state1_fullcoordinator = 'nzfullcoordinator@user.com'
+    self.email_user_country2_state1_viewcoordinator = 'nzviewcoordinator@user.com'
+    self.email_user_country2_countrywidecoordinator = 'nzcountrywidecoordinator@user.com'
+    self.email_user_country2_state1_school1_mentor1 = 'nzmentor@user.com'
+
+    def createCountry2User(email):
+        return User.objects.create_user(homeCountry=self.country2, adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=email, password=self.password, homeState=self.country2_state1)
+
+    self.user_country2_state1_fullcoordinator = createCountry2User(self.email_user_country2_state1_fullcoordinator)
+    self.user_country2_state1_viewcoordinator = createCountry2User(self.email_user_country2_state1_viewcoordinator)
+    self.user_country2_countrywidecoordinator = createCountry2User(self.email_user_country2_countrywidecoordinator)
+    self.user_country2_state1_school1_mentor1 = createCountry2User(self.email_user_country2_state1_school1_mentor1)
+
+    self.coord_country2_state1_fullcoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_state1_fullcoordinator, state=self.country2_state1, permissionLevel='full', position='Text')
+    self.coord_country2_state1_viewcoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_state1_viewcoordinator, state=self.country2_state1, permissionLevel='viewall', position='Text')
+    self.coord_country2_countrywidecoordinator = Coordinator.objects.create(country=self.country2, user=self.user_country2_countrywidecoordinator, state=None, permissionLevel='full', position='Text')
+
+    self.country2_associationMember1 = AssociationMember.objects.create(
+        user=self.user_country2_state1_school1_mentor1,
+        birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
+        rulesAcceptedDate=datetime.datetime.now(),
+        membershipStartDate=datetime.datetime.now(),
+    )
+
+    # Schools
+
+    self.country2_school1_state1 = School.objects.create(country=self.country2, name='NZ School', state=self.country2_state1, region=self.country2_region1)
+    self.country2_campus1_school1 = Campus.objects.create(school=self.country2_school1_state1, name='NZ Campus')
+    self.country2_schooladmin_mentor1 = SchoolAdministrator.objects.create(school=self.country2_school1_state1, campus=self.country2_campus1_school1, user=self.user_country2_state1_school1_mentor1)
+
+    # Events
+
+    # No InvoiceGlobalSettings for country 2: invoice surcharge code still assumes a single settings row
+    self.country2_year = Year.objects.create(country=self.country2, year=2021, displayEventsOnWebsite=True)
+    self.country2_venue1_state1 = Venue.objects.create(name='NZ Venue', state=self.country2_state1)
+
+    def createCountry2Event(name, eventType):
+        return Event.objects.create(
+            year=self.country2_year,
+            state=self.country2_state1,
+            name=name,
+            eventType=eventType,
+            status='published',
+            competition_defaultEntryFee=50,
+            startDate=(datetime.datetime.now() + datetime.timedelta(days=15)).date(),
+            endDate=(datetime.datetime.now() + datetime.timedelta(days=15)).date(),
+            registrationsOpenDate=(datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
+            registrationsCloseDate=(datetime.datetime.now() + datetime.timedelta(days=1)).date(),
+            directEnquiriesTo=self.user_country2_state1_fullcoordinator,
+            venue=self.country2_venue1_state1,
+        )
+
+    self.country2_state1_openCompetition = createCountry2Event('NZ Open Competition', 'competition')
+    self.country2_state1_openWorkshop = createCountry2Event('NZ Open Workshop', 'workshop')
+
+    self.country2_division1_state1 = Division.objects.create(country=self.country2, name='NZ State Division', state=self.country2_state1)
+    self.country2_division2 = Division.objects.create(country=self.country2, name='NZ Country-wide Division')
+
+    for event in [self.country2_state1_openCompetition, self.country2_state1_openWorkshop]:
+        AvailableDivision.objects.create(event=event, division=self.country2_division2)
+
+    # Invoices, created before teams and workshop attendees which would otherwise create them automatically
+
+    self.country2_state1_event1_invoice1 = Invoice.objects.create(
+        country=self.country2,
+        invoiceToUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        event=self.country2_state1_openCompetition,
+    )
+    self.country2_state1_workshopEvent1_invoice1 = Invoice.objects.create(
+        country=self.country2,
+        invoiceToUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        event=self.country2_state1_openWorkshop,
+    )
+
+    # Teams and workshop attendees
+
+    self.country2_hardwarePlatform = HardwarePlatform.objects.create(country=self.country2, name='NZ HW')
+    self.country2_softwarePlatform = SoftwarePlatform.objects.create(country=self.country2, name='NZ SW')
+
+    self.country2_state1_event1_team1 = Team.objects.create(
+        event=self.country2_state1_openCompetition,
+        division=self.country2_division2,
+        mentorUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        name='NZ Team',
+        hardwarePlatform=self.country2_hardwarePlatform,
+        softwarePlatform=self.country2_softwarePlatform,
+    )
+
+    self.country2_state1_event1_workshopAttendee1 = WorkshopAttendee.objects.create(
+        event=self.country2_state1_openWorkshop,
+        mentorUser=self.user_country2_state1_school1_mentor1,
+        school=self.country2_school1_state1,
+        division=self.country2_division2,
+        firstName='NZFirst',
+        lastName='NZLast',
+        yearLevel=10,
+        attendeeType='student',
+        gender='male',
+    )
+
 def createQuestionsAndResponses(self):
     self.question1 = Question.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         shortTitle='Consent',
         questionText='Do you consent to the terms and conditions?',
         required=False,
@@ -333,6 +457,7 @@ def createQuestionsAndResponses(self):
     )
 
     self.question2 = Question.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         shortTitle='Marketing',
         questionText='Do you consent to receive marketing communications?',
         required=False,

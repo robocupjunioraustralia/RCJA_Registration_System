@@ -68,7 +68,7 @@ class AssociationMember(SaveDeleteMixin, models.Model):
         return []
 
     @classmethod
-    def globalCoordinatorPermissions(cls, level):
+    def countryWideCoordinatorPermissions(cls, level):
         if level in ['full', 'associationmanager']:
             return [
                 'add',
@@ -88,6 +88,10 @@ class AssociationMember(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.user.homeState
     getState.short_description = 'State'
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.user.homeCountry
 
     # *****Save & Delete Methods*****
 

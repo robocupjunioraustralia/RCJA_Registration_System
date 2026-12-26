@@ -8,6 +8,7 @@ from .models import MentorEventFileType, EventAvailableFileType, MentorEventFile
 
 from events.models import BaseEventAttendance
 from events.admin import BaseWorkshopAttendanceAdmin
+from regions.admin import CountryAdmin
 
 @admin.register(MentorEventFileType)
 class MentorEventFileTypeAdmin(AdminPermissions, admin.ModelAdmin):
@@ -16,6 +17,14 @@ class MentorEventFileTypeAdmin(AdminPermissions, admin.ModelAdmin):
         'maxFilesizeMB',
         'allowedFileTypes',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 @admin.register(MentorEventFileUpload)
 class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
@@ -81,6 +90,7 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
     }
 
     statePermissionsFilterLookup = 'eventAttendance__event__state__coordinator'
+    countryFilterLookup = 'eventAttendance__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'eventAttendance__event__state'
     yearSelectedFilterLookup = 'eventAttendance__event__year'

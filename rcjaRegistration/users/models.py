@@ -3,7 +3,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 import django.apps as djangoApps
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, validateForeignCountryMatches
 from django.core.exceptions import PermissionDenied
 from django.core.validators import RegexValidator
 
@@ -20,6 +20,18 @@ class UserManager(BaseUserManager):
         """Create and save a User with the given email and password."""
         if not email:
             raise ValueError('The given email must be set')
+        home_country = extra_fields.pop('homeCountry', None)
+        home_country_id = extra_fields.get('homeCountry_id')
+        if home_country is not None and home_country_id is not None:
+            raise ValueError('Specify either homeCountry or homeCountry_id, not both')
+        if home_country in (None, '') and home_country_id in (None, ''):
+            raise ValueError('The home country must be set')
+        if home_country is not None:
+            country_model = self.model._meta.get_field('homeCountry').remote_field.model
+            if isinstance(home_country, country_model):
+                extra_fields['homeCountry'] = home_country
+            else:
+                extra_fields['homeCountry_id'] = home_country
         email = self.normalize_email(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
@@ -55,20 +67,22 @@ class User(SaveDeleteMixin, AbstractUser):
     email = models.EmailField(_('email address'), unique=True)
 
     USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = []
+    REQUIRED_FIELDS = ['homeCountry']
 
     # Custom manager because no username field
     objects = UserManager()
 
     # Additional fields
     mobileNumber = models.CharField('Mobile number', max_length=12, null=True, blank=True, validators=[RegexValidator(regex=r"^[0-9a-zA-Z \-\_\(\)\+]*$", message="Contains character that isn't allowed. Allowed characters are a-z, A-Z, 0-9, -_()+ and space.")])
+    homeCountry = models.ForeignKey('regions.Country', verbose_name='Home country', on_delete=models.PROTECT)
     homeState = models.ForeignKey('regions.State', verbose_name='Home state', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True})
     homeRegion = models.ForeignKey('regions.Region', verbose_name='Home region', on_delete=models.PROTECT, null=True, blank=True)
 
     # Preferences and settings
     currentlySelectedSchool = models.ForeignKey('schools.School', verbose_name='Currently selected school', on_delete=models.SET_NULL, null=True, blank=True, editable=False)
-    currentlySelectedAdminYear = models.ForeignKey('events.Year', verbose_name='Currently selected admin year', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
+    currentlySelectedAdminYear = models.PositiveIntegerField('Currently selected admin year', null=True, blank=True, editable=False)
     currentlySelectedAdminState = models.ForeignKey('regions.State', verbose_name='Currently selected admin state', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
+    currentlySelectedAdminCountry = models.ForeignKey('regions.Country', verbose_name='Currently selected admin country', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
     associationPromptShown = models.BooleanField('Association prompt shown', default=False, editable=False)
     adminChangelogVersionShown = models.PositiveIntegerField('Changelog version shown', editable=False, default=0)
     ADMIN_CHANGELOG_CURRENT_VERSION = 9
@@ -84,7 +98,7 @@ class User(SaveDeleteMixin, AbstractUser):
 
     def clean(self):
         super().clean()
-        errors = {}
+        errors = validateForeignCountryMatches(self, 'homeCountry', ['homeState', 'homeRegion'])
 
         # Force case insentive email
         if User.objects.filter(email__iexact=self.email).exclude(pk=self.pk).exists():
@@ -123,6 +137,10 @@ class User(SaveDeleteMixin, AbstractUser):
     def getState(self):
         return self.homeState
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.homeCountry
+
     # *****Save & Delete Methods*****
 
     def postSave(self):
@@ -152,10 +170,10 @@ class User(SaveDeleteMixin, AbstractUser):
         for coordinator in coordinators:
             for model in djangoApps.apps.get_models():
 
-                # If global coordinator add global permissions if they are defined
+                # If country-wide coordinator add country-wide permissions if they are defined
                 # Otherwise add state permissions
-                if coordinator.state is None and hasattr(model, 'globalCoordinatorPermissions'):
-                    addPermissions(permissionsToAdd, model, coordinator, 'globalCoordinatorPermissions')
+                if coordinator.state is None and hasattr(model, 'countryWideCoordinatorPermissions'):
+                    addPermissions(permissionsToAdd, model, coordinator, 'countryWideCoordinatorPermissions')
 
                 else:
                     addPermissions(permissionsToAdd, model, coordinator, 'stateCoordinatorPermissions')
@@ -165,8 +183,8 @@ class User(SaveDeleteMixin, AbstractUser):
         self.user_permissions.clear()
         self.user_permissions.add(*permissionObjects)
 
-        # Set state filtering to None if no longer a coordinator of that state
-        if self.currentlySelectedAdminState and not (self.is_superuser or coordinators.filter(state=self.currentlySelectedAdminState).exists()):
+        # Set state filtering to None if no longer able to view that state
+        if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
             self.currentlySelectedAdminState = None
             self.save(update_fields=['currentlySelectedAdminState'], skipPrePostSave=True)
 
@@ -185,21 +203,37 @@ class User(SaveDeleteMixin, AbstractUser):
 
     # *****Get Methods*****
 
-    def isGobalCoordinator(self, permissionLevels):
+    def isCountryWideCoordinator(self, permissionLevels):
         return self.coordinator_set.filter(state=None, permissionLevel__in=permissionLevels).exists()
+
+    def adminViewableCountries(self):
+        from regions.models import Country
+        from regions.admin import CountryAdmin
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
+
+        countryFilterLookup = getattr(CountryAdmin, 'countryFilterLookup', False)
+
+        countryPermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(Country, ['view', 'change'])
+
+        try:
+            return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup)
+        except PermissionDenied:
+            return Country.objects.none()
 
     def adminViewableStates(self):
         from regions.models import State
         from regions.admin import StateAdmin
-        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels, selectedCountryFilterQueryset
 
         statePermissionsFilterLookup = getattr(StateAdmin, 'statePermissionsFilterLookup', False)
-        globalPermissionsFilterLookup = getattr(StateAdmin, 'globalPermissionsFilterLookup', False)
+        countryWidePermissionsFilterLookup = getattr(StateAdmin, 'countryWidePermissionsFilterLookup', False)
+        countryFilterLookup = getattr(StateAdmin, 'countryFilterLookup', False)
 
-        statePermissionLevels, globalPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
 
         try:
-            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, globalPermissionLevels, statePermissionsFilterLookup, globalPermissionsFilterLookup)
+            queryset = coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
+            return selectedCountryFilterQueryset(StateAdmin, queryset, self)
         except PermissionDenied:
             return State.objects.none()
 
