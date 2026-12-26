@@ -183,8 +183,8 @@ class User(SaveDeleteMixin, AbstractUser):
         self.user_permissions.clear()
         self.user_permissions.add(*permissionObjects)
 
-        # Set state filtering to None if no longer a coordinator of that state
-        if self.currentlySelectedAdminState and not (self.is_superuser or coordinators.filter(state=self.currentlySelectedAdminState).exists()):
+        # Set state filtering to None if no longer able to view that state
+        if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
             self.currentlySelectedAdminState = None
             self.save(update_fields=['currentlySelectedAdminState'], skipPrePostSave=True)
 
@@ -213,11 +213,12 @@ class User(SaveDeleteMixin, AbstractUser):
 
         statePermissionsFilterLookup = getattr(StateAdmin, 'statePermissionsFilterLookup', False)
         countryWidePermissionsFilterLookup = getattr(StateAdmin, 'countryWidePermissionsFilterLookup', False)
+        countryFilterLookup = getattr(StateAdmin, 'countryFilterLookup', False)
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
 
         try:
-            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup)
+            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
         except PermissionDenied:
             return State.objects.none()
 

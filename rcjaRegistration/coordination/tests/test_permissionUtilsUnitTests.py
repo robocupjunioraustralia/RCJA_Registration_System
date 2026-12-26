@@ -15,15 +15,19 @@ class RequestObj:
         pass
 
 class BaseModelTest:
-    def __init__(self):
-        pass
+    def __init__(self, country):
+        self.country = country
 
     class _meta:
         model_name = 'testmodelonly'
         app_label = 'testapponly'
 
+    def getCountry(self):
+        return self.country
+
 class ModelTestState(BaseModelTest):
     def __init__(self, state):
+        super().__init__(state.country)
         self.state = state
 
     def getState(self):
@@ -31,6 +35,7 @@ class ModelTestState(BaseModelTest):
 
 class ModelTestStateGlobalPermissions(BaseModelTest):
     def __init__(self, state):
+        super().__init__(state.country)
         self.state = state
 
     def getState(self):
@@ -49,7 +54,7 @@ def commonSetUp(self):
     self.request = RequestObj()
     self.stateObj = ModelTestState(self.state1)
     self.stateGlobalPermsObj = ModelTestStateGlobalPermissions(self.state1)
-    self.globalObj = ModelTestGlobal()
+    self.globalObj = ModelTestGlobal(self.state1.country)
 
     self.email_user_globalCoordinator = 'user11@user.com'
 
@@ -222,9 +227,10 @@ class Test_checkCoordinatorPermission(TestCase):
     def testAllowedStateCoordinator_noStateObjViewStateViewGlobal(self, mock_codename, mock_has_perms):
         self.request.user = self.user_state1_fullcoordinator
 
+        # State coordinators need view in stateCoordinatorPermissions to view country-wide objects in their country
         @classmethod
         def statePerms(cls, level):
-            return []
+            return ['view']
 
         ModelTestGlobalStateViewGlobal.stateCoordinatorPermissions = statePerms
         self.stateObj.state = None
@@ -263,9 +269,10 @@ class Test_checkCoordinatorPermission(TestCase):
     def testAllowedStateCoordinator_globalObjViewStateViewGlobal(self, mock_codename, mock_has_perms):
         self.request.user = self.user_state1_fullcoordinator
 
+        # State coordinators need view in stateCoordinatorPermissions to view country-wide objects in their country
         @classmethod
         def statePerms(cls, level):
-            return []
+            return ['view']
 
         ModelTestGlobalStateViewGlobal.stateCoordinatorPermissions = statePerms
 
@@ -384,9 +391,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['change'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['change'])
         self.assertEqual(['full'], statePermissionLevels)
-        self.assertEqual(['full'], countryWidePermissionLevels)
+        self.assertEqual(['full'], countryWideCoordinatorPermissionLevels)
 
     def testStatePermissionsTwoLevels(self):
         @classmethod
@@ -406,9 +413,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'])
         self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], statePermissionLevels)
-        self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], countryWidePermissionLevels)
+        self.assertEqual(['viewall', 'billingmanager', 'full', 'full'], countryWideCoordinatorPermissionLevels)
 
     def testStatePermissionsOverride(self):
         @classmethod
@@ -428,9 +435,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], ['full'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], ['full'])
         self.assertEqual(['full'], statePermissionLevels)
-        self.assertEqual(['full'], countryWidePermissionLevels)
+        self.assertEqual(['full'], countryWideCoordinatorPermissionLevels)
 
     def testStatePermissionsEmptyOverride(self):
         @classmethod
@@ -450,9 +457,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestState.stateCoordinatorPermissions = statePerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], [])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestState, ['view', 'change'], [])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual([], countryWidePermissionLevels)
+        self.assertEqual([], countryWideCoordinatorPermissionLevels)
 
     def testGlobalPermissions(self):
         @classmethod
@@ -479,9 +486,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual(['billingmanager'], countryWidePermissionLevels)
+        self.assertEqual(['billingmanager'], countryWideCoordinatorPermissionLevels)
 
     def testGlobalPermissionsOverride(self):
         @classmethod
@@ -508,9 +515,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], ['full', 'level2'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], ['full', 'level2'])
         self.assertEqual(['full', 'level2'], statePermissionLevels)
-        self.assertEqual(['full', 'level2'], countryWidePermissionLevels)
+        self.assertEqual(['full', 'level2'], countryWideCoordinatorPermissionLevels)
 
     def testGlobalPermissionsEmptyOverride(self):
         @classmethod
@@ -537,9 +544,9 @@ class Test_getFilteringPermissionLevels(TestCase):
         
         ModelTestGlobal.countryWideCoordinatorPermissions = globalPerms
 
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], [])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(ModelTestGlobal, ['add'], [])
         self.assertEqual([], statePermissionLevels)
-        self.assertEqual([], countryWidePermissionLevels)
+        self.assertEqual([], countryWideCoordinatorPermissionLevels)
 
 class Test_coordinatorFilterQueryset(TestCase):
     @classmethod
@@ -556,7 +563,7 @@ class Test_coordinatorFilterQueryset(TestCase):
         self.user_state1_super1.refresh_from_db()
         self.request.user = self.user_state1_super1
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry')
 
         self.assertEqual(self.baseQS, qs)
 
@@ -565,35 +572,35 @@ class Test_coordinatorFilterQueryset(TestCase):
         self.coord_state1_fullcoordinator.save()
         self.request.user = self.user_state1_fullcoordinator
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry')
 
-        self.assertEqual(self.baseQS, qs)
+        self.assertQuerySetEqual(self.baseQS, qs, ordered=False)
 
     def testGlobalWronglevel(self):
         self.coord_state1_fullcoordinator.state = None
         self.coord_state1_fullcoordinator.save()
         self.request.user = self.user_state1_fullcoordinator
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['wrong'], ['wrong'], 'homeState__coordinator', False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['wrong'], ['wrong'], 'homeState__coordinator', False, 'homeCountry')
 
         self.assertFalse(qs.exists())
 
     def testNoUser(self):
         self.request.user = None
 
-        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False))
+        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry'))
 
     def testNotAuthenticated(self):
         self.request.user = AnonymousUser()
 
-        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False))
+        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry'))
 
     def testNoperms(self):
         self.request.user = self.user_notstaff
         self.user_notstaff.is_active = True
         self.user_notstaff.is_staff = True
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry')
 
         self.assertFalse(qs.exists())
 
@@ -602,26 +609,26 @@ class Test_coordinatorFilterQueryset(TestCase):
         self.user_state1_super1.is_active = False
         self.request.user = self.user_state1_super1
 
-        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False))
+        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry'))
 
     def testNotStaffSuperuser(self):
         self.user_state1_super1.refresh_from_db()
         self.user_state1_super1.is_staff = False
         self.request.user = self.user_state1_super1
 
-        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False))
+        self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry'))
 
-    def testNoLookups(self):
+    def testCountryLookupOnly(self):
         self.request.user = self.user_state1_fullcoordinator
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], False, False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], False, False, 'homeCountry')
 
         self.assertQuerySetEqual(self.baseQS, qs, ordered=False)
 
     def testNoStateLookups(self):
         self.request.user = self.user_state1_fullcoordinator
         
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], False, 'homeState')
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], False, 'homeState', 'homeCountry')
 
         self.assertQuerySetEqual(self.baseQS.filter(homeState=None), qs, ordered=False)
 
@@ -630,7 +637,7 @@ class Test_coordinatorFilterQueryset(TestCase):
 
         self.assertTrue(self.baseQS.filter(homeState=self.state2).exists())
         self.assertTrue(self.baseQS.filter(homeState=None).exists())
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False)
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry')
 
         self.assertEqual(7, qs.count())
         self.assertFalse(qs.filter(homeState=self.state2).exists())
@@ -641,7 +648,7 @@ class Test_coordinatorFilterQueryset(TestCase):
 
         self.assertTrue(self.baseQS.filter(homeState=self.state2).exists())
         self.assertTrue(self.baseQS.filter(homeState=None).exists())
-        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', 'homeState')
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', 'homeState', 'homeCountry')
 
         self.assertEqual(8, qs.count())
         self.assertFalse(qs.filter(homeState=self.state2).exists())
@@ -656,7 +663,7 @@ class Test_coordinatorFilterQueryset(TestCase):
         baseqs = Event.objects.all()
         self.assertTrue(baseqs.filter(state=self.state2).exists())
 
-        qs = coordinatorFilterQueryset(baseqs, self.request.user, ['eventmanager', 'viewall'], ['eventmanager', 'viewall'], 'state__coordinator', False)
+        qs = coordinatorFilterQueryset(baseqs, self.request.user, ['eventmanager', 'viewall'], ['eventmanager', 'viewall'], 'state__coordinator', False, 'state__country')
 
         self.assertEqual(6, qs.count())
         self.assertFalse(qs.filter(state=self.state2).exists())

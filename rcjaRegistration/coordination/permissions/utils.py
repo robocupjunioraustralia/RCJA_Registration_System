@@ -1,10 +1,30 @@
 from django.db.models import Q
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 from django.contrib.auth import get_permission_codename
 
 from coordination.models import Coordinator
 
-def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup):
+def getObjectCountry(obj):
+    # Fail closed: every object used in coordinator permission checking must define getCountry
+    if not hasattr(obj, 'getCountry'):
+        raise ImproperlyConfigured(f'{obj.__class__.__name__} must define getCountry to be used in coordinator permission checking')
+    return obj.getCountry()
+
+def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup):
+    """
+    Filters a queryset to the objects the user can access through their coordinator grants.
+
+    Flow:
+    - Require countryFilterLookup, so every filtered queryset is scoped to country.
+    - Deny unauthenticated, inactive and non-staff users; return everything for superusers.
+    - Otherwise return the union of:
+        1. All objects in countries where the user is a country-wide coordinator (state=None) with a level in countryWideCoordinatorPermissionLevels.
+        2. Objects in states where the user is a state coordinator with a level in statePermissionLevels.
+        3. Country-wide objects (no state, or models with no relationship to state) in countries where the user
+           is a coordinator with a level in statePermissionLevels. Object level checks restrict these to view only.
+    Country is always required, so no grant gives access to another country's objects.
+    """
+
     # Check user and is authenticated
     # Queryset filtering should not be attempted for users not logged in.
     if user is None or not user.is_authenticated:
@@ -18,33 +38,34 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
     if user.is_superuser:
         return queryset
 
+    coordinators = user.coordinator_set.all()
+
     # Country-wide coordinator filtering
-    # Return the entire queryset if the user is a country-wide coordinator with permissions to this model
-    if user.isCountryWideCoordinator(countryWidePermissionLevels):
-        return queryset
-
-    # If no filtering applied return base queryset
-    if not (statePermissionsFilterLookup or countryWidePermissionsFilterLookup):
-        return queryset
-
-    stateQueryset = queryset.none()
-    countryWideQueryset = queryset.none()
+    # All objects in countries where the user is a country-wide coordinator with permissions to this model
+    countryWideCoordinatorQueryset = queryset.filter(**{
+        f'{countryFilterLookup}__in': coordinators.filter(state=None, permissionLevel__in=countryWideCoordinatorPermissionLevels).values('country'),
+    })
 
     # State filtering
+    stateQueryset = queryset.none()
     if statePermissionsFilterLookup:
         stateQueryset = queryset.filter(**{
-            f'{statePermissionsFilterLookup}__in': user.coordinator_set.all(),
-            f'{statePermissionsFilterLookup}__permissionLevel__in': statePermissionLevels,
+            f'{statePermissionsFilterLookup}__in': coordinators.filter(permissionLevel__in=statePermissionLevels),
         })
 
     # Country-wide object filtering
-    if countryWidePermissionsFilterLookup:
-        # Means model has a relationship to state, want only stateless objects
-        countryWideQueryset = queryset.filter(**{
-            countryWidePermissionsFilterLookup: None,
-        })
+    # Country-wide objects in countries where the user is a coordinator with permissions to this model
+    # Models without a state filter lookup have no relationship to state, so all objects are country-wide
+    countryWideObjectQueryset = queryset.none()
+    if countryWidePermissionsFilterLookup or not statePermissionsFilterLookup:
+        countryWideFilter = {
+            f'{countryFilterLookup}__in': coordinators.filter(permissionLevel__in=statePermissionLevels).values('country'),
+        }
+        if countryWidePermissionsFilterLookup:
+            countryWideFilter[countryWidePermissionsFilterLookup] = None
+        countryWideObjectQueryset = queryset.filter(**countryWideFilter)
 
-    return (stateQueryset | countryWideQueryset).distinct()
+    return (countryWideCoordinatorQueryset | stateQueryset | countryWideObjectQueryset).distinct()
 
 def selectedFilterQueryset(cls, queryset, user):
     selectedFilterDict = {}
@@ -60,20 +81,35 @@ def selectedFilterQueryset(cls, queryset, user):
     return queryset.filter(**selectedFilterDict)
 
 def isCountryWideObject(model, obj):
-    # Models without getState are global across all states
-    # But non super users won't have access unless stateCoordinatorPermissions() is defined
+    # Country-wide objects belong to a country but not to a state within it
+    # Non super users won't have access unless stateCoordinatorPermissions() is defined
+
+    # Models without getState have no relationship to state, so all objects are country-wide
     # Use model (rather than obj) in case obj is none, checking if getState is defined on the class
     if not hasattr(model, 'getState'):
         return True
 
-    # Models with getState() and but with a blank state are global across all states
-    # But non super users won't have access unless stateCoordinatorPermissions() is defined
+    # Models with getState() but with a blank state are country-wide
     if hasattr(obj, 'getState') and obj.getState() is None:
         return True
 
     return False
 
 def checkCoordinatorPermission(request, model, obj, permission):
+    """
+    Object level check of whether the user has a permission ('add', 'view', 'change', 'delete') for obj.
+    obj may be None (model level check, e.g. changelist or add page) or, for an inline, the parent object.
+
+    Flow:
+    - Deny unauthenticated, inactive and non-staff users; allow superusers.
+    - Require the Django model permission, which is derived from all of the user's coordinator grants.
+    - Allow country-wide coordinators of the object's country (any country-wide coordinator if obj is None)
+      using countryWideCoordinatorPermissions, falling back to stateCoordinatorPermissions.
+    - Country-wide objects: other coordinators may only view, if the model sets stateCoordinatorViewCountryWide
+      and they have a coordinator in the object's country whose level grants view.
+    - If obj is None nothing further can be checked, so allow.
+    - Otherwise allow state coordinators of the object's state using stateCoordinatorPermissions.
+    """
     # Check user exists and is authenticated
     # Should probably never be passed request.user = None but better to check
     if request.user is None or not request.user.is_authenticated:
@@ -92,19 +128,34 @@ def checkCoordinatorPermission(request, model, obj, permission):
     if not request.user.has_perm(f'{model._meta.app_label}.{codename}'):
         return False
 
+    # For an admin inline, obj is the parent so country and state are checked against the parent
+    objCountry = getObjectCountry(obj) if obj is not None else None
+
     # Check country-wide coordinator permissions
-    for coordinator in request.user.coordinator_set.filter(state=None):
+    # If obj is None any country-wide coordinator with the permission passes, querysets are filtered to the coordinator's countries
+    countryWideCoordinators = request.user.coordinator_set.filter(state=None)
+    if obj is not None:
+        countryWideCoordinators = countryWideCoordinators.filter(country=objCountry)
+    for coordinator in countryWideCoordinators:
         statePermissions = model.stateCoordinatorPermissions # Default to state permissions if countryWideCoordinatorPermissions not defined
         if permission in getattr(model, 'countryWideCoordinatorPermissions', statePermissions)(coordinator.permissionLevel):
             return True
 
     # Check for country-wide objects
-    # Have already checked the permissions for this object using the Django permissions
     # Country-wide coordinator editing country-wide objects is handled above. This is only for state coordinators, who can only view country-wide objects
-    # And they can only view country-wide objects if they have the permission in stateCoordinatorPermissions, the checking of which is handled above by Django permissions check
-    # For an admin inline, this will check against the parent
+    # They can only view country-wide objects in a country where they have a coordinator with the view permission in stateCoordinatorPermissions
     if isCountryWideObject(model, obj):
-        return permission == 'view' and getattr(model, 'stateCoordinatorViewCountryWide', False)
+        if not (permission == 'view' and getattr(model, 'stateCoordinatorViewCountryWide', False)):
+            return False
+
+        # Already tested that has the Django permission and can't do any further checks
+        if obj is None:
+            return True
+
+        for coordinator in request.user.coordinator_set.filter(country=objCountry):
+            if permission in model.stateCoordinatorPermissions(coordinator.permissionLevel):
+                return True
+        return False
 
     # Return True if object is None
     # Already tested that has the Django permission and can't do any further checks
@@ -112,7 +163,6 @@ def checkCoordinatorPermission(request, model, obj, permission):
         return True
 
     # State coordinator check
-
     # Check state coordinator permissions
     for coordinator in request.user.coordinator_set.filter(state=obj.getState()):
         if permission in model.stateCoordinatorPermissions(coordinator.permissionLevel):
@@ -125,7 +175,7 @@ def checkCoordinatorPermissionLevel(request, obj, permisisonLevels):
     """
     Returns True if:
     - user is super user
-    - user is global coordinator of specified permission level
+    - user is country-wide coordinator of specified permission level for the country of specified object
     - user has a permission level in the supplied permissionLevels for the state of specified object
     """
     # Check user exists and is authenticated
@@ -151,7 +201,7 @@ def checkCoordinatorPermissionLevel(request, obj, permisisonLevels):
 
     # Check coordinator object
     # Check for both global coordinator (state=None) and state coordinator (state=obj.getState())
-    return request.user.coordinator_set.filter(Q(state=None) | Q(state=obj.getState()), permissionLevel__in=permisisonLevels).exists()
+    return request.user.coordinator_set.filter(Q(state=None) | Q(state=obj.getState()), country=getObjectCountry(obj), permissionLevel__in=permisisonLevels).exists()
 
 def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverride=None):
     def reversePermissionsBase(permissionModel, objectModel, permissionsLookupName, permissions):
@@ -173,6 +223,6 @@ def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverri
 
     # Need to use ternary to check for None and not just anything that evaluates to false, such as an empty list
     statePermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseStatePermisisons(objectModel, permissions)
-    countryWidePermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseCountryWidePermissions(objectModel, permissions)
+    countryWideCoordinatorPermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseCountryWidePermissions(objectModel, permissions)
 
-    return statePermissionLevels, countryWidePermissionLevels
+    return statePermissionLevels, countryWideCoordinatorPermissionLevels

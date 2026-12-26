@@ -1,13 +1,17 @@
+from django.core.exceptions import ObjectDoesNotExist
+from django.core.exceptions import ImproperlyConfigured
+
 from .utils import coordinatorFilterQueryset, selectedFilterQueryset, getFilteringPermissionLevels, checkCoordinatorPermission
 
 class BaseAdminPermissions:
     @classmethod
-    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWidePermissionLevels):
+    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels):
         # Determine which filters to apply
         statePermissionsFilterLookup = getattr(cls, 'statePermissionsFilterLookup', False)
         countryWidePermissionsFilterLookup = getattr(cls, 'countryWidePermissionsFilterLookup', False)
+        countryFilterLookup = getattr(cls, 'countryFilterLookup', False)
     
-        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, countryWidePermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup)
+        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
 
     def get_queryset(self, request):
         # Get base queryset
@@ -17,9 +21,9 @@ class BaseAdminPermissions:
             queryset = selectedFilterQueryset(self, queryset, request.user)
 
         permissionLevelOverride = getattr(self, 'filteringPermissionLevels', None)
-        statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.model, ['view', 'change'], permissionLevelOverride)
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.model, ['view', 'change'], permissionLevelOverride)
 
-        return self.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
+        return self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
 
     # Foreign key filtering
 
@@ -64,16 +68,16 @@ class BaseAdminPermissions:
             # Get permission levels to filter queryset
             # Use defined permissions if present, otherwise default to add and change on current model
             permissionLevelOverride = filterParams.get('permissionLevels', None)
-            statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.model, ['add', 'change'], permissionLevelOverride)
+            statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.model, ['add', 'change'], permissionLevelOverride)
 
             # Filter queryset
-            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
+            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
             field.queryset = queryset
 
             # Set the field to required if specified in parameters
             required = False
             if not request.user.is_superuser: # Never want to set required for superuser - is controlled only by field options on the model
-                if request.user.isCountryWideCoordinator(countryWidePermissionLevels): # Different settings for state and country-wide coordinator
+                if request.user.isCountryWideCoordinator(countryWideCoordinatorPermissionLevels): # Different settings for state and country-wide coordinator
                     required = filterParams.get('countryWideCoordinatorRequired', False)
                 else:
                     required = filterParams.get('stateCoordinatorRequired', False)
@@ -106,7 +110,17 @@ class BaseAdminPermissions:
         return super().has_delete_permission(request, obj=obj) and checkCoordinatorPermission(request, self.model, obj, 'delete')
 
 class AdminPermissions(BaseAdminPermissions):
+    @classmethod
+    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels):
+        # Every model admin must be scoped to country, even if it has no state based filtering
+        # Checked before any filtering so a missing lookup fails for all users, including superusers
+        if not getattr(cls, 'countryFilterLookup', None):
+            raise ImproperlyConfigured(f'{cls.__name__} must define countryFilterLookup')
+
+        return super().filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+
     def get_form(self, request, obj=None, **kwargs):
+        # Store the object so fkObjectFilterFields can filter choices based on it
         self.obj = obj
         return super().get_form(request, obj, **kwargs)
 
@@ -120,8 +134,8 @@ class AdminPermissions(BaseAdminPermissions):
                 if url in request.META.get('HTTP_REFERER', ''):
 
                     # Get permission levels that assign add or change permisisons for the target object, then get filter queryset of this admin to those permission levels
-                    statePermissionLevels, countryWidePermissionLevels = getFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
-                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, countryWidePermissionLevels)
+                    statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
+                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
 
         return super().get_search_results(request, queryset, search_term)
 
