@@ -97,6 +97,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'
     fieldFilteringModel = School
 
     # Actions
@@ -162,6 +163,7 @@ class CampusAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'
 
     fields = [
         'school',
@@ -243,3 +245,4 @@ class SchoolAdministratorAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPe
         }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'

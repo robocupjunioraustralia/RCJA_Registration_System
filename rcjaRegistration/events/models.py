@@ -66,6 +66,10 @@ class DivisionCategory(models.Model):
 
     stateCoordinatorViewCountryWide = True
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     def clean(self):
         super().clean()
         errors = validateForeignCountryMatches(
@@ -148,6 +152,10 @@ class Division(models.Model):
     def getState(self):
         return self.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -205,6 +213,10 @@ class Venue(models.Model):
     def getState(self):
         return self.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.state.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -252,6 +264,10 @@ class Year(models.Model):
         return eventCoordinatorViewPermissions(level)
 
     stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     def clean(self):
         super().clean()
@@ -435,6 +451,10 @@ class Event(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.state.country
 
     # *****Save & Delete Methods*****
 
@@ -710,6 +730,10 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.event.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
+
     # *****Save & Delete Methods*****
 
     def postSave(self):
@@ -804,6 +828,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
 
     # *****Save & Delete Methods*****
 

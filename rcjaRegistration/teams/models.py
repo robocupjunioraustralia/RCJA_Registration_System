@@ -44,6 +44,10 @@ class PlatformCategory(models.Model):
 
     stateCoordinatorViewCountryWide = True
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -93,6 +97,10 @@ class HardwarePlatform(models.Model):
 
     stateCoordinatorViewCountryWide = True
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -141,6 +149,10 @@ class SoftwarePlatform(models.Model):
         return eventCoordinatorViewPermissions(level)
 
     stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -243,6 +255,10 @@ class Student(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.team.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.team.event.state.country
 
     # *****Save & Delete Methods*****
 

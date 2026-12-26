@@ -81,6 +81,10 @@ class School(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -129,6 +133,10 @@ class Campus(models.Model):
     def getState(self):
         return self.school.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.school.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -172,6 +180,10 @@ class SchoolAdministrator(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.school.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.school.country
 
     # *****Save & Delete Methods*****
 

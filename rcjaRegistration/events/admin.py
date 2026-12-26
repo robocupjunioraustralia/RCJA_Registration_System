@@ -26,7 +26,7 @@ from regions.admin import StateAdmin
 
 @admin.register(DivisionCategory)
 class DivisionCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    countryFilterLookup = 'country'
 
 class DivisionActiveFilter(admin.SimpleListFilter):
     title = _('Active')
@@ -109,6 +109,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'
     countryWidePermissionsFilterLookup = 'state'
 
 @admin.register(Venue)
@@ -160,6 +161,7 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'state__country'
 
 @admin.register(Year)
 class YearAdmin(AdminPermissions, admin.ModelAdmin):
@@ -167,6 +169,8 @@ class YearAdmin(AdminPermissions, admin.ModelAdmin):
         '__str__',
         'displayEventsOnWebsite',
     ]
+
+    countryFilterLookup = 'country'
 
 class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
     model = AvailableDivision
@@ -465,6 +469,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'state__country'
     fieldFilteringModel = Event
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'state'
@@ -590,6 +595,7 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         }
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    countryFilterLookup = 'event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'event__state'
     yearSelectedFilterLookup = 'event__year'

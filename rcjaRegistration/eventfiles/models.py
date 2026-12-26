@@ -60,6 +60,10 @@ class MentorEventFileType(models.Model):
 
     stateCoordinatorViewCountryWide = True
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -130,6 +134,10 @@ class EventAvailableFileType(models.Model):
     def getState(self):
         return self.event.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -196,6 +204,10 @@ class MentorEventFileUpload(models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.eventAttendance.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.eventAttendance.event.state.country
 
 
     # *****Save & Delete Methods*****

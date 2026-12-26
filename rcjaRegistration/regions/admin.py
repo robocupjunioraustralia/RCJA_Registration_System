@@ -153,6 +153,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     # State based filtering
 
     statePermissionsFilterLookup = 'coordinator'
+    countryFilterLookup = 'country'
     fieldFilteringModel = State
 
 @admin.register(Region)
@@ -176,4 +177,5 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'
     countryWidePermissionsFilterLookup = 'state'

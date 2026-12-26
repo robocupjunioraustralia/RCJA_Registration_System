@@ -63,6 +63,10 @@ class QuestionResponse(models.Model):
     def getState(self):
         return self.user.homeState
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.user.homeCountry
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****

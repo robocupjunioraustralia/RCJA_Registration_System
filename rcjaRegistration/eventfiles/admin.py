@@ -17,6 +17,8 @@ class MentorEventFileTypeAdmin(AdminPermissions, admin.ModelAdmin):
         'allowedFileTypes',
     ]
 
+    countryFilterLookup = 'country'
+
 @admin.register(MentorEventFileUpload)
 class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     list_display = [
@@ -81,6 +83,7 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
     }
 
     statePermissionsFilterLookup = 'eventAttendance__event__state__coordinator'
+    countryFilterLookup = 'eventAttendance__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'eventAttendance__event__state'
     yearSelectedFilterLookup = 'eventAttendance__event__year'

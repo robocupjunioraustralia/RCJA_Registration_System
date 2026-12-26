@@ -137,6 +137,10 @@ class User(SaveDeleteMixin, AbstractUser):
     def getState(self):
         return self.homeState
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.homeCountry
+
     # *****Save & Delete Methods*****
 
     def postSave(self):

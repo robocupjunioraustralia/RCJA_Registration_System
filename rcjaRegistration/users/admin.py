@@ -197,6 +197,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
     }
 
     statePermissionsFilterLookup = 'homeState__coordinator'
+    countryFilterLookup = 'homeCountry'
     stateSelectedFilterLookup = 'baseeventattendance__event__state'
     yearSelectedFilterLookup = 'baseeventattendance__event__year'
 

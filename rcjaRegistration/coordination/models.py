@@ -62,6 +62,10 @@ class Coordinator(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
     def preSave(self):
         if self.pk:

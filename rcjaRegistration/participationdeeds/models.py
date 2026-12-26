@@ -95,6 +95,10 @@ class ParticipationDeed(SaveDeleteMixin, models.Model):
     def getState(self):
         return self.originalEvent.state
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.originalEvent.state.country
+
     # *****Save & Delete Methods*****
 
     def preSave(self):

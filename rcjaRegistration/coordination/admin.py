@@ -72,3 +72,4 @@ class CoordinatorAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, Expo
 
     filteringPermissionLevels = ['full']
     statePermissionsFilterLookup = 'state__coordinator'
+    countryFilterLookup = 'country'

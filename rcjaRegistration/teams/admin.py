@@ -16,7 +16,7 @@ from events.admin import BaseWorkshopAttendanceAdmin
 
 @admin.register(PlatformCategory)
 class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    countryFilterLookup = 'country'
 
 @admin.register(HardwarePlatform)
 class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
@@ -28,6 +28,8 @@ class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
         'category',
     ]
 
+    countryFilterLookup = 'country'
+
 @admin.register(SoftwarePlatform)
 class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
@@ -37,6 +39,8 @@ class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_filter = [
         'category',
     ]
+
+    countryFilterLookup = 'country'
 
 class StudentInline(InlineAdminPermissions, admin.TabularInline):
     model = Student
@@ -232,6 +236,7 @@ class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCS
     }
 
     statePermissionsFilterLookup = 'team__event__state__coordinator'
+    countryFilterLookup = 'team__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'team__event__state'
     yearSelectedFilterLookup = 'team__event__year'

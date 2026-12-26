@@ -89,6 +89,10 @@ class AssociationMember(SaveDeleteMixin, models.Model):
         return self.user.homeState
     getState.short_description = 'State'
 
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.user.homeCountry
+
     # *****Save & Delete Methods*****
 
     def preSave(self):
