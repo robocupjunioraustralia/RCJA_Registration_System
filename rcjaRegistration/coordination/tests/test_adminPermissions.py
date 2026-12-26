@@ -84,6 +84,7 @@ class Test_Coordinator_CountryWideFullCoordinator(Coordinator_Base, Base_Test_Co
     country2Obj = 'coord_country2_state1_fullcoordinator'
     country2CountryWideObj = 'coord_country2_countrywidecoordinator'
     country2AddPayload = {
+        'country': 'country2',
         'state': 'country2_state1',
     }
 

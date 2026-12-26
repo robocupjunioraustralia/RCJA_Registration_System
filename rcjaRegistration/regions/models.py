@@ -23,13 +23,48 @@ class Country(models.Model):
     alphaCode = models.CharField('Country code', max_length=3, unique=True, validators=[RegexValidator(regex=r'^[A-Z]{3}$', message='Enter a three-letter uppercase country code.')])
     associationMembershipEnabled = models.BooleanField('Association membership enabled', default=False)
 
+    # *****Meta and clean*****
     class Meta:
         verbose_name = 'Country'
         verbose_name_plural = 'Countries'
         ordering = ['name']
 
+    # *****Permissions*****
+    @classmethod
+    def stateCoordinatorPermissions(cls, level):
+        if level in ['full', 'viewall', 'eventmanager', 'billingmanager', 'schoolmanager', 'webeditor']:
+            return [
+                'view',
+            ]
+
+        return []
+
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'view',
+                'change',
+            ]
+        return []
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self
+
+    # *****Save & Delete Methods*****
+
+
+    # *****Methods*****
+
+    # *****Get Methods*****
+
     def __str__(self):
         return self.name
+
+    # *****CSV export methods*****
+
+    # *****Email methods*****
 
 class State(SaveDeleteMixin, models.Model):
     country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)

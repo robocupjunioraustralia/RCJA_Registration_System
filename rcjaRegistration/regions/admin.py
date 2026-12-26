@@ -20,7 +20,7 @@ class CoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularIn
     ]
 
 @admin.register(Country)
-class CountryAdmin(admin.ModelAdmin, ExportCSVMixin):
+class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
         'alphaCode',
@@ -37,6 +37,9 @@ class CountryAdmin(admin.ModelAdmin, ExportCSVMixin):
         'name',
         'alphaCode'
     ]
+
+    countryFilterLookup = 'pk'
+    fieldFilteringModel = Country
 
 @admin.register(State)
 class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -152,6 +155,12 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
 
     # State based filtering
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     statePermissionsFilterLookup = 'coordinator'
     countryFilterLookup = 'country'
     fieldFilteringModel = State
@@ -173,6 +182,9 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
         'state': {
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
+        },
+        'country': {
+            'fieldAdmin': CountryAdmin,
         },
     }
 

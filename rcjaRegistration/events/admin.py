@@ -20,12 +20,18 @@ from teams.models import Team
 from workshops.models import WorkshopAttendee
 from invoices.models import Invoice
 
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Register your models here.
 
 @admin.register(DivisionCategory)
 class DivisionCategoryAdmin(AdminPermissions, admin.ModelAdmin):
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     countryFilterLookup = 'country'
 
 class DivisionActiveFilter(admin.SimpleListFilter):
@@ -106,6 +112,9 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
@@ -169,6 +178,12 @@ class YearAdmin(AdminPermissions, admin.ModelAdmin):
         '__str__',
         'displayEventsOnWebsite',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
 
     countryFilterLookup = 'country'
 

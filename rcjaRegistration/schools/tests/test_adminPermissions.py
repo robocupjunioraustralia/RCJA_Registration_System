@@ -104,6 +104,7 @@ class Test_School_FullCoordinator(School_Coordinators_Base, Base_Test_FullCoordi
 class Test_School_CountryWideFullCoordinator(School_Base, Base_Test_CountryWideFullCoordinator, TestCase):
     country2Obj = 'country2_school1_state1'
     country2AddPayload = {
+        'country': 'country2',
         'state': 'country2_state1',
     }
 

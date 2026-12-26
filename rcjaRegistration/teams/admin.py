@@ -11,11 +11,18 @@ from django.urls import reverse
 from .models import PlatformCategory, HardwarePlatform, SoftwarePlatform, Team, Student
 
 from events.admin import BaseWorkshopAttendanceAdmin
+from regions.admin import CountryAdmin
 
 # Register your models here.
 
 @admin.register(PlatformCategory)
 class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     countryFilterLookup = 'country'
 
 @admin.register(HardwarePlatform)
@@ -28,6 +35,12 @@ class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
         'category',
     ]
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     countryFilterLookup = 'country'
 
 @admin.register(SoftwarePlatform)
@@ -39,6 +52,12 @@ class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_filter = [
         'category',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
 
     countryFilterLookup = 'country'
 

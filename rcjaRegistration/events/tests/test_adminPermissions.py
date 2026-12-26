@@ -86,6 +86,7 @@ class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_
     country2Obj = 'country2_division1_state1'
     country2CountryWideObj = 'country2_division2'
     country2AddPayload = {
+        'country': 'country2',
         'state': 'country2_state1',
     }
 
