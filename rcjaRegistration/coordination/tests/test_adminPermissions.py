@@ -74,7 +74,7 @@ class Test_Coordinator_FullCoordinator(Coordinator_Coordinators_Base, Base_Test_
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
-class Test_Coordinator_GlobalFullCoordinator(Test_Coordinator_FullCoordinator):
+class Test_Coordinator_CountryWideFullCoordinator(Test_Coordinator_FullCoordinator):
     wrongStateCode = GET_SUCCESS
     expectedListItems = 4
     expectedStrings = [

@@ -137,7 +137,7 @@ class TestSinglePageAdminSummary_OtherStateCoordinator(AdminSummaryPermissionsBa
         self.assertEqual(response.status_code, 403)
 
 
-class TestSinglePageAdminSummary_GlobalCoordinator(AdminSummaryPermissionsBase, TestCase):
+class TestSinglePageAdminSummary_CountryWideCoordinator(AdminSummaryPermissionsBase, TestCase):
     def test_allows_event_in_any_state(self):
         self.coord_state1_fullcoordinator.state = None
         self.coord_state1_fullcoordinator.save()
@@ -300,7 +300,7 @@ class TestEventAdminSummary_OtherStateCoordinator(AdminSummaryPermissionsBase, T
         self.assertNotContains(response, f'{self.state1_openCompetition.name} Registrations')
 
 
-class TestEventAdminSummary_GlobalCoordinator(AdminSummaryPermissionsBase, TestCase):
+class TestEventAdminSummary_CountryWideCoordinator(AdminSummaryPermissionsBase, TestCase):
     def test_get_lists_events_from_all_states(self):
         self.coord_state1_fullcoordinator.state = None
         self.coord_state1_fullcoordinator.save()

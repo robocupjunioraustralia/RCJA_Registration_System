@@ -15,7 +15,7 @@ class Division_Base:
     modelURLName = 'events_division'
     state1Obj = 'division1_state1'
     state2Obj = 'division2_state2'
-    globalObj = 'division3'
+    countryWideObj = 'division3'
     validPayload = {
         'name': 'New Division',
         'state': 0,
@@ -50,7 +50,7 @@ class Test_Division_SuperUser(Division_Base, Base_Test_SuperUser, TestCase):
         self.assertEqual(response.status_code, POST_SUCCESS)
 
 class Division_Coordinators_Base(Division_Base):
-    globalChangeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_SUCCESS
     expectedListItems = 3
     expectedStrings = [
         'Division 1',
@@ -78,7 +78,7 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
-class Test_Division_GlobalFullCoordinator(Test_Division_FullCoordinator):
+class Test_Division_CountryWideFullCoordinator(Test_Division_FullCoordinator):
     wrongStateCode = GET_SUCCESS
     expectedListItems = 4
     expectedStrings = [
@@ -107,9 +107,9 @@ class Test_Division_GlobalFullCoordinator(Test_Division_FullCoordinator):
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_SUCCESS)
 
-    def testGlobalChangeEditable(self):
-        if self.globalObjID is not None:
-            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.globalObjID,)))
+    def testCountryWideChangeEditable(self):
+        if self.countryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
             self.assertContains(response, 'Save and continue editing')
 
 class Test_Division_ViewCoordinator(Division_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):

@@ -59,8 +59,8 @@ class Base:
         # Ignored for superuser and notstaff tests
         cls.state2ObjID = getattr(cls, cls.state2Obj).id
 
-        # Set the global object id if it is specified or None if not applicable - applicable tests only run if not none
-        cls.globalObjID = getattr(cls, cls.globalObj).id if hasattr(cls, 'globalObj') else None
+        # Set the country-wide object id if it is specified or None if not applicable - applicable tests only run if not none
+        cls.countryWideObjID = getattr(cls, cls.countryWideObj).id if hasattr(cls, 'countryWideObj') else None
 
         cls.updatePayload()
 
@@ -89,10 +89,10 @@ class Base:
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
         self.assertEqual(response.status_code, self.changeLoadsCode)
 
-    def testGlobalChangeLoads(self):
-        if self.globalObjID is not None:
-            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.globalObjID,)))
-            self.assertEqual(response.status_code, self.globalChangeLoadsCode)
+    def testCountryWideChangeLoads(self):
+        if self.countryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
+            self.assertEqual(response.status_code, self.countryWideChangeLoadsCode)
 
     # Delete
 
@@ -104,7 +104,7 @@ class Base_Test_NotStaff(Base):
     """Test admin access with a user that has no admin/ staff permissions"""
     listLoadsCode = GET_DENIED
     changeLoadsCode = GET_DENIED
-    globalChangeLoadsCode = GET_DENIED
+    countryWideChangeLoadsCode = GET_DENIED
 
     addLoadsCode = GET_DENIED
     deleteLoadsCode = GET_DENIED
@@ -220,7 +220,7 @@ class Base_Test_SuperUser(DoesLoadBase):
     """Test admin access with a superuser"""
     listLoadsCode = GET_SUCCESS
     changeLoadsCode = GET_SUCCESS
-    globalChangeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_SUCCESS
 
     addLoadsCode = GET_SUCCESS
     deleteLoadsCode = GET_SUCCESS
@@ -241,9 +241,9 @@ class CoordinatorBase(DoesLoadBase):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state2ObjID,)))
         self.assertEqual(response.status_code, self.wrongStateCode)
 
-    def testGlobalChangeEditable(self):
-        if self.globalObjID is not None:
-            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.globalObjID,)))
+    def testCountryWideChangeEditable(self):
+        if self.countryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
             self.assertNotContains(response, 'Save')
             self.assertNotContains(response, 'Save and continue editing')
             self.assertContains(response, 'Close')
@@ -252,7 +252,7 @@ class Base_Test_FullCoordinator(CoordinatorBase):
     """Test admin access with a coordinator with full permisisons to state 1"""
     listLoadsCode = GET_SUCCESS
     changeLoadsCode = GET_SUCCESS
-    globalChangeLoadsCode = GET_DENIED # Default to denied so access must be explicitly specified on tests for global objects
+    countryWideChangeLoadsCode = GET_DENIED # Default to denied so access must be explicitly specified on tests for country-wide objects
 
     addLoadsCode = GET_SUCCESS
     deleteLoadsCode = GET_SUCCESS
@@ -274,7 +274,7 @@ class Base_Test_ViewCoordinator(CoordinatorBase):
     """Test admin access with a coordinator with view permisisons to state 1"""
     listLoadsCode = GET_SUCCESS
     changeLoadsCode = GET_SUCCESS
-    globalChangeLoadsCode = GET_DENIED # Default to denied so access must be explicitly specified on tests for global objects
+    countryWideChangeLoadsCode = GET_DENIED # Default to denied so access must be explicitly specified on tests for country-wide objects
 
     addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
     deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY

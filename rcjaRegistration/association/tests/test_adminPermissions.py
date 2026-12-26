@@ -277,7 +277,7 @@ class Test_AssociationMember_FullCoordinator(AssociationMember_Coordinators_Base
         self.assertNotContains(response, 'Save and continue editing')
         self.assertContains(response, 'Close')
 
-class Test_AssociationMember_GlobalFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, Test_AssociationMember_FullCoordinator):
+class Test_AssociationMember_CountryWideFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, Test_AssociationMember_FullCoordinator):
     addLoadsCode = GET_SUCCESS
     deleteLoadsCode = GET_SUCCESS
 
@@ -315,7 +315,7 @@ class Test_AssociationMember_StateAssociationManager(Test_AssociationMember_Full
         cls.coord_state1_fullcoordinator.permissionLevel = 'associationmanager'
         cls.coord_state1_fullcoordinator.save()
 
-class Test_AssociationMember_GlobalAssociationManager(Test_AssociationMember_GlobalFullCoordinator):
+class Test_AssociationMember_CountryWideAssociationManager(Test_AssociationMember_CountryWideFullCoordinator):
     @classmethod
     def additionalSetup(cls):
         super().additionalSetup()

@@ -109,7 +109,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
             ('typeUserRegistration', 'User registration'),
         ])
 
-    def testCorrectReadonlyFields_changeGlobal(self):
+    def testCorrectReadonlyFields_changeCountryWide(self):
         self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
 
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
@@ -123,7 +123,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeOtherGlobal(self):
+    def testCorrectReadonlyFields_changeOtherCountryWide(self):
         self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
         self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
 
@@ -183,7 +183,7 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeGlobal(self):
+    def testCorrectReadonlyFields_changeCountryWide(self):
         self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3', typeCountryWide=True)
         Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
 
@@ -196,7 +196,7 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
             ('typeWebsite', 'Website'),
         ])
 
-    def testCorrectReadonlyFields_changeOtherGlobal(self):
+    def testCorrectReadonlyFields_changeOtherCountryWide(self):
         self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
         self.state4 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 4', abbreviation='ST4', typeCountryWide=True)
         Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state3, permissionLevel='full', position='Text')
@@ -235,7 +235,7 @@ class Region_Base:
     modelURLName = 'regions_region'
     state1Obj = 'region2_state1'
     state2Obj = 'region3_state2'
-    globalObj = 'region1'
+    countryWideObj = 'region1'
     validPayload = {
         'name': 'New Region',
         'state': 0,
@@ -271,7 +271,7 @@ class Test_Region_SuperUser(Region_Base, Base_Test_SuperUser, TestCase):
         self.assertContains(response, 'State 2')
 
 class Region_Coordinators_Base(Region_Base):
-    globalChangeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_SUCCESS
     expectedListItems = 2
     expectedStrings = [
         'Region 1',
@@ -306,7 +306,7 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
         self.assertContains(response, 'State 1')
         self.assertNotContains(response, 'State 2')
 
-class Test_Region_GlobalFullCoordinator(Test_Region_FullCoordinator):
+class Test_Region_CountryWideFullCoordinator(Test_Region_FullCoordinator):
     wrongStateCode = GET_SUCCESS
     expectedListItems = 3
     expectedStrings = [
@@ -334,9 +334,9 @@ class Test_Region_GlobalFullCoordinator(Test_Region_FullCoordinator):
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_SUCCESS)
 
-    def testGlobalChangeEditable(self):
-        if self.globalObjID is not None:
-            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.globalObjID,)))
+    def testCountryWideChangeEditable(self):
+        if self.countryWideObjID is not None:
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
             self.assertContains(response, 'Save and continue editing')
 
     def test_state_autocomplete_filtered_to_full_permissions(self):
