@@ -15,14 +15,15 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
     Filters a queryset to the objects the user can access through their coordinator grants.
 
     Flow:
-    - Require countryFilterLookup, so every filtered queryset is scoped to country.
     - Deny unauthenticated, inactive and non-staff users; return everything for superusers.
+    - With no lookups (inlines) return the queryset unfiltered, because access is checked against the parent object.
+      AdminPermissions requires countryFilterLookup on every model admin.
     - Otherwise return the union of:
         1. All objects in countries where the user is a country-wide coordinator (state=None) with a level in countryWideCoordinatorPermissionLevels.
         2. Objects in states where the user is a state coordinator with a level in statePermissionLevels.
         3. Country-wide objects (no state, or models with no relationship to state) in countries where the user
            is a coordinator with a level in statePermissionLevels. Object level checks restrict these to view only.
-    Country is always required, so no grant gives access to another country's objects.
+    Country is always required when filtering, so no grant gives access to another country's objects.
     """
 
     # Check user and is authenticated
@@ -36,6 +37,13 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
 
     # Return complete queryset if super user
     if user.is_superuser:
+        return queryset
+
+    # If no filtering applied return base queryset
+    # Only valid for inlines, where access is checked against the parent object
+    if not countryFilterLookup:
+        if statePermissionsFilterLookup or countryWidePermissionsFilterLookup:
+            raise ImproperlyConfigured('countryFilterLookup must be defined when statePermissionsFilterLookup or countryWidePermissionsFilterLookup is defined')
         return queryset
 
     coordinators = user.coordinator_set.all()

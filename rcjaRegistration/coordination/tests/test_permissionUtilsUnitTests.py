@@ -4,7 +4,7 @@ from unittest.mock import patch
 from common.baseTests import createStates, createUsers, createEvents
 from coordination.permissions import coordinatorFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 
 from users.models import User
 from coordination.models import Coordinator
@@ -617,6 +617,18 @@ class Test_coordinatorFilterQueryset(TestCase):
         self.request.user = self.user_state1_super1
 
         self.assertRaises(PermissionDenied, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry'))
+
+    def testNoLookups(self):
+        self.request.user = self.user_state1_fullcoordinator
+
+        qs = coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], False, False, False)
+
+        self.assertQuerySetEqual(self.baseQS, qs, ordered=False)
+
+    def testStateLookupNoCountryLookup(self):
+        self.request.user = self.user_state1_fullcoordinator
+
+        self.assertRaises(ImproperlyConfigured, lambda: coordinatorFilterQueryset(self.baseQS, self.request.user, ['full'], ['full'], 'homeState__coordinator', False, False))
 
     def testCountryLookupOnly(self):
         self.request.user = self.user_state1_fullcoordinator
