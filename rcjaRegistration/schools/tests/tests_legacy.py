@@ -280,11 +280,9 @@ class TestSchoolForm(TestCase):
         self.assertEqual(form.is_valid(), False)
         self.assertIn('School with this name exists. Please ask your school administrator to add you.', form.non_field_errors()[0])
 
-    def testCountryIsHiddenAndIgnoresSubmittedValue(self):
-        otherCountry = Country.objects.create(name='Other country', alphaCode='OTH')
+    def testCountryIsHiddenAndDisabled(self):
         form = self.createForm({
             'name': 'School 2',
-            'country': otherCountry.pk,
             'state': self.state1.id,
             'region': self.region1.id,
             'postcode': '3000',
@@ -292,6 +290,28 @@ class TestSchoolForm(TestCase):
 
         self.assertTrue(form.fields['country'].disabled)
         self.assertTrue(form['country'].is_hidden)
+
+    def testCountryIsUserCountry(self):
+        form = self.createForm({
+            'name': 'School 2',
+            'state': self.state1.id,
+            'region': self.region1.id,
+            'postcode': '3000',
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().country, self.user1.homeCountry)
+
+    def testCountryIgnoresProvidedCountry(self):
+        otherCountry = Country.objects.create(name='Other country', alphaCode='OTH')
+        form = self.createForm({
+            'name': 'School 2',
+            'state': self.state1.id,
+            'region': self.region1.id,
+            'postcode': '3000',
+            'country': otherCountry.id,
+        })
+
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.save().country, self.user1.homeCountry)
 
@@ -328,13 +348,17 @@ class TestSchoolEditForm(TestSchoolForm):
 
     def testExistingInstanceKeepsItsCountry(self):
         otherCountry = Country.objects.create(name='Other country', alphaCode='OTH')
+        otherState = State.objects.create(country=otherCountry, typeCompetition=True, typeUserRegistration=True, name='Other state', abbreviation='OTS')
+        otherRegion = Region.objects.create(country=otherCountry, name='Other region')
         self.school1.country = otherCountry
+        self.school1.state = otherState
+        self.school1.region = otherRegion
         self.school1.save()
         form = SchoolEditForm(data={
             'name': 'School 1',
             'country': self.user1.homeCountry_id,
-            'state': self.state1.id,
-            'region': self.region1.id,
+            'state': otherState.id,
+            'region': otherRegion.id,
             'postcode': '3000',
         }, instance=self.school1, user=self.user1)
 
