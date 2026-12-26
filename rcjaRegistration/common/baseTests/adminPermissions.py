@@ -331,6 +331,9 @@ class Base_Test_CountryWideFullCoordinator(CoordinatorBase):
 
     def testDeleteDeniedOtherCountry(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_delete', args=(self.country2ObjID,)))
+        # Django checks delete permission before checking the object exists
+        # If the coordinator can delete this model, the other country object is excluded from the queryset and redirects to the admin index
+        # Otherwise the delete permission check fails first, so expect the same response as deleting an object in their own country
         if self.deleteLoadsCode == GET_SUCCESS:
             self.assertObjectNotFoundRedirect(response)
         else:
@@ -338,6 +341,9 @@ class Base_Test_CountryWideFullCoordinator(CoordinatorBase):
 
     def testPostChangeDeniedOtherCountry(self):
         response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.country2ObjID,)), data=self.validPayload)
+        # Django checks change permission before checking the object exists
+        # If the coordinator can change this model, the other country object is excluded from the queryset and redirects to the admin index
+        # Otherwise the change permission check fails first, so expect the same response as changing an object in their own country
         if self.changePostCode == POST_SUCCESS:
             self.assertObjectNotFoundRedirect(response)
         else:
