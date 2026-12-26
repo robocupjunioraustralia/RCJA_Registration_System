@@ -16,6 +16,12 @@ class Division_Base:
     state1Obj = 'division1_state1'
     state2Obj = 'division2_state2'
     countryWideObj = 'division3'
+    country2Obj = 'country2_division1_state1'
+    expectedCountry2ListItems = 2
+    expectedCountry2Strings = [
+        'NZ State Division',
+        'NZ Country-wide Division',
+    ]
     validPayload = {
         'name': 'New Division',
         'state': 0,
@@ -83,7 +89,6 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
 class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_division1_state1'
     country2CountryWideObj = 'country2_division2'
     country2AddPayload = {
         'country': 'country2',
@@ -129,6 +134,11 @@ class Venue_Base:
     modelURLName = 'events_venue'
     state1Obj = 'venue1_state1'
     state2Obj = 'venue3_state2'
+    country2Obj = 'country2_venue1_state1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Venue',
+    ]
     validPayload = {
         'name': 'New Venue',
         'state': 0,
@@ -199,7 +209,6 @@ class Test_Venue_FullCoordinator(AdditionalVenueTestsMixin, Venue_Coordinators_B
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
 class Test_Venue_CountryWideFullCoordinator(AdditionalVenueTestsMixin, Venue_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_venue1_state1'
     country2AddPayload = {
         'state': 'country2_state1',
     }
@@ -227,6 +236,12 @@ class Event_Base:
     modelURLName = 'events_event'
     state1Obj = 'state1_openCompetition'
     state2Obj = 'state2_openCompetition'
+    country2Obj = 'country2_state1_openCompetition'
+    expectedCountry2ListItems = 2
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+        'NZ Open Workshop',
+    ]
     validPayload = {
         'year': 0,
         'state': 0,
@@ -495,7 +510,6 @@ class Test_Event_FullCoordinator(AdditionalEventTestsMixin, Event_Coordinators_B
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
 class Test_Event_CountryWideFullCoordinator(AdditionalEventTestsMixin, Event_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_state1_openCompetition'
     country2AddPayload = {
         'state': 'country2_state1',
     }

@@ -12,6 +12,12 @@ class Invoice_Base:
     modelURLName = 'invoices_invoice'
     state1Obj = 'state1_event1_invoice1'
     state2Obj = 'state2_event1_invoice2'
+    country2Obj = 'country2_state1_event1_invoice1'
+    expectedCountry2ListItems = 2
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+        'NZ Open Workshop',
+    ]
     validPayload = {
         'purchaseOrderNumber': 'PONum',
         'notes': 'Notes',
@@ -70,7 +76,6 @@ class Test_Invoice_FullCoordinator(Invoice_Coordinators_Base, Base_Test_FullCoor
         self.assertEqual(response.status_code, ADDDELETE_PAGE_DENIED_VIEWONLY)
 
 class Test_Invoice_CountryWideFullCoordinator(Invoice_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_state1_event1_invoice1'
 
     addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
     addPostCode = POST_DENIED

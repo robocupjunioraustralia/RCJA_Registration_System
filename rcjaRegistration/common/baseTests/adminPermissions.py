@@ -1,6 +1,8 @@
 from django.http import HttpRequest
 from django.urls import reverse
 
+from coordination.models import Coordinator
+
 from .populateDatabase import createStates, createUsers, createSchools, createCountry2
 
 """ Status codes
@@ -64,7 +66,6 @@ class Base:
         cls.countryWideObjID = getattr(cls, cls.countryWideObj).id if hasattr(cls, 'countryWideObj') else None
 
         # Objects from country 2, which coordinators from country 1 should not have access to
-        # Only used by country-wide coordinator tests
         cls.country2ObjID = getattr(cls, cls.country2Obj).id if hasattr(cls, 'country2Obj') else None
         cls.country2CountryWideObjID = getattr(cls, cls.country2CountryWideObj).id if hasattr(cls, 'country2CountryWideObj') else None
 
@@ -136,6 +137,67 @@ class DoesLoadBase(Base):
 
         for expectedMissingString in self.expectedMissingStrings:
             self.assertNotContains(response, expectedMissingString)
+
+    # Multiple countries
+    # expectedCountry2ListItems and expectedCountry2Strings are the country 2 objects listed when the user is also an admin of country 2
+    # For super users these are already included in expectedListItems and expectedStrings
+    country2IncludedInExpected = False
+
+    def makeCountry2Admin(self):
+        """Give the logged in user the same coordinator access to country 2 as they have to country 1"""
+        for coordinator in list(self.loggedInUser.coordinator_set.all()):
+            Coordinator.objects.create(
+                country=self.country2,
+                user=self.loggedInUser,
+                state=self.country2_state1 if coordinator.state else None,
+                permissionLevel=coordinator.permissionLevel,
+                position=coordinator.position,
+            )
+
+    def testListMultipleCountriesNoneSelected(self):
+        self.makeCountry2Admin()
+
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+
+        expectedListItems = self.expectedListItems if self.country2IncludedInExpected else self.expectedListItems + self.expectedCountry2ListItems
+        self.assertContains(response, f'{expectedListItems} {self.modelName}')
+
+        for expectedString in self.expectedStrings + self.expectedCountry2Strings:
+            self.assertContains(response, expectedString)
+
+    def testListMultipleCountriesSelectedCountry(self):
+        self.makeCountry2Admin()
+        self.loggedInUser.currentlySelectedAdminCountry = self.state1.country
+        self.loggedInUser.save(update_fields=['currentlySelectedAdminCountry'])
+
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+
+        expectedListItems = self.expectedListItems - self.expectedCountry2ListItems if self.country2IncludedInExpected else self.expectedListItems
+        self.assertContains(response, f'{expectedListItems} {self.modelName}')
+
+        for expectedString in self.expectedStrings:
+            if expectedString not in self.expectedCountry2Strings:
+                self.assertContains(response, expectedString)
+
+        for expectedMissingString in self.expectedMissingStrings + self.expectedCountry2Strings:
+            self.assertNotContains(response, expectedMissingString)
+
+    def assertObjectNotFoundRedirect(self, response):
+        # Objects excluded from the admin queryset redirect to the admin index rather than loading
+        self.assertEqual(response.status_code, GET_DENIED)
+        self.assertEqual(response.url, reverse('admin:index'))
+
+    def testChangeLoadsMultipleCountriesSelectedCountry(self):
+        self.makeCountry2Admin()
+        self.loggedInUser.currentlySelectedAdminCountry = self.state1.country
+        self.loggedInUser.save(update_fields=['currentlySelectedAdminCountry'])
+
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
+        self.assertEqual(response.status_code, self.changeLoadsCode)
+
+        # Admin of country 2 but excluded because country 1 is selected
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.country2ObjID,)))
+        self.assertObjectNotFoundRedirect(response)
 
     # Inlines
     expectedAddInlines = []
@@ -234,6 +296,8 @@ class Base_Test_SuperUser(DoesLoadBase):
     addPostCode = POST_SUCCESS
     changePostCode = POST_SUCCESS
 
+    country2IncludedInExpected = True
+
     def setUp(self):
         super().setUp()
         self.client.login(request=HttpRequest(), username=self.email_user_state1_super1, password=self.password)
@@ -314,11 +378,6 @@ class Base_Test_CountryWideFullCoordinator(CoordinatorBase):
             self.assertContains(response, 'Save and continue editing')
 
     # Other country
-
-    def assertObjectNotFoundRedirect(self, response):
-        # Objects excluded from the admin queryset redirect to the admin index rather than loading
-        self.assertEqual(response.status_code, GET_DENIED)
-        self.assertEqual(response.url, reverse('admin:index'))
 
     def testChangeDeniedOtherCountry(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.country2ObjID,)))

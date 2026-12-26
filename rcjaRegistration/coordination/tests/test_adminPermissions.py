@@ -14,6 +14,7 @@ class Coordinator_Base:
     modelURLName = 'coordination_coordinator'
     state1Obj = 'coord_state1_fullcoordinator'
     state2Obj = 'coord_state2_fullcoordinator'
+    country2Obj = 'coord_country2_state1_fullcoordinator'
     validPayload = {
         'user': 0,
         'state': 0,
@@ -31,6 +32,13 @@ class Test_Coordinator_NotStaff(Coordinator_Base, Base_Test_NotStaff, TestCase):
     pass
 
 class Test_Coordinator_SuperUser(Coordinator_Base, Base_Test_SuperUser, TestCase):
+    expectedCountry2ListItems = 3
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
+    ]
+
     expectedListItems = 7
     expectedStrings = [
         'user2@user.com',
@@ -50,6 +58,12 @@ class Test_Coordinator_SuperUser(Coordinator_Base, Base_Test_SuperUser, TestCase
         self.assertEqual(response.status_code, POST_SUCCESS)
 
 class Coordinator_Coordinators_Base(Coordinator_Base):
+    expectedCountry2ListItems = 3 # Includes the logged in user's country 2 coordinator
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+    ]
+
     expectedListItems = 2
     expectedStrings = [
         'user2@user.com',
@@ -81,12 +95,18 @@ class Test_Coordinator_FullCoordinator(Coordinator_Coordinators_Base, Base_Test_
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
 class Test_Coordinator_CountryWideFullCoordinator(Coordinator_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'coord_country2_state1_fullcoordinator'
     country2CountryWideObj = 'coord_country2_countrywidecoordinator'
     country2AddPayload = {
         'country': 'country2',
         'state': 'country2_state1',
     }
+
+    expectedCountry2ListItems = 4 # Includes the logged in user's country 2 coordinator
+    expectedCountry2Strings = [
+        'nzfullcoordinator@user.com',
+        'nzviewcoordinator@user.com',
+        'nzcountrywidecoordinator@user.com',
+    ]
 
     expectedListItems = 4
     expectedStrings = [

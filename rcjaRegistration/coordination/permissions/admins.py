@@ -1,7 +1,7 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ImproperlyConfigured
 
-from .utils import coordinatorFilterQueryset, selectedFilterQueryset, getFilteringPermissionLevels, checkCoordinatorPermission
+from .utils import coordinatorFilterQueryset, selectedFilterQueryset, selectedCountryFilterQueryset, getFilteringPermissionLevels, checkCoordinatorPermission
 
 class BaseAdminPermissions:
     @classmethod
@@ -16,6 +16,8 @@ class BaseAdminPermissions:
     def get_queryset(self, request):
         # Get base queryset
         queryset = super().get_queryset(request)
+
+        queryset = selectedCountryFilterQueryset(self, queryset, request.user)
 
         if getattr(self, 'filterQuerysetOnSelected', False):
             queryset = selectedFilterQueryset(self, queryset, request.user)

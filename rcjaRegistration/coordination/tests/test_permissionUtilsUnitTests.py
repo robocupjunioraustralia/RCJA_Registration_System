@@ -1,8 +1,8 @@
 from regions.models import Country
 from django.test import TestCase
 from unittest.mock import patch
-from common.baseTests import createStates, createUsers, createEvents
-from coordination.permissions import coordinatorFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels
+from common.baseTests import createStates, createUsers, createEvents, createCountry2
+from coordination.permissions import coordinatorFilterQueryset, selectedCountryFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 
@@ -729,3 +729,46 @@ class Test_selectedFilterQueryset(TestCase):
         qs = selectedFilterQueryset(ModelAdminTest, self.baseQS, self.user_state1_super1)
 
         self.assertFalse(qs.exists())
+
+class ModelAdminCountryTest:
+    countryFilterLookup = 'state__country'
+
+class Test_selectedCountryFilterQueryset(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        createStates(cls)
+        createUsers(cls)
+        createEvents(cls)
+        createCountry2(cls)
+
+        cls.baseQS = Event.objects.all()
+
+    def testNoSelection(self):
+        qs = selectedCountryFilterQueryset(ModelAdminCountryTest, self.baseQS, self.user_state1_super1)
+
+        self.assertQuerySetEqual(self.baseQS, qs, ordered=False)
+
+    def testCountry1Selected(self):
+        self.user_state1_super1.currentlySelectedAdminCountry = self.state1.country
+
+        qs = selectedCountryFilterQueryset(ModelAdminCountryTest, self.baseQS, self.user_state1_super1)
+
+        self.assertTrue(qs.exists())
+        self.assertQuerySetEqual(Event.objects.filter(state__country=self.state1.country), qs, ordered=False)
+        self.assertFalse(qs.filter(state__country=self.country2).exists())
+
+    def testCountry2Selected(self):
+        self.user_state1_super1.currentlySelectedAdminCountry = self.country2
+
+        qs = selectedCountryFilterQueryset(ModelAdminCountryTest, self.baseQS, self.user_state1_super1)
+
+        self.assertQuerySetEqual(Event.objects.filter(state__country=self.country2), qs, ordered=False)
+        self.assertFalse(qs.filter(state__country=self.state1.country).exists())
+
+    def testDoesNotApplyCoordinatorPermissions(self):
+        # Only filters to the selected country, permissions filtering is applied separately
+        self.user_state1_fullcoordinator.currentlySelectedAdminCountry = self.state1.country
+
+        qs = selectedCountryFilterQueryset(ModelAdminCountryTest, self.baseQS, self.user_state1_fullcoordinator)
+
+        self.assertTrue(qs.filter(state=self.state2).exists())

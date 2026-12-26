@@ -16,6 +16,11 @@ class Team_Base:
     modelURLName = 'teams_team'
     state1Obj = 'state1_event1_team1'
     state2Obj = 'state2_event1_team3'
+    country2Obj = 'country2_state1_event1_team1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Team',
+    ]
     validPayload = {
         'event': 0,
         'division': 0,
@@ -199,7 +204,6 @@ class Test_Team_FullCoordinator(AdditionalTeamPostTestsMixin, Team_Coordinators_
         self.assertNotContains(response, self.state2_openCompetition.name)
 
 class Test_Team_CountryWideFullCoordinator(AdditionalTeamPostTestsMixin, Team_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_state1_event1_team1'
     country2AddPayload = {
         'event': 'country2_state1_openCompetition',
     }

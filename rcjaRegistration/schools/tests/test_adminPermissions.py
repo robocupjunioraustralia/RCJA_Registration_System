@@ -10,6 +10,11 @@ class School_Base:
     modelURLName = 'schools_school'
     state1Obj = 'school1_state1'
     state2Obj = 'school3_state2'
+    country2Obj = 'country2_school1_state1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ School',
+    ]
     validPayload = {
         'name': 'School 5',
         'state': 0,
@@ -102,7 +107,6 @@ class Test_School_FullCoordinator(School_Coordinators_Base, Base_Test_FullCoordi
         self.assertNotContains(response, 'Merge schools')
 
 class Test_School_CountryWideFullCoordinator(School_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_school1_state1'
     country2AddPayload = {
         'country': 'country2',
         'state': 'country2_state1',
@@ -129,6 +133,11 @@ class SchoolAdministrator_Base:
     modelURLName = 'schools_schooladministrator'
     state1Obj = 'schooladmin_mentor1'
     state2Obj = 'schooladmin_mentor4'
+    country2Obj = 'country2_schooladmin_mentor1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ School',
+    ]
     validPayload = {
         'user': 0,
         'school': 0,
@@ -189,7 +198,6 @@ class Test_SchoolAdministrator_FullCoordinator(SchoolAdministrator_Coordinators_
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
 class Test_SchoolAdministrator_CountryWideFullCoordinator(SchoolAdministrator_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_schooladmin_mentor1'
     country2AddPayload = {
         'school': 'country2_school1_state1',
     }

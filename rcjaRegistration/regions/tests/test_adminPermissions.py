@@ -14,6 +14,11 @@ class State_Base:
     modelURLName = 'regions_state'
     state1Obj = 'state1'
     state2Obj = 'state2'
+    country2Obj = 'country2_state1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ State',
+    ]
     validPayload = {
         'name': 'New State',
         'abbreviation': 'new',
@@ -213,7 +218,6 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         ])
 
 class Test_State_CountryWideFullCoordinator(State_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_state1'
 
     addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
     deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
@@ -270,6 +274,12 @@ class Region_Base:
     state1Obj = 'region2_state1'
     state2Obj = 'region3_state2'
     countryWideObj = 'region1'
+    country2Obj = 'country2_region2_state1'
+    expectedCountry2ListItems = 2
+    expectedCountry2Strings = [
+        'NZ Country-wide Region',
+        'NZ State Region',
+    ]
     validPayload = {
         'name': 'New Region',
         'state': 0,
@@ -345,7 +355,6 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
         self.assertNotContains(response, 'State 2')
 
 class Test_Region_CountryWideFullCoordinator(Region_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_region2_state1'
     country2CountryWideObj = 'country2_region1'
     country2AddPayload = {
         'country': 'country2',

@@ -206,10 +206,24 @@ class User(SaveDeleteMixin, AbstractUser):
     def isCountryWideCoordinator(self, permissionLevels):
         return self.coordinator_set.filter(state=None, permissionLevel__in=permissionLevels).exists()
 
+    def adminViewableCountries(self):
+        from regions.models import Country
+        from regions.admin import CountryAdmin
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
+
+        countryFilterLookup = getattr(CountryAdmin, 'countryFilterLookup', False)
+
+        countryPermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(Country, ['view', 'change'])
+
+        try:
+            return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup)
+        except PermissionDenied:
+            return Country.objects.none()
+
     def adminViewableStates(self):
         from regions.models import State
         from regions.admin import StateAdmin
-        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels, selectedCountryFilterQueryset
 
         statePermissionsFilterLookup = getattr(StateAdmin, 'statePermissionsFilterLookup', False)
         countryWidePermissionsFilterLookup = getattr(StateAdmin, 'countryWidePermissionsFilterLookup', False)
@@ -218,7 +232,8 @@ class User(SaveDeleteMixin, AbstractUser):
         statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
 
         try:
-            return coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
+            queryset = coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
+            return selectedCountryFilterQueryset(StateAdmin, queryset, self)
         except PermissionDenied:
             return State.objects.none()
 

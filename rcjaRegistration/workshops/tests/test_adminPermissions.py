@@ -15,6 +15,11 @@ class WorkshopAttendee_Base:
     modelURLName = 'workshops_workshopattendee'
     state1Obj = 'state1_event1_workshopAttendee1'
     state2Obj = 'state2_event1_workshopAttendee3'
+    country2Obj = 'country2_state1_event1_workshopAttendee1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZFirst NZLast',
+    ]
     validPayload = {
         'event': 0,
         'division': 0,
@@ -194,7 +199,6 @@ class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsM
         self.assertNotContains(response, self.state2_openWorkshop.name)
 
 class Test_WorkshopAttendee_CountryWideFullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_state1_event1_workshopAttendee1'
     country2AddPayload = {
         'event': 'country2_state1_openWorkshop',
     }

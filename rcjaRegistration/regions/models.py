@@ -48,6 +48,8 @@ class Country(models.Model):
             ]
         return []
 
+    stateCoordinatorViewCountryWide = True
+
     # Used in coordinator country permission checking
     def getCountry(self):
         return self

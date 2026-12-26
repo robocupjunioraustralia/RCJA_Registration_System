@@ -75,6 +75,14 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
 
     return (countryWideCoordinatorQueryset | stateQueryset | countryWideObjectQueryset).distinct()
 
+def selectedCountryFilterQueryset(cls, queryset, user):
+    countryFilterLookup = getattr(cls, 'countryFilterLookup', None)
+    if countryFilterLookup and user.currentlySelectedAdminCountry:
+        queryset = queryset.filter(**{
+            countryFilterLookup: user.currentlySelectedAdminCountry.id,
+        })
+    return queryset
+
 def selectedFilterQueryset(cls, queryset, user):
     selectedFilterDict = {}
 

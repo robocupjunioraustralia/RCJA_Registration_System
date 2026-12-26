@@ -12,6 +12,11 @@ class AssociationMember_Base:
     modelURLName = 'association_associationmember'
     state1Obj = 'state1_associationMember1'
     state2Obj = 'state2_associationMember3'
+    country2Obj = 'country2_associationMember1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'nzmentor@user.com',
+    ]
     validPayload = {
         'birthday': (datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
         'user': 0,
@@ -280,7 +285,6 @@ class Test_AssociationMember_FullCoordinator(AssociationMember_Coordinators_Base
         self.assertContains(response, 'Close')
 
 class Test_AssociationMember_CountryWideFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, AssociationMember_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    country2Obj = 'country2_associationMember1'
 
     expectedListItems = 8
     expectedStrings = [

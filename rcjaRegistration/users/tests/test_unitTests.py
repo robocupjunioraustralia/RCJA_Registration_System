@@ -156,6 +156,77 @@ class TestUserModelMethods(TestCase):
         self.assertTrue(qs.exists())
         self.assertQuerySetEqual(qs, State.objects.filter(id=self.state1.id), ordered=False)
 
+    def setUpSelectedCountryStates(self):
+        self.country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.country2State = State.objects.create(country=self.country2, name='NZ State', abbreviation='NZS')
+        self.user1.is_superuser = True
+        self.user1.save()
+
+    def test_adminViewableStates_noSelectedCountry(self):
+        self.setUpSelectedCountryStates()
+
+        self.assertQuerySetEqual(self.user1.adminViewableStates(), State.objects.all(), ordered=False)
+
+    def test_adminViewableStates_filteredToSelectedCountry1(self):
+        self.setUpSelectedCountryStates()
+        self.user1.currentlySelectedAdminCountry = self.state1.country
+        self.user1.save(update_fields=['currentlySelectedAdminCountry'])
+
+        self.assertQuerySetEqual(self.user1.adminViewableStates(), State.objects.filter(country=self.state1.country), ordered=False)
+
+    def test_adminViewableStates_filteredToSelectedCountry2(self):
+        self.setUpSelectedCountryStates()
+        self.user1.currentlySelectedAdminCountry = self.country2
+        self.user1.save(update_fields=['currentlySelectedAdminCountry'])
+
+        self.assertQuerySetEqual(self.user1.adminViewableStates(), State.objects.filter(id=self.country2State.id), ordered=False)
+
+    def test_adminViewableCountries_notStaff(self):
+        self.assertFalse(self.user1.adminViewableCountries().exists())
+
+    def test_adminViewableCountries_superUser(self):
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.user1.is_superuser = True
+        self.user1.save()
+
+        qs = self.user1.adminViewableCountries()
+        self.assertTrue(qs.exists())
+        self.assertQuerySetEqual(qs, Country.objects.all(), ordered=False)
+
+    def test_adminViewableCountries_coordinator(self):
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Coordinator.objects.create(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='viewall', position='Position')
+
+        qs = self.user1.adminViewableCountries()
+        self.assertQuerySetEqual(qs, Country.objects.filter(id=self.state1.country.id), ordered=False)
+
+    def test_adminViewableCountries_countryWideCoordinator(self):
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Coordinator.objects.create(country=self.state1.country, user=self.user1, state=None, permissionLevel='full', position='Position')
+
+        qs = self.user1.adminViewableCountries()
+        self.assertQuerySetEqual(qs, Country.objects.filter(id=self.state1.country.id), ordered=False)
+
+    def test_adminViewableCountries_multipleCountries(self):
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        state2 = State.objects.create(country=country2, name='NZ State', abbreviation='NZS')
+        Coordinator.objects.create(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='full', position='Position')
+        Coordinator.objects.create(country=country2, user=self.user1, state=state2, permissionLevel='full', position='Position')
+
+        qs = self.user1.adminViewableCountries()
+        self.assertQuerySetEqual(qs, Country.objects.filter(id__in=[self.state1.country.id, country2.id]), ordered=False)
+
+    def test_adminViewableCountries_notFilteredBySelectedCountry(self):
+        # All viewable countries must remain listed so the user can change the selected country
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.user1.is_superuser = True
+        self.user1.save()
+        self.user1.currentlySelectedAdminCountry = country2
+        self.user1.save(update_fields=['currentlySelectedAdminCountry'])
+
+        qs = self.user1.adminViewableCountries()
+        self.assertQuerySetEqual(qs, Country.objects.all(), ordered=False)
+
 class TestUpdateUserPermissions(TestCase):
     def setUp(self):
         unitTestsSetup(self)
