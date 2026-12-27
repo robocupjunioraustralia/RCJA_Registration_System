@@ -37,9 +37,20 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'name',
         'alphaCode'
     ]
+    readonly_fields = [
+    ]
 
     countryFilterLookup = 'pk'
     fieldFilteringModel = Country
+
+    # Name and abbreviation are only editable by superusers
+    def get_readonly_fields(self, request, obj):
+        readonly_fields = super().get_readonly_fields(request, obj)
+
+        if not request.user.is_superuser:
+            readonly_fields = readonly_fields + ['name', 'alphaCode']
+
+        return readonly_fields
 
 @admin.register(State)
 class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):

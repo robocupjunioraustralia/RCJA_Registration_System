@@ -90,9 +90,12 @@ class Test_Country_CountryWideFullCoordinator(Country_Coordinators_Base, Base_Te
 
     # Readonly fields
 
-    expectedChangeEditableFields = [
+    expectedChangeReadonlyFields = [
         ('name', 'Name'),
         ('alphaCode', 'Country code'),
+    ]
+
+    expectedChangeEditableFields = [
         ('associationMembershipEnabled', 'Association membership enabled'),
     ]
 
