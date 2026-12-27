@@ -6,6 +6,7 @@ from django.urls import reverse
 import datetime
 
 from events.models import Event, Division, Year, AvailableDivision, Venue
+from coordination.models import Coordinator
 from teams.models import Team
 
 # Division
@@ -87,6 +88,17 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+    def testStateCoordinatorWithCountryWidePermInOtherCountryCannotAddCountryWideDivision(self):
+        Coordinator.objects.create(user=self.loggedInUser, country=self.country2, state=None, permissionLevel='full', position="text")
+        payload = self.validPayload.copy()
+        # payload['state'] = ''
+
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Please correct the error below.')
+        self.assertContains(response, 'You do not have permission to save this object with the selected country or state.')
+        self.assertFalse(Division.objects.filter(name=payload['name']).exists())
 
 class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
     country2CountryWideObj = 'country2_division2'

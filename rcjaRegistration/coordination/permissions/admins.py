@@ -124,7 +124,36 @@ class AdminPermissions(BaseAdminPermissions):
     def get_form(self, request, obj=None, **kwargs):
         # Store the object so fkObjectFilterFields can filter choices based on it
         self.obj = obj
-        return super().get_form(request, obj, **kwargs)
+        form = super().get_form(request, obj, **kwargs)
+
+        # has_add_permission and has_change_permission only check the object as it was loaded (or not at all on add)
+        # Re-check the coordinator permission against the instance as it will be saved, after the submitted values are applied
+        # This prevents saving an object into a country or state the coordinator doesn't have access to,
+        # Mainly by a state coordinator leaving a state field blank to create a country-wide object that they don't have permission to.
+        # This would only occur for a user with state level permissiosn in one country and country wide permissiosn in another,
+        # Otherwise the existing filtering would already make the state field mandatory.
+        model = self.model
+        permission = 'add' if obj is None else 'change'
+
+        class CoordinatorPermissionForm(form):
+            def _post_clean(self):
+                super()._post_clean()
+
+                # Don't check if the form already has errors, the instance may be incomplete
+                if self._errors:
+                    return
+
+                # A missing required relationship (such as an unset parent) means the country can't be determined, so deny
+                try:
+                    hasPermission = checkCoordinatorPermission(request, model, self.instance, permission)
+                except ObjectDoesNotExist:
+                    hasPermission = False
+
+                if not hasPermission:
+                    self.add_error(None, "You do not have permission to save this object with the selected country or state.")
+
+        CoordinatorPermissionForm.__name__ = form.__name__
+        return CoordinatorPermissionForm
 
     # Country field
 
