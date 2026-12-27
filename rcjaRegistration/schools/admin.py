@@ -20,6 +20,7 @@ class CampusInline(InlineAdminPermissions, admin.TabularInline):
 class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
+        'country',
         'state',
         'region',
         'postcode',

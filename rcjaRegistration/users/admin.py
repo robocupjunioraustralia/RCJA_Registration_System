@@ -126,6 +126,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         'first_name',
         'last_name',
         'mobileNumber',
+        'homeCountry',
         'homeState',
         'homeRegion',
         'is_staff',

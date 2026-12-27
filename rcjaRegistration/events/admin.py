@@ -26,6 +26,11 @@ from regions.admin import CountryAdmin, StateAdmin
 
 @admin.register(DivisionCategory)
 class DivisionCategoryAdmin(AdminPermissions, admin.ModelAdmin):
+    list_display = [
+        '__str__',
+        'country',
+    ]
+
     fkFilterFields = {
         'country': {
             'fieldAdmin': CountryAdmin,
@@ -66,6 +71,7 @@ class DivisionActiveFilter(admin.SimpleListFilter):
 class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         'name',
+        'country',
         'state',
         'category',
         'description',
@@ -176,6 +182,7 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
 class YearAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         '__str__',
+        'country',
         'displayEventsOnWebsite',
     ]
 

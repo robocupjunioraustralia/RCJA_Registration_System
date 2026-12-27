@@ -46,6 +46,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
         'abbreviation',
+        'country',
         'typeCompetition',
         'typeUserRegistration',
         'typeCountryWide',
@@ -169,6 +170,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
 class RegionAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'state',
         'description',
     ]

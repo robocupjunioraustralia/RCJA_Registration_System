@@ -76,6 +76,7 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'invoiceNumber',
         'detailURL',
         'invoiceToUserName',
+        'country',
         'event',
         'school',
         'campus',

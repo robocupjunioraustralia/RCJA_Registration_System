@@ -17,6 +17,11 @@ from regions.admin import CountryAdmin
 
 @admin.register(PlatformCategory)
 class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
+    list_display = [
+        '__str__',
+        'country',
+    ]
+
     fkFilterFields = {
         'country': {
             'fieldAdmin': CountryAdmin,
@@ -29,6 +34,7 @@ class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
 class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'category',
     ]
     list_filter = [
@@ -47,6 +53,7 @@ class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
 class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'category',
     ]
     list_filter = [

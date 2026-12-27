@@ -14,6 +14,7 @@ from regions.admin import CountryAdmin
 class MentorEventFileTypeAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'maxFilesizeMB',
         'allowedFileTypes',
     ]
