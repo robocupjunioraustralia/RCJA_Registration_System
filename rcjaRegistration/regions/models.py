@@ -32,7 +32,7 @@ class Country(models.Model):
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
-        if level in ['full', 'viewall', 'eventmanager', 'billingmanager', 'schoolmanager', 'webeditor']:
+        if level in ['full', 'viewall', 'eventmanager', 'billingmanager', 'schoolmanager', 'associationmanager', 'webeditor']:
             return [
                 'view',
             ]
