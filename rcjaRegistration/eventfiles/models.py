@@ -58,6 +58,17 @@ class MentorEventFileType(models.Model):
         # Only superusers can edit file type
         return eventCoordinatorViewPermissions(level)
 
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
     stateCoordinatorViewCountryWide = True
 
     # Used in coordinator country permission checking

@@ -46,7 +46,7 @@ class Country(models.Model):
                 'view',
                 'change',
             ]
-        return []
+        return cls.stateCoordinatorPermissions(level)
 
     stateCoordinatorViewCountryWide = True
 

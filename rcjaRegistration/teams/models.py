@@ -42,6 +42,17 @@ class PlatformCategory(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
     stateCoordinatorViewCountryWide = True
 
     # Used in coordinator country permission checking
@@ -95,6 +106,17 @@ class HardwarePlatform(models.Model):
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
     stateCoordinatorViewCountryWide = True
 
     # Used in coordinator country permission checking
@@ -147,6 +169,17 @@ class SoftwarePlatform(models.Model):
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
+
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
 
     stateCoordinatorViewCountryWide = True
 
