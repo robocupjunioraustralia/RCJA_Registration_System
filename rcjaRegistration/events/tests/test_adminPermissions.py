@@ -92,7 +92,7 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
     def testStateCoordinatorWithCountryWidePermInOtherCountryCannotAddCountryWideDivision(self):
         Coordinator.objects.create(user=self.loggedInUser, country=self.country2, state=None, permissionLevel='full', position="text")
         payload = self.validPayload.copy()
-        # payload['state'] = ''
+        payload['state'] = ''
 
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
