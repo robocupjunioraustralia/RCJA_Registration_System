@@ -7,6 +7,98 @@ from django.urls import reverse
 from regions.models import State
 from coordination.models import Coordinator
 
+# Country
+
+class Country_Base:
+    modelName = 'Countr' # Prefix of both 'Country' and 'Countries' in the change list count
+    modelURLName = 'regions_country'
+    # Countries have no state, so both state objects are country 1
+    state1Obj = 'country1'
+    state2Obj = 'country1'
+    country2Obj = 'country2'
+    expectedCountry2ListItems = 1
+    # Match the list cells, country names are always shown in the admin country selector
+    expectedCountry2Strings = [
+        'NZL',
+    ]
+    validPayload = {
+        'name': 'New Country',
+        'alphaCode': 'NEW',
+    }
+
+    @classmethod
+    def additionalSetup(cls):
+        cls.country1 = cls.state1.country
+
+class Test_Country_NotStaff(Country_Base, Base_Test_NotStaff, TestCase):
+    pass
+
+class Test_Country_SuperUser(Country_Base, Base_Test_SuperUser, TestCase):
+    expectedListItems = 2
+    expectedStrings = [
+        'AUS',
+        'NZL',
+    ]
+    expectedMissingStrings = []
+
+    # Readonly fields
+
+    expectedAddEditableFields = [
+        ('name', 'Name'),
+        ('alphaCode', 'Country code'),
+        ('associationMembershipEnabled', 'Association membership enabled'),
+    ]
+    expectedChangeEditableFields = [
+        ('name', 'Name'),
+        ('alphaCode', 'Country code'),
+        ('associationMembershipEnabled', 'Association membership enabled'),
+    ]
+
+class Country_Coordinators_Base(Country_Base):
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+
+    expectedListItems = 1
+    expectedStrings = [
+        'AUS',
+    ]
+    expectedMissingStrings = [
+        'NZL',
+    ]
+
+class Country_StateCoordinators_Base(Country_Coordinators_Base):
+    # State coordinators can view their own country
+    wrongStateCode = GET_SUCCESS
+    changePostCode = POST_DENIED
+
+    # Readonly fields
+
+    expectedChangeReadonlyFields = [
+        ('name', 'Name'),
+        ('alphaCode', 'Country code'),
+        ('associationMembershipEnabled', 'Association membership enabled'),
+    ]
+
+class Test_Country_FullCoordinator(Country_StateCoordinators_Base, Base_Test_FullCoordinator, TestCase):
+    def testChangeReadOnly(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
+        self.assertNotContains(response, 'Save')
+        self.assertContains(response, 'Close')
+
+class Test_Country_CountryWideFullCoordinator(Country_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+
+    # Readonly fields
+
+    expectedChangeEditableFields = [
+        ('name', 'Name'),
+        ('alphaCode', 'Country code'),
+        ('associationMembershipEnabled', 'Association membership enabled'),
+    ]
+
+class Test_Country_ViewCoordinator(Country_StateCoordinators_Base, Base_Test_ViewCoordinator, TestCase):
+    pass
+
 # State
 
 class State_Base:
