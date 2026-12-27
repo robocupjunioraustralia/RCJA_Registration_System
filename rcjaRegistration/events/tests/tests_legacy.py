@@ -876,6 +876,9 @@ class TestEventMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.event.getState(), self.newState)
 
+    def testGetCountry(self):
+        self.assertEqual(self.event.getCountry(), self.event.state.country)
+
     def testBoolWorkshop_notWorkshop(self):
         self.event.eventType = 'competition'
         self.assertEqual(self.event.boolWorkshop(), False)
@@ -1518,6 +1521,9 @@ class TestDivisionMethods(TestCase):
         self.division1.state = self.state2
         self.assertEqual(self.division1.getState(), self.state2)
 
+    def testGetCountry(self):
+        self.assertEqual(self.division1.getCountry(), self.division1.country)
+
 def createVenues(self):
     self.venue1 = Venue.objects.create(name='Venue 1', state=self.newState)
     self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
@@ -1555,6 +1561,9 @@ class TestVenueMethods(TestCase):
 
     def testGetState(self):
         self.assertEqual(self.venue1.getState(), self.newState)
+
+    def testGetCountry(self):
+        self.assertEqual(self.venue1.getCountry(), self.venue1.state.country)
 
 class TestSummaryPage(TestCase):
     def setUp(self):

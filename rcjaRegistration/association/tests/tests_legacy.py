@@ -215,6 +215,9 @@ class TestAssociationMemberMethods(TestCase):
     def test_getState(self):
         self.assertEqual(self.associationMember1.getState(), self.state1)
 
+    def test_getCountry(self):
+        self.assertEqual(self.associationMember1.getCountry(), self.associationMember1.user.homeCountry)
+
     def test_email(self):
         self.assertEqual(self.associationMember1.email(), self.email1)
 

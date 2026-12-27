@@ -1731,6 +1731,10 @@ class TestInvoiceMethods(TestCase):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
+        self.assertEqual(self.invoice.getCountry(), self.invoice.country)
+
     def testStr_campus(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
         self.assertEqual(str(self.invoice), "Invoice 1: School 1, Campus 0")

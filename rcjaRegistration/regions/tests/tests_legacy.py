@@ -101,6 +101,9 @@ class TestStateMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.state1, self.state1.getState())
 
+    def testGetCountry(self):
+        self.assertEqual(self.state1.getCountry(), self.state1.country)
+
     def testStr(self):
         self.assertEqual('Victoria', str(self.state1))
 

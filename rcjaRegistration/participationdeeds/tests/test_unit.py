@@ -142,6 +142,9 @@ class TestParticipationDeedMethods(ParticipationDeedsFixture, TestCase):
     def test_getState(self):
         self.assertEqual(self.deed.getState(), self.state1)
 
+    def test_getCountry(self):
+        self.assertEqual(self.deed.getCountry(), self.state1.country)
+
     def test_submittedFullName(self):
         self.assertEqual(self.deed.submittedFullName(), 'Alice Smith')
 

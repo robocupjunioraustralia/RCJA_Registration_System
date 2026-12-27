@@ -1577,6 +1577,9 @@ class TestTeamMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.team1.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.team1.getCountry(), self.team1.event.state.country)
+
     def testHomeState_school(self):
         self.assertEqual(self.team3.homeState(), self.state2)
 

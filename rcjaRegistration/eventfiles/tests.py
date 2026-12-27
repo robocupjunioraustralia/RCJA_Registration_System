@@ -1196,6 +1196,9 @@ class Test_MentorEventFileUpload_Methods(TestCase):
     def testGetState(self):
         self.assertEqual(self.uploadedFile.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.uploadedFile.getCountry(), self.uploadedFile.eventAttendance.event.state.country)
+
     def testEvent(self):
         self.assertEqual(self.uploadedFile.event(), self.event)
 
@@ -1224,6 +1227,9 @@ class Test_EventAvailableFileType_Methods(TestCase):
 
     def testGetState(self):
         self.assertEqual(self.availableFileType1.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.availableFileType1.getCountry(), self.availableFileType1.event.state.country)
 
     def testStr(self):
         self.assertEqual(str(self.availableFileType1), "Test event 1 2020 (VIC): File Type 1")
@@ -1290,6 +1296,9 @@ class Test_MentorEventFileType_Methods(TestCase):
 
     def setUp(self):
         newCommonSetUp(self)
+
+    def testGetCountry(self):
+        self.assertEqual(self.fileType1.getCountry(), self.fileType1.country)
 
     def testMaxFilesizeBytes(self):
         self.assertEqual(self.fileType1.maxFilesizeBytes(), 104857600)

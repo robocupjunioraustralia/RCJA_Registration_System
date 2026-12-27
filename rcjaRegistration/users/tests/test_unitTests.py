@@ -89,6 +89,9 @@ class TestUserModelMethods(TestCase):
     def test_getState(self):
         self.assertEqual(self.user1.getState(), self.state1)
 
+    def test_getCountry(self):
+        self.assertEqual(self.user1.getCountry(), self.user1.homeCountry)
+
     def test_clean_differentEmail(self):
         user2 = User(email='not@test.com')
         try:

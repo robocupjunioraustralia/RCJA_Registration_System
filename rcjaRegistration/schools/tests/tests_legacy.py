@@ -115,6 +115,9 @@ class TestSchoolModelMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.school1.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.school1.getCountry(), self.school1.country)
+
     def testStr(self):
         self.assertEqual(str(self.school1), 'School 1')
 
@@ -175,6 +178,9 @@ class TestCampusModelMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.campus1.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.campus1.getCountry(), self.campus1.school.country)
+
     def testStr(self):
         self.assertEqual(str(self.campus1), 'Campus 1')
 
@@ -217,6 +223,9 @@ class TestSchoolAdministratorModelMethods(TestCase):
 
     def testGetState(self):
         self.assertEqual(self.admin1.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.admin1.getCountry(), self.admin1.school.country)
 
     def testStr(self):
         self.assertEqual(str(self.admin1), 'School 1: First Last')

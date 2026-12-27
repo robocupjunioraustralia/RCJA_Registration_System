@@ -39,6 +39,9 @@ class TestCoordinatorMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.coord1.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.coord1.getCountry(), self.state1.country)
+
     def testUserName(self):
         self.assertEqual(self.coord1.userName(), 'First Last')
 

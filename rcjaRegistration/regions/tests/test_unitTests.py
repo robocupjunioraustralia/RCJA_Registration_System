@@ -55,6 +55,9 @@ class TestRegionMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.state1, self.region2_state1.getState())
 
+    def testGetCountry(self):
+        self.assertEqual(self.region2_state1.getCountry(), self.region2_state1.country)
+
     def testStr(self):
         self.assertEqual('Region 1', str(self.region1))
 
