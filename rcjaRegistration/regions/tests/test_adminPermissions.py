@@ -449,6 +449,17 @@ class Test_Region_FullCoordinator(Region_Coordinators_Base, Base_Test_FullCoordi
         self.assertContains(response, 'State 1')
         self.assertNotContains(response, 'State 2')
 
+    def testStateCoordinatorWithCountryWidePermInOtherCountryCannotAddCountryWide(self):
+        Coordinator.objects.create(user=self.loggedInUser, country=self.country2, state=None, permissionLevel='full', position="text")
+        payload = self.validPayload.copy()
+        payload['state'] = ''
+
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Please correct the error below.')
+        self.assertContains(response, 'You do not have permission to save this object with the selected country or state.')
+        self.assertFalse(Region.objects.filter(name=payload['name']).exists())
+
 class Test_Region_CountryWideFullCoordinator(Region_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
     country2CountryWideObj = 'country2_region1'
     country2AddPayload = {

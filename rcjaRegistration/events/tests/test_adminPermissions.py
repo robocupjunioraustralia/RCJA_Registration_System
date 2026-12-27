@@ -89,7 +89,7 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
-    def testStateCoordinatorWithCountryWidePermInOtherCountryCannotAddCountryWideDivision(self):
+    def testStateCoordinatorWithCountryWidePermInOtherCountryCannotAddCountryWide(self):
         Coordinator.objects.create(user=self.loggedInUser, country=self.country2, state=None, permissionLevel='full', position="text")
         payload = self.validPayload.copy()
         payload['state'] = ''
