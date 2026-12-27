@@ -98,6 +98,56 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
         # Check state filter cleared
         self.assertIsNone(self.user1.currentlySelectedAdminState)
 
+    def testDeleteRemovesAdminCountryFilter(self):
+        # Setup
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator2 = Coordinator.objects.create(country=country2, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminCountry = country2
+        self.user1.save()
+
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, country2)
+
+        # Delete
+        self.coordinator2.delete()
+        self.user1.refresh_from_db()
+
+        # Check country filter cleared
+        self.assertIsNone(self.user1.currentlySelectedAdminCountry)
+
+    def testDeleteKeepsAdminCountryFilterIfStillViewable(self):
+        # Setup
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator2 = Coordinator.objects.create(country=country2, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminCountry = Country.objects.get(alphaCode='AUS')
+        self.user1.save()
+
+        # Delete
+        self.coordinator2.delete()
+        self.user1.refresh_from_db()
+
+        # Check country filter kept
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, Country.objects.get(alphaCode='AUS'))
+
+    def testRemoveSuperuserRemovesAdminCountryFilter(self):
+        # Setup
+        self.user1.is_superuser = True
+        self.user1.currentlySelectedAdminCountry = Country.objects.get(alphaCode='AUS')
+        self.user1.save()
+
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, Country.objects.get(alphaCode='AUS'))
+
+        # Remove superuser
+        self.user1.is_superuser = False
+        self.user1.save()
+        self.user1.refresh_from_db()
+
+        # Check country filter cleared
+        self.assertIsNone(self.user1.currentlySelectedAdminCountry)
+
     def testAdminBulkDeleteFails(self):
         # Setup
         self.client.login(request=HttpRequest(), username=self.emailsuper, password=self.password)

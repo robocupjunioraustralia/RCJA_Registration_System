@@ -183,6 +183,11 @@ class User(SaveDeleteMixin, AbstractUser):
         self.user_permissions.clear()
         self.user_permissions.add(*permissionObjects)
 
+        # Set country filtering to None if no longer able to view that country
+        if self.currentlySelectedAdminCountry and not self.adminViewableCountries().filter(pk=self.currentlySelectedAdminCountry.pk).exists():
+            self.currentlySelectedAdminCountry = None
+            self.save(update_fields=['currentlySelectedAdminCountry'], skipPrePostSave=True)
+
         # Set state filtering to None if no longer able to view that state
         if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
             self.currentlySelectedAdminState = None
