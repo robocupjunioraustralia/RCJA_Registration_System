@@ -126,6 +126,35 @@ class AdminPermissions(BaseAdminPermissions):
         self.obj = obj
         return super().get_form(request, obj, **kwargs)
 
+    # Country field
+
+    def multipleCountriesAvailable(self, request):
+        return request.user.currentlySelectedAdminCountry is None and request.user.adminViewableCountries().count() > 1
+
+    # Remove the country field from list_display unless objects from multiple countries can be listed
+    def get_list_display(self, request):
+        listDisplay = super().get_list_display(request)
+        if self.multipleCountriesAvailable(request):
+            return listDisplay
+        return [field for field in listDisplay if field != self.countryFilterLookup]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+        if field is not None and db_field.name == self.countryFilterLookup:
+            selectedCountry = request.user.currentlySelectedAdminCountry
+            if selectedCountry:
+                field.queryset = field.queryset.filter(pk=selectedCountry.pk)
+
+            # Make read only if only one country is available, and default to it for new objects
+            # Disabled rather than readonly_fields so the country is still set on the instance before model validation
+            if field.queryset.count() == 1:
+                field.disabled = True
+                # Existing objects keep their own country, overriding any default from fkFilterFields
+                field.initial = field.queryset.first().pk if self.obj is None else None
+
+        return field
+
     autocompleteFilters = {}
 
     # Filter autocompletes to valid options
