@@ -153,6 +153,10 @@ class User(SaveDeleteMixin, AbstractUser):
         # Get coordinator objects for this user
         coordinators = self.coordinator_set.all()
 
+        # Filter coordinator to currently selected country
+        if self.currentlySelectedAdminCountry:
+            coordinators = coordinators.filter(country=self.currentlySelectedAdminCountry)
+
         # Staff flag
         self.is_staff = self.is_superuser or coordinators.exists()
         self.save(update_fields=['is_staff'], skipPrePostSave=True)
