@@ -1,3 +1,4 @@
+from events.models import Year
 from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
@@ -130,6 +131,39 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
         # Check country filter kept
         self.assertEqual(self.user1.currentlySelectedAdminCountry, Country.objects.get(alphaCode='AUS'))
+
+    def testDeleteRemovesAdminYearFilter(self):
+        # Setup
+        Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2024, displayEventsOnWebsite=True)
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminYear = 2024
+        self.user1.save()
+
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminYear, 2024)
+
+        # Delete
+        self.coordinator1.delete()
+        self.user1.refresh_from_db()
+
+        # Check year filter cleared
+        self.assertIsNone(self.user1.currentlySelectedAdminYear)
+
+    def testDeletedKeepsAdminYearFilterIfStillViewable(self):
+        # Setup
+        Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2024, displayEventsOnWebsite=True)
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator2 = Coordinator.objects.create(country=country2, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminYear = 2024
+        self.user1.save()
+
+        # Delete one coordinator
+        self.coordinator2.delete()
+        self.user1.refresh_from_db()
+
+        # Check year filter kept
+        self.assertEqual(self.user1.currentlySelectedAdminYear, 2024)
 
     def testRemoveSuperuserRemovesAdminCountryFilter(self):
         # Setup

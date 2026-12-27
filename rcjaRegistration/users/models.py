@@ -188,6 +188,11 @@ class User(SaveDeleteMixin, AbstractUser):
             self.currentlySelectedAdminCountry = None
             self.save(update_fields=['currentlySelectedAdminCountry'], skipPrePostSave=True)
 
+        # Set year filtering to None if no longer able to view that year
+        if self.currentlySelectedAdminYear and not self.adminViewableYears().filter(year=self.currentlySelectedAdminYear).exists():
+            self.currentlySelectedAdminYear = None
+            self.save(update_fields=['currentlySelectedAdminYear'], skipPrePostSave=True)
+
         # Set state filtering to None if no longer able to view that state
         if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
             self.currentlySelectedAdminState = None
@@ -224,6 +229,21 @@ class User(SaveDeleteMixin, AbstractUser):
             return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup)
         except PermissionDenied:
             return Country.objects.none()
+
+    def adminViewableYears(self):
+        from events.models import Year
+
+        # Because not all permission levels are included in eventCoordinatorViewPermissions which year uses
+        # Lax filter of years to include all years for a country that a user has permissions to
+        years = Year.objects.order_by('-year')
+
+        if not self.is_superuser:
+            years = years.filter(country__in=self.adminViewableCountries())
+
+        if self.currentlySelectedAdminCountry:
+            years = years.filter(country=self.currentlySelectedAdminCountry)
+
+        return years.values_list('year', flat=True).distinct()
 
     def adminViewableStates(self):
         from regions.models import State

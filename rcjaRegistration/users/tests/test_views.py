@@ -107,6 +107,7 @@ class Test_response_setCurrentAdminYear(TestCase):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)
 
     def testAdminHeaderListsEachCalendarYearOnce(self):
+        year2 = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2022, displayEventsOnWebsite=True)
         other_country = Country.objects.create(name='New Zealand', alphaCode='NZL')
         Year.objects.create(country=other_country, year=self.year.year)
 
@@ -138,8 +139,6 @@ class Test_response_setCurrentAdminYear(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, f"/accounts/profile")
 
-    # TODO: Remove the expected failure when permission check implemented
-    @unittest.expectedFailure
     def testNotExist404(self):
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminYear, None)
 

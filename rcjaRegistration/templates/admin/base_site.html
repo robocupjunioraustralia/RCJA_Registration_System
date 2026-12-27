@@ -35,7 +35,7 @@
                 </form>
             {% endif %}
             
-            {% if user.is_staff %}
+            {% if user.is_staff and user.adminViewableYears|length > 1 %}
                 <form method="post">
                     {% csrf_token %}
                     <select name="year_filter" onchange="this.form.action = this.value; this.form.submit()" style="margin: 0; width: 120px">
@@ -47,7 +47,7 @@
                         {% endif %}
                         <option value="{% url 'users:setCurrentAdminYear' 0 %}">All</option>
             
-                        {% for year in years %}
+                        {% for year in user.adminViewableYears %}
                             <option value="{% url 'users:setCurrentAdminYear' year %}">{{ year }}</option>
                         {% endfor %}
                     </select>

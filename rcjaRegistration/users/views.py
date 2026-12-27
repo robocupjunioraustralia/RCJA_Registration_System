@@ -1,6 +1,6 @@
 from django.shortcuts import render, get_object_or_404,redirect
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.template import loader
 from django.contrib.auth import authenticate, login
 from .forms import UserForm, UserSignupForm
@@ -154,8 +154,8 @@ def setCurrentAdminYear(request, year):
         request.user.currentlySelectedAdminYear = None
 
     else:
-        # TODO: Validate that the user has permission to the selected year - ie exists for their country
-        # Set current year on user
+        if not year in request.user.adminViewableYears():
+            raise Http404("Year not found")
         request.user.currentlySelectedAdminYear = year
 
     # Save field

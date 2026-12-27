@@ -8,6 +8,7 @@ from users.models import User
 from schools.models import School, SchoolAdministrator
 from regions.models import Country, State, Region
 from coordination.models import Coordinator
+from events.models import Year
 
 from users.forms import UserForm, UserSignupForm
 from io import StringIO
@@ -226,6 +227,43 @@ class TestUserModelMethods(TestCase):
 
         qs = self.user1.adminViewableCountries()
         self.assertQuerySetEqual(qs, Country.objects.all(), ordered=False)
+
+    def setUpYears(self):
+        self.country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Year.objects.create(country=self.state1.country, year=2025)
+        Year.objects.create(country=self.state1.country, year=2026)
+        Year.objects.create(country=self.country2, year=2026)
+        Year.objects.create(country=self.country2, year=2027)
+
+    def expectedYears(self, years):
+        return sorted(set(years.values_list('year', flat=True)), reverse=True)
+
+    def test_adminViewableYears_notStaff(self):
+        self.setUpYears()
+
+        self.assertEqual(list(self.user1.adminViewableYears()), [])
+
+    def test_adminViewableYears_superUser(self):
+        self.setUpYears()
+        self.user1.is_superuser = True
+        self.user1.save()
+
+        self.assertEqual(list(self.user1.adminViewableYears()), self.expectedYears(Year.objects.all()))
+
+    def test_adminViewableYears_coordinator(self):
+        self.setUpYears()
+        Coordinator.objects.create(country=self.state1.country, user=self.user1, state=self.state1, permissionLevel='viewall', position='Position')
+
+        self.assertEqual(list(self.user1.adminViewableYears()), self.expectedYears(Year.objects.filter(country=self.state1.country)))
+
+    def test_adminViewableYears_filteredToSelectedCountry(self):
+        self.setUpYears()
+        self.user1.is_superuser = True
+        self.user1.save()
+        self.user1.currentlySelectedAdminCountry = self.country2
+        self.user1.save(update_fields=['currentlySelectedAdminCountry'])
+
+        self.assertEqual(list(self.user1.adminViewableYears()), [2027, 2026])
 
 class TestUpdateUserPermissions(TestCase):
     def setUp(self):
