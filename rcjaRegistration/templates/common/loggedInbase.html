@@ -70,10 +70,12 @@
             <i class="credit card icon"></i>
             My Invoices
         </a>
+        {% if user.homeCountry.associationMembershipEnabled %}
         <a class="item" href="{% url 'association:membership' %}">
             <i class="briefcase icon"></i>
             Association Membership
         </a>
+        {% endif %}
         {% if user.is_staff %}
             <a class="item" href="{% url 'events:summaryReport' %}">
                 <i class="eye icon"></i>

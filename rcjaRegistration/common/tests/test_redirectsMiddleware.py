@@ -127,6 +127,13 @@ class Test_redirectsMiddleware_coordinator(Base_Tests_Staff_redirectsMiddleware,
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('association:membership'))
 
+    def test_no_redirect_associationDisabled(self):
+        self.user.homeCountry.associationMembershipEnabled = False
+        self.user.homeCountry.save()
+
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertEqual(response.status_code, 200)
+
 class Test_redirectsMiddleware_superuser(Base_Tests_Staff_redirectsMiddleware, TestCase):
     def setUp(self):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_super1, password=self.password)

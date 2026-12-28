@@ -26,7 +26,7 @@ class RedirectMiddleware:
                     redirectTo = reverse('users:adminChangelog')
                     request.user.adminChangelogVersionShown = request.user.ADMIN_CHANGELOG_CURRENT_VERSION
                     request.user.save(update_fields=['adminChangelogVersionShown'])
-                elif not request.user.is_superuser and request.user.is_staff:
+                elif (not request.user.is_superuser and request.user.is_staff) and request.user.homeCountry.associationMembershipEnabled:
                     try:
                         if not request.user.associationmember.rulesAcceptedDate:
                             redirectTo = reverse('association:membership')

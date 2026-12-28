@@ -236,11 +236,19 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         self.user.refresh_from_db()
         self.assertTrue(self.user.associationPromptShown)
     
-    def test_subsequent_load_does_not_set_associationPromptShown(self):
+    def test_subsequent_load_does_not_set_showAssociationPrompt(self):
         self.user.associationPromptShown = True
         self.user.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertFalse(response.context['showAssociationPrompt'])
+
+    def test_no_associationPrompt_when_associationDisabled(self):
+        self.user.homeCountry.associationMembershipEnabled = False
+        self.user.homeCountry.save()
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertFalse(response.context['showAssociationPrompt'])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.associationPromptShown)
 
 class TestDashboard_independent(TestDashboard_school):
     def setUp(self):

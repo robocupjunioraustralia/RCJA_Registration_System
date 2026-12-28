@@ -70,6 +70,12 @@ class TestAssociationMemberPage(TestCase):
         self.assertContains(response, 'Your membership is expired.')
         self.assertNotContains(response, 'Update')
 
+    def test_denied_associationDisabled(self):
+        self.user1.homeCountry.associationMembershipEnabled = False
+        self.user1.homeCountry.save()
+        response = self.client.get(reverse('association:membership'))
+        self.assertEqual(response.status_code, 403)
+
     def test_rulesAccepted_prefilled_notAccepted(self):
         response = self.client.get(reverse('association:membership'))
         self.assertEqual(200, response.status_code)

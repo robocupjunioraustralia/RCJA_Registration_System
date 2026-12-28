@@ -91,7 +91,7 @@ def dashboard(request):
     outstandingInvoices = sum([1 for invoice in invoices if invoice.amountDueInclGST() > 0.05]) # Rounded because consistent with what user sees and not used in subsequent calculations
 
     # Association join prompt
-    showAssociationPrompt = not request.user.associationPromptShown
+    showAssociationPrompt = request.user.homeCountry.associationMembershipEnabled and not request.user.associationPromptShown
     if showAssociationPrompt:
         request.user.associationPromptShown = True
         request.user.save(update_fields=['associationPromptShown'], skipPrePostSave=True)

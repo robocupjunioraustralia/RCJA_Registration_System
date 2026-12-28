@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 import datetime
@@ -8,7 +9,10 @@ from .forms import AssociationMemberForm
 from .models import AssociationMember
 
 @login_required
-def membership(request):   
+def membership(request):
+    if not request.user.homeCountry.associationMembershipEnabled:
+        raise PermissionDenied("Association membership is not enabled for your country.")
+
     try:
         associationMember = request.user.associationmember
     except AssociationMember.DoesNotExist:
