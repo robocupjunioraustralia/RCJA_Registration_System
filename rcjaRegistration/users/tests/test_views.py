@@ -2,6 +2,7 @@ import unittest
 
 from regions.models import Country
 from common.baseTests import createStates, createUsers, createCountry2
+from django.core import mail
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from unittest.mock import patch, Mock
@@ -9,6 +10,7 @@ from django.urls import reverse
 from django.test import Client
 from django.http import HttpRequest
 
+from regions.utils import SITE_DETAILS_DEFAULTS
 from users.models import User
 from coordination.models import Coordinator
 from events.models import Year
@@ -352,3 +354,70 @@ class Test_response_setCurrentAdminCountry(TestCase):
         # Check no update to value
         self.user_state1_fullcoordinator.refresh_from_db()
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminCountry, None)
+
+class Test_PasswordReset(TestCase):
+    def setUp(self):
+        self.country = Country.objects.get(alphaCode='AUS')
+        self.country.domain = 'testserver'
+        self.country.save()
+        self.user = User.objects.create_user(homeCountry=self.country, email='user@user.com', password='password')
+
+    def testPageLoads(self):
+        response = self.client.get(reverse('password_reset'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'registration/password_reset_form.html')
+
+    def assertResetEmail(self, organisationName):
+        response = self.client.post(reverse('password_reset'), {'email': self.user.email})
+        self.assertRedirects(response, reverse('password_reset_done'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+        self.assertEqual(mail.outbox[0].subject, f'{organisationName} Password Reset')
+        self.assertIn(f'{self.user.email} {organisationName} account', mail.outbox[0].body)
+
+    def testEmailDefaultOrganisationName(self):
+        self.assertResetEmail(SITE_DETAILS_DEFAULTS['organisationName'])
+
+    def testEmailCountryOrganisationName(self):
+        # Special characters must not be escaped because the email is plain text
+        self.country.organisationName = "Test & Organisation's"
+        self.country.save()
+        self.assertResetEmail("Test & Organisation's")
+
+class Test_TermsAndConditions(TestCase):
+    def setUp(self):
+        self.country = Country.objects.get(alphaCode='AUS')
+        self.country.domain = 'testserver'
+        self.country.termsAndConditions = '<p><b>Bold</b> <i>italic</i> <u>underline</u></p><ul><li>Bullet</li></ul><ol><li>Number</li></ol><script>alert(1)</script><p onclick="alert(1)">Click</p>'
+        self.country.save()
+        self.user = User.objects.create_user(homeCountry=self.country, email='user@user.com', password='password')
+
+    def testCorrectTemplate_loggedOut(self):
+        response = self.client.get(reverse('users:termsAndConditions'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'termsAndConditions/termsAndConditionsNoAuth.html')
+
+    def testCorrectTemplate_loggedIn(self):
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        response = self.client.get(reverse('users:termsAndConditions'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'termsAndConditions/termsAndConditionsLoggedIn.html')
+
+    def testCountry(self):
+        for loggedIn in [False, True]:
+            with self.subTest(loggedIn=loggedIn):
+                if loggedIn:
+                    self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+                response = self.client.get(reverse('users:termsAndConditions'))
+                self.assertContains(response, '<p><b>Bold</b> <i>italic</i> <u>underline</u></p><ul><li>Bullet</li></ul><ol><li>Number</li></ol>')
+                self.assertContains(response, '&lt;script&gt;alert(1)')
+                self.assertNotContains(response, '<script>alert(1)')
+                self.assertNotContains(response, 'onclick="alert(1)"')
+                self.assertTemplateNotUsed(response, 'termsAndConditions/defaultTermsAndConditions.html')
+
+    def testDefault(self):
+        self.country.termsAndConditions = ''
+        self.country.save()
+        response = self.client.get(reverse('users:termsAndConditions'))
+        self.assertTemplateUsed(response, 'termsAndConditions/defaultTermsAndConditions.html')
+        self.assertContains(response, 'Privacy statement, as at 27 March 2025')

@@ -8,10 +8,15 @@
     <script src="https://cdn.datatables.net/1.10.20/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.10.20/js/dataTables.semanticui.min.js"></script>
 
+    {% if domainCountry.squareLogo %}
+    <link rel="icon" href="{{ domainCountry.squareLogo.url }}">
+    <link rel="apple-touch-icon" href="{{ domainCountry.squareLogo.url }}">
+    {% else %}
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon-32x32.png' %}">
     <link rel="icon" type="image/png" sizes="16x16" href= "{% static 'favicon-16x16.png' %}">
-    <link rel="manifest" href="{% static 'site.webmanifest' %}">
+    {% endif %}
+    <link rel="manifest" href="{% url 'webManifest' %}">
     <style type="text/css">
         .errorlist {
             color: red;
@@ -55,7 +60,7 @@
 
     <div class="ui labeled icon left inline vertical sidebar menu"">
         <div class="item" style="height: 52.57px; display: grid; place-items: center;">
-            <img src="{% static 'favicon-32x32.png' %}">
+            <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'favicon-32x32.png' %}{% endif %}" style="height: 32px; width: auto; max-width: 100%; object-fit: contain">
         </div>
         <a class="item" href="{% url 'events:dashboard' %}">
             <i class="home icon"> </i>
@@ -164,7 +169,7 @@
         {% endblock %}
     </div>
     <footer>
-        <a href="https://robocupjunior.org.au">RoboCup Junior Australia</a>
+        <a href="https://robocupjunior.org.au">{{ siteDetails.organisationName }}</a>
         <span> - </span>
         <a href="mailto:digitalplatforms@robocupjunior.org.au?subject=Support%2FFeedback%3A%20Registration%20System">Support and Feedback</a>
         <span> - </span>

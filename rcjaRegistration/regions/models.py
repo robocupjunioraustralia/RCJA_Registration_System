@@ -15,6 +15,10 @@ from rcjaRegistration.storageBackends import PublicMediaStorage
 import bleach
 
 PARTICIPANT_DEED_BLEACH_TAGS = ['p', 'b', 'i', 'u', 'em', 'strong', 'a', 'br', 'ol', 'ul', 'li']
+TERMS_AND_CONDITIONS_BLEACH_TAGS = ['p', 'b', 'i', 'u', 'em', 'strong', 'a', 'br', 'ol', 'ul', 'li']
+
+# Dot separated labels of lowercase letters, numbers and hyphens, that don't start or end with a hyphen
+DOMAIN_REGEX = r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\Z'
 
 # **********MODELS**********
 
@@ -22,6 +26,32 @@ class Country(models.Model):
     name = models.CharField('Name', max_length=100, unique=True)
     alphaCode = models.CharField('Country code', max_length=3, unique=True, validators=[RegexValidator(regex=r'^[A-Z]{3}$', message='Enter a three-letter uppercase country code.')])
     associationMembershipEnabled = models.BooleanField('Association membership enabled', default=False)
+    domain = models.CharField(
+        'Domain',
+        max_length=253,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[RegexValidator(regex=DOMAIN_REGEX, message='Enter a lowercase domain without the protocol, port or path.')],
+        help_text='Domain used to access this country, without the protocol, port or path. E.g. enter.robocupjunior.org.au',
+    )
+    # Organisation details, defaults for blank fields are in regions.utils.getSiteDetails
+    organisationName = models.CharField('Organisation name', max_length=100, blank=True, help_text='Displayed on the login page, emails and other pages. If blank the default is used.')
+    adminSiteTitle = models.CharField('Admin site title', max_length=100, blank=True, help_text='Displayed in the header and browser tab of the admin site. If blank the default is used.')
+    supportEmail = models.EmailField('Support email', blank=True, help_text='If blank the default is used.')
+    supportEmailSubject = models.CharField('Support email subject', max_length=100, blank=True, help_text='Subject of emails created from the support link on the login page. If blank the default is used.')
+    termsAndConditions = models.TextField(
+        'Terms and conditions',
+        blank=True,
+        help_text='HTML, sanitized on display. Allowed tags: p, br, b, strong, i, em, u, a, ul, ol, li. If blank the default terms and conditions are used.',
+    )
+    # Images
+    logo = UUIDImageField('Logo', storage=PublicMediaStorage(), upload_prefix="CountryLogo", original_filename_field="logoOriginalFilename", null=True, blank=True)
+    logoOriginalFilename = models.CharField('Logo original filename', max_length=300, null=True, blank=True, editable=False)
+    squareLogo = UUIDImageField('Square logo', storage=PublicMediaStorage(), upload_prefix="CountrySquareLogo", original_filename_field="squareLogoOriginalFilename", null=True, blank=True, help_text='Used for the browser tab and phone home screen icons. Should be a square PNG, at least 512x512 pixels, with a solid background.')
+    squareLogoOriginalFilename = models.CharField('Square logo original filename', max_length=300, null=True, blank=True, editable=False)
+    loginSplashImage = UUIDImageField('Login splash image', storage=PublicMediaStorage(), upload_prefix="CountryLoginSplashImage", original_filename_field="loginSplashImageOriginalFilename", null=True, blank=True)
+    loginSplashImageOriginalFilename = models.CharField('Login splash image original filename', max_length=300, null=True, blank=True, editable=False)
 
     # *****Meta and clean*****
     class Meta:
@@ -60,6 +90,38 @@ class Country(models.Model):
     # *****Methods*****
 
     # *****Get Methods*****
+
+    # Image methods
+
+    def logoFilesize(self):
+        return filesizeformat(self.logo.size)
+    logoFilesize.short_description = 'Size'
+
+    def logoTag(self):
+        return format_html('<img src="{}" height="200" />', self.logo.url)
+    logoTag.short_description = 'Preview'
+
+    def squareLogoFilesize(self):
+        return filesizeformat(self.squareLogo.size)
+    squareLogoFilesize.short_description = 'Size'
+
+    def squareLogoTag(self):
+        return format_html('<img src="{}" height="200" />', self.squareLogo.url)
+    squareLogoTag.short_description = 'Preview'
+
+    def loginSplashImageFilesize(self):
+        return filesizeformat(self.loginSplashImage.size)
+    loginSplashImageFilesize.short_description = 'Size'
+
+    def loginSplashImageTag(self):
+        return format_html('<img src="{}" height="200" />', self.loginSplashImage.url)
+    loginSplashImageTag.short_description = 'Preview'
+
+    def bleachedTermsAndConditions(self):
+        return mark_safe(bleach.clean(
+            self.termsAndConditions,
+            tags=TERMS_AND_CONDITIONS_BLEACH_TAGS,
+        ))
 
     def __str__(self):
         return self.name

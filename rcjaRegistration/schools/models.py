@@ -2,8 +2,10 @@ from django.db import models
 from django.db.models.functions import Lower
 from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import RegexValidator, MinLengthValidator
+
+from regions.utils import getSiteDetails
 
 # **********MODELS**********
 
@@ -40,7 +42,7 @@ class School(SaveDeleteMixin, models.Model):
         verbose_name = 'School'
         ordering = ['name']
         constraints = [
-            models.UniqueConstraint(Lower('name'), 'country', name='School_name_country', violation_error_message='School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au.'),
+            models.UniqueConstraint(Lower('name'), 'country', name='School_name_country', violation_error_code='schoolNameExists', violation_error_message='School with this name exists.'),
         ]
 
     def clean(self):
@@ -59,6 +61,17 @@ class School(SaveDeleteMixin, models.Model):
         # Raise any errors
         if errors:
             raise ValidationError(errors)
+
+    def validate_constraints(self, exclude=None):
+        try:
+            super().validate_constraints(exclude=exclude)
+        except ValidationError as e:
+            # Add support details here because the constraint message is static and the support email depends on the country
+            for error in e.error_dict.get(NON_FIELD_ERRORS, []):
+                if error.code == 'schoolNameExists':
+                    supportEmail = getSiteDetails(self.country)['supportEmail']
+                    error.message = f'{error.message} Please ask your school administrator to add you. If your school administrator has left, please contact us at {supportEmail}.'
+            raise
 
     # *****Permissions*****
     @classmethod

@@ -2,16 +2,22 @@
 
 {% load static %}
 
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ siteDetails.adminSiteTitle }}{% endblock %}
+
 {% block extrahead %}
+    {% if domainCountry.squareLogo %}
+    <link rel="icon" href="{{ domainCountry.squareLogo.url }}">
+    {% else %}
     <link rel="shortcut icon" href="{% static 'favicon.ico' %}" />
+    {% endif %}
 {% endblock %}
 
 {% block branding %}
     <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center">
         <h1 id="site-name" style="margin: 0; display: flex; align-items: center; flex-wrap: wrap; text-wrap: nowrap">
             <a href="{% url 'admin:index' %}">
-                <img src="{% static 'favicon-32x32.png' %}">
-                {{ site_header|default:_('Django administration') }}
+                <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'favicon-32x32.png' %}{% endif %}" style="height: 32px; width: auto; max-width: 200px; object-fit: contain">
+                {{ siteDetails.adminSiteTitle }}
             </a>
         </h1>
 

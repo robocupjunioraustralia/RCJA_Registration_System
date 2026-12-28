@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
 from django.template import loader
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.views import PasswordResetView
 from .forms import UserForm, UserSignupForm
 from django.http import JsonResponse
 from django.http import HttpResponseForbidden, HttpResponseBadRequest
@@ -19,7 +20,7 @@ from userquestions.models import Question, QuestionResponse
 from userquestions.forms import QuestionResponseForm
 from schools.models import School
 
-from regions.utils import getRegionsLookup
+from regions.utils import getCountryForRequest, getRegionsLookup, getSiteDetails
 from coordination.permissions import checkCoordinatorPermission
 
 @login_required
@@ -97,6 +98,12 @@ def signup(request):
         form = UserSignupForm()
 
     return render(request, 'registration/signup.html', {'form': form, 'regionsLookup': getRegionsLookup()})
+
+class DomainPasswordResetView(PasswordResetView):
+    # Emails are rendered without context processors, so the site details must be added explicitly
+    def form_valid(self, form):
+        self.extra_email_context = {'siteDetails': getSiteDetails(getCountryForRequest(self.request))}
+        return super().form_valid(form)
 
 def termsAndConditions(request):
     if request.user.is_authenticated:

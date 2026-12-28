@@ -24,10 +24,27 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
         'alphaCode',
+        'domain',
     ]
+    fieldsets = (
+        (None, {
+            'fields': ('name', 'alphaCode', 'domain', 'associationMembershipEnabled')
+        }),
+        ('Organisation details', {
+            'fields': ('organisationName', 'adminSiteTitle', 'supportEmail', 'supportEmailSubject', 'termsAndConditions')
+        }),
+        ('Images', {
+            'fields': (
+                ('logo', 'logoOriginalFilename', 'logoFilesize', 'logoTag'),
+                ('squareLogo', 'squareLogoOriginalFilename', 'squareLogoFilesize', 'squareLogoTag'),
+                ('loginSplashImage', 'loginSplashImageOriginalFilename', 'loginSplashImageFilesize', 'loginSplashImageTag'),
+            )
+        }),
+    )
     search_fields = [
         'name',
-        'alphaCode'
+        'alphaCode',
+        'domain',
     ]
     actions = [
         'export_as_csv'
@@ -35,20 +52,34 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     exportFields = [
         'pk',
         'name',
-        'alphaCode'
+        'alphaCode',
+        'domain',
+        'organisationName',
+        'adminSiteTitle',
+        'supportEmail',
+        'supportEmailSubject',
     ]
     readonly_fields = [
+        'logoOriginalFilename',
+        'logoFilesize',
+        'logoTag',
+        'squareLogoOriginalFilename',
+        'squareLogoFilesize',
+        'squareLogoTag',
+        'loginSplashImageOriginalFilename',
+        'loginSplashImageFilesize',
+        'loginSplashImageTag',
     ]
 
     countryFilterLookup = 'pk'
     fieldFilteringModel = Country
 
-    # Name and abbreviation are only editable by superusers
+    # Name, country code and domain are only editable by superusers
     def get_readonly_fields(self, request, obj):
         readonly_fields = super().get_readonly_fields(request, obj)
 
         if not request.user.is_superuser:
-            readonly_fields = readonly_fields + ['name', 'alphaCode']
+            readonly_fields = readonly_fields + ['name', 'alphaCode', 'domain']
 
         return readonly_fields
 

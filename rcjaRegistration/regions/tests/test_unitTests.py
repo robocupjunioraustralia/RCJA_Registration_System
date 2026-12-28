@@ -1,14 +1,97 @@
 from common.baseTests import createStates
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils.functional import SimpleLazyObject
 
-from regions.utils import getRegionsLookup
+from regions.utils import SITE_DETAILS_DEFAULTS, getCountryForRequest, getRegionsLookup, getSiteDetails
 from regions.models import Country, State, Region
 
 from users.models import User
 from schools.models import School
 
+
+class TestCountryDomain(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.country = Country.objects.get(alphaCode='AUS')
+
+    def testValidDomains(self):
+        for domain in ['enter.example.org.au', 'my-site.example.com', 'localhost', '127.0.0.1', None]:
+            with self.subTest(domain=domain):
+                self.country.domain = domain
+                self.country.full_clean()
+
+    def testInvalidDomains(self):
+        for domain in ['https://example.com', 'example.com:8000', 'example.com/path', 'Example.com', 'example..com', '-example.com', 'example.com.', 'example.com\n']:
+            with self.subTest(domain=domain):
+                self.country.domain = domain
+                with self.assertRaises(ValidationError) as cm:
+                    self.country.full_clean()
+                self.assertEqual(['domain'], list(cm.exception.message_dict))
+
+    def testMultipleCountriesWithoutDomain(self):
+        Country(name='New Zealand', alphaCode='NZL').full_clean()
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.assertEqual(2, Country.objects.filter(domain=None).count())
+
+class TestGetCountryForRequest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.country = Country.objects.get(alphaCode='AUS')
+        cls.country.domain = 'localhost'
+        cls.country.save()
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    def getCountry(self, host):
+        with self.settings(ALLOWED_HOSTS=['*']):
+            return getCountryForRequest(RequestFactory().get('/', headers={'host': host}))
+
+    def testMatch(self):
+        for host in ['localhost', 'localhost:8000', 'LOCALHOST']:
+            with self.subTest(host=host):
+                self.assertEqual(self.country, self.getCountry(host))
+
+    def testNoMatch(self):
+        for host in ['example.com', 'sub.localhost']:
+            with self.subTest(host=host):
+                self.assertIsNone(self.getCountry(host))
+
+class TestGetSiteDetails(TestCase):
+    countryDetails = {
+        'organisationName': 'Test Organisation',
+        'adminSiteTitle': 'Test Admin',
+        'supportEmail': 'support@example.com',
+        'supportEmailSubject': 'Test Subject',
+    }
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    def setCountryDetails(self, **details):
+        Country.objects.filter(pk=self.country.pk).update(**details)
+        self.country.refresh_from_db()
+
+    def testNoCountry(self):
+        self.assertEqual(SITE_DETAILS_DEFAULTS, getSiteDetails(None))
+
+    def testLazyNoCountry(self):
+        # The context processor passes a lazy object, which is not None even when it wraps None
+        self.assertEqual(SITE_DETAILS_DEFAULTS, getSiteDetails(SimpleLazyObject(lambda: None)))
+
+    def testCountryAllBlank(self):
+        self.assertEqual(SITE_DETAILS_DEFAULTS, getSiteDetails(self.country))
+
+    def testCountryAllSet(self):
+        self.setCountryDetails(**self.countryDetails)
+        self.assertEqual(self.countryDetails, getSiteDetails(self.country))
+
+    def testEachFieldFallsBackIndependently(self):
+        for field, value in self.countryDetails.items():
+            with self.subTest(field=field):
+                self.setCountryDetails(**{**dict.fromkeys(self.countryDetails, ''), field: value})
+                self.assertEqual({**SITE_DETAILS_DEFAULTS, field: value}, getSiteDetails(self.country))
 
 class TestRegionClean(TestCase):
     @classmethod

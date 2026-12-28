@@ -46,12 +46,30 @@ class Test_Country_SuperUser(Country_Base, Base_Test_SuperUser, TestCase):
     expectedAddEditableFields = [
         ('name', 'Name'),
         ('alphaCode', 'Country code'),
+        ('domain', 'Domain'),
         ('associationMembershipEnabled', 'Association membership enabled'),
+        ('organisationName', 'Organisation name'),
+        ('adminSiteTitle', 'Admin site title'),
+        ('supportEmail', 'Support email'),
+        ('supportEmailSubject', 'Support email subject'),
+        ('termsAndConditions', 'Terms and conditions'),
+        ('logo', 'Logo'),
+        ('squareLogo', 'Square logo'),
+        ('loginSplashImage', 'Login splash image'),
     ]
     expectedChangeEditableFields = [
         ('name', 'Name'),
         ('alphaCode', 'Country code'),
+        ('domain', 'Domain'),
         ('associationMembershipEnabled', 'Association membership enabled'),
+        ('organisationName', 'Organisation name'),
+        ('adminSiteTitle', 'Admin site title'),
+        ('supportEmail', 'Support email'),
+        ('supportEmailSubject', 'Support email subject'),
+        ('termsAndConditions', 'Terms and conditions'),
+        ('logo', 'Logo'),
+        ('squareLogo', 'Square logo'),
+        ('loginSplashImage', 'Login splash image'),
     ]
 
 class Country_Coordinators_Base(Country_Base):
@@ -77,7 +95,16 @@ class Country_StateCoordinators_Base(Country_Coordinators_Base):
     expectedChangeReadonlyFields = [
         ('name', 'Name'),
         ('alphaCode', 'Country code'),
+        ('domain', 'Domain'),
         ('associationMembershipEnabled', 'Association membership enabled'),
+        ('organisationName', 'Organisation name'),
+        ('adminSiteTitle', 'Admin site title'),
+        ('supportEmail', 'Support email'),
+        ('supportEmailSubject', 'Support email subject'),
+        ('termsAndConditions', 'Terms and conditions'),
+        ('logo', 'Logo'),
+        ('squareLogo', 'Square logo'),
+        ('loginSplashImage', 'Login splash image'),
     ]
 
 class Test_Country_FullCoordinator(Country_StateCoordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -93,10 +120,19 @@ class Test_Country_CountryWideFullCoordinator(Country_Coordinators_Base, Base_Te
     expectedChangeReadonlyFields = [
         ('name', 'Name'),
         ('alphaCode', 'Country code'),
+        ('domain', 'Domain'),
     ]
 
     expectedChangeEditableFields = [
         ('associationMembershipEnabled', 'Association membership enabled'),
+        ('organisationName', 'Organisation name'),
+        ('adminSiteTitle', 'Admin site title'),
+        ('supportEmail', 'Support email'),
+        ('supportEmailSubject', 'Support email subject'),
+        ('termsAndConditions', 'Terms and conditions'),
+        ('logo', 'Logo'),
+        ('squareLogo', 'Square logo'),
+        ('loginSplashImage', 'Login splash image'),
     ]
 
 class Test_Country_ViewCoordinator(Country_StateCoordinators_Base, Base_Test_ViewCoordinator, TestCase):

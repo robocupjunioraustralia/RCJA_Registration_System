@@ -1,6 +1,28 @@
 from django.db.models import Q
+from django.http.request import split_domain_port
 
-from regions.models import State, Region
+from regions.models import Country, State, Region
+
+# Used if no country matches the domain or the field is blank on the country
+SITE_DETAILS_DEFAULTS = {
+    'organisationName': 'RoboCup Junior Australia',
+    'adminSiteTitle': 'RCJA Admin',
+    'supportEmail': 'entersupport@robocupjunior.org.au',
+    'supportEmailSubject': 'RCJA Registration System',
+}
+
+def getCountryForRequest(request):
+    """
+    Returns the country whose domain matches the domain of the request, ignoring the port, or None if no country matches.
+    """
+    domain, _ = split_domain_port(request.get_host())
+    return Country.objects.filter(domain=domain).first()
+
+def getSiteDetails(country):
+    """
+    Returns a dictionary of the organisation details to display for a country, which can be None, using the defaults for any that aren't set.
+    """
+    return {field: getattr(country, field, None) or default for field, default in SITE_DETAILS_DEFAULTS.items()}
 
 class RegionLookupObj:
     def __init__(self, stateID, regions):
