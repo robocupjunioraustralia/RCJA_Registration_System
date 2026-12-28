@@ -110,7 +110,7 @@ class DivisionCategory(models.Model):
 class Division(models.Model):
     # Foreign keys
     country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
-    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a country-wide division. Global divisions are only editable by country-wide administrators.')
+    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeCompetition': True}, help_text='Leave blank for a country-wide division. Country-wide divisions are only editable by country-wide administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)

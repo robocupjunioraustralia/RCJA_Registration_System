@@ -36,7 +36,7 @@ def getRegionsLookup():
 
     regionsLookup = []
 
-    # Add blank state id with global regions for when no state selected
+    # Add blank state id with country-wide regions for when no state selected
     regionsLookup.append(RegionLookupObj('', Region.objects.filter(state=None)))
 
     # Add regions for each state

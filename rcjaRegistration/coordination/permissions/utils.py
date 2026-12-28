@@ -216,7 +216,7 @@ def checkCoordinatorPermissionLevel(request, obj, permisisonLevels):
         return False
 
     # Check coordinator object
-    # Check for both global coordinator (state=None) and state coordinator (state=obj.getState())
+    # Check for both country-wide coordinator (state=None) and state coordinator (state=obj.getState())
     return request.user.coordinator_set.filter(Q(state=None) | Q(state=obj.getState()), country=getObjectCountry(obj), permissionLevel__in=permisisonLevels).exists()
 
 def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverride=None):

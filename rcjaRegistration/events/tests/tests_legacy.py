@@ -35,7 +35,7 @@ def commonSetUp(obj):
         name='New South Wales',
         abbreviation='NSW'
     )
-    obj.globalState = State.objects.create(
+    obj.countryWideState = State.objects.create(
         country=obj.country,
         typeCompetition=True, typeUserRegistration=True, typeCountryWide = True,
         name='National',
@@ -201,7 +201,7 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         response = self.client.get(reverse('events:dashboard'))
         self.assertNotContains(response, 'test new yes reg')
 
-    def testNewEventOtherStateGlobalEventLoad(self):
+    def testNewEventOtherStateCountryWideEventLoad(self):
         self.newEventTeam.delete()
         self.newEvent.state = self.state2
         self.newEvent.countryWide = True
@@ -209,9 +209,9 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
 
-    def testNewEventGlobalStateLoad(self):
+    def testNewEventCountryWideStateLoad(self):
         self.newEventTeam.delete()
-        self.newEvent.state = self.globalState
+        self.newEvent.state = self.countryWideState
         self.newEvent.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
@@ -934,11 +934,11 @@ class TestEventMethods(TestCase):
     def testStr_state(self):
         self.assertEqual(str(self.event), "Event 1 2019 (VIC)")
 
-    def testStr_global(self):
+    def testStr_countryWide(self):
         self.event.countryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
-    def testStr_globalState(self):
+    def testStr_countryWideState(self):
         self.event.state.typeCountryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 

@@ -255,7 +255,7 @@ class State(SaveDeleteMixin, models.Model):
 class Region(models.Model):
     # Foreign keys
     country = models.ForeignKey(Country, verbose_name='Country', on_delete=models.PROTECT)
-    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True}, help_text='Leave blank for a global region. Global regions are only editable by global administrators.')
+    state = models.ForeignKey('regions.State', verbose_name='State', on_delete=models.PROTECT, null=True, blank=True, limit_choices_to={'typeUserRegistration': True}, help_text='Leave blank for a country-wide region. Country-wide regions are only editable by country-wide administrators.')
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)

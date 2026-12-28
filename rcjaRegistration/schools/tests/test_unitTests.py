@@ -66,7 +66,7 @@ class TestSchoolRegionFieldClean(TestCase):
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
-    def testNoStateGlobalRegionValid(self):
+    def testNoStateCountryWideRegionValid(self):
         # State and region are required fields but not handled by clean
         school = School(
             name='New School',
@@ -79,7 +79,7 @@ class TestSchoolRegionFieldClean(TestCase):
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
-    def testStateGlobalRegionValid(self):
+    def testStateCountryWideRegionValid(self):
         school = School(
             name='New School',
             state=self.state1,

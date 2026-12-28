@@ -333,7 +333,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='change').exists())
         self.assertFalse(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
-    def testCorrectPermissionsAddedFullGlobal(self):
+    def testCorrectPermissionsAddedFullCountryWide(self):
         Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=None, permissionLevel='full', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
@@ -341,7 +341,7 @@ class TestUpdateUserPermissions(TestCase):
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='change').exists())
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='delete').exists())
 
-    def testCorrectPermissionsAddedViewallGlobal(self):
+    def testCorrectPermissionsAddedViewallCountryWide(self):
         Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=None, permissionLevel='viewall', position='Position') # Calls update user permissions
 
         self.assertTrue(self.user1.user_permissions.filter(codename__contains='view').exists())
@@ -520,7 +520,7 @@ class TestUserRegionFieldClean(TestCase):
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
-    def testNoStateGlobalRegionValid(self):
+    def testNoStateCountryWideRegionValid(self):
         user = User(
             email='test@test.com',
             homeState=None,
@@ -532,7 +532,7 @@ class TestUserRegionFieldClean(TestCase):
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
-    def testStateGlobalRegionValid(self):
+    def testStateCountryWideRegionValid(self):
         user = User(
             email='test@test.com',
             homeState=self.state1,
