@@ -552,11 +552,25 @@ class TestEventClean(TestCase):
         self.year.country = otherCountry
         self.assertRaises(ValidationError, self.year.full_clean)
 
+    def testYearCountryCanChangeWithoutEvent(self):
+        year = Year.objects.create(year=2025, country=self.country)
+        year.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
     def testEventStateMustMatchYearCountry(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
         otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
         event = Event(year=otherYear, state=self.newState, name='Invalid event', eventType='competition', directEnquiriesTo=self.user)
         self.assertRaises(ValidationError, event.full_clean)
+
+    def testEventStateCanMatchYearCountry(self):
+        try:
+            self.newEvent.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
 
     def testStatusPublished(self):
         self.event.status = 'published'
@@ -1264,7 +1278,6 @@ class TestEventMethods(TestCase):
             reverse('participationdeeds:coordinator_summary', kwargs={'eventID': self.event.id}),
         )
 
-
 class TestEventAdminMethods(TestCase):
     def setUp(self):
         from django.contrib.admin.sites import site
@@ -1297,7 +1310,6 @@ class TestEventAdminMethods(TestCase):
         self.assertIn('View', link_html)
         self.assertIn(self.event.participationDeedsSummaryURL(), link_html)
 
-
 def newSetupEvent(self):
     self.division1 = Division.objects.create(name='Division 1', country=self.country)
     self.event = Event(
@@ -1325,6 +1337,12 @@ class TestAvailableDivisionClean(TestCase):
     def testBillingEntryFeeAndTypeValidBlank(self):
         try:
             self.availableDivision.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testDivisionCanMatchEventCountry(self):
+        try:
+            self.availableDivision.full_clean()
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
@@ -1411,6 +1429,9 @@ class TestAvailableDivisionMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.availableDivision.getState(), self.newState)
 
+    def testGetCountry(self):
+        self.assertEqual(self.availableDivision.getCountry(), self.country)
+
 class TestDivisionClean(TestCase):
     def setUp(self):
         commonSetUp(self)
@@ -1452,10 +1473,26 @@ class TestDivisionClean(TestCase):
         division = Division(country=self.country, state=self.newState, category=category, name='Invalid division')
         self.assertRaises(ValidationError, division.full_clean)
 
+    def testCategoryCanMatchDivisionCountry(self):
+        category = DivisionCategory.objects.create(country=self.country, name='Matching category')
+        division = Division(country=self.country, state=self.newState, category=category, name='Valid division')
+        try:
+            division.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
     def testDivisionCountryCannotChangeWithAvailableDivision(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
         self.division1.country = otherCountry
         self.assertRaises(ValidationError, self.division1.full_clean)
+
+    def testDivisionCountryCanChangeWithoutAvailableDivision(self):
+        division = Division.objects.create(country=self.country, name='Division without available division')
+        division.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            division.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
 
     def testDivisionCategoryCountryCannotChangeWithDivision(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
@@ -1469,6 +1506,21 @@ class TestDivisionClean(TestCase):
             'Cannot change country due to Division connected to this DivisionCategory',
             context.exception.message_dict['country'],
         )
+
+    def testDivisionCategoryCountryCanChangeWithoutDivision(self):
+        category = DivisionCategory.objects.create(country=self.country, name='Category without division')
+        category.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            category.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+class TestDivisionCategoryMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testGetCountry(self):
+        self.assertEqual(self.divCategory.getCountry(), self.country)
 
 class TestDivisionMethods(TestCase):
     def setUp(self):

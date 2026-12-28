@@ -1408,6 +1408,15 @@ class TestPlatformClean(TestCase):
         category.country = otherCountry
         self.assertRaises(ValidationError, category.full_clean)
 
+    def testPlatformCategoryCountryCanChangeWithoutPlatform(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Category without platforms')
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category.country = otherCountry
+        try:
+            category.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
     def testHardwareAndSoftwareCategoriesMustMatchCountry(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
         category = PlatformCategory.objects.create(country=otherCountry, name='NZ category')
@@ -1415,6 +1424,40 @@ class TestPlatformClean(TestCase):
         software = SoftwarePlatform(country=self.newState.country, name='Invalid software', category=category)
         self.assertRaises(ValidationError, hardware.full_clean)
         self.assertRaises(ValidationError, software.full_clean)
+
+    def testHardwareAndSoftwareCategoriesCanMatchCountry(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Matching category')
+        hardware = HardwarePlatform(country=self.newState.country, name='Valid hardware', category=category)
+        software = SoftwarePlatform(country=self.newState.country, name='Valid software', category=category)
+        try:
+            hardware.full_clean()
+            software.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+class TestPlatformCategoryMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.category = PlatformCategory.objects.create(country=self.newState.country, name='Test category')
+
+    def testGetCountry(self):
+        self.assertEqual(self.category.getCountry(), self.newState.country)
+
+class TestHardwarePlatformMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.hardware = HardwarePlatform.objects.create(country=self.newState.country, name='Test hardware')
+
+    def testGetCountry(self):
+        self.assertEqual(self.hardware.getCountry(), self.newState.country)
+
+class TestSoftwarePlatformMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.software = SoftwarePlatform.objects.create(country=self.newState.country, name='Test software')
+
+    def testGetCountry(self):
+        self.assertEqual(self.software.getCountry(), self.newState.country)
 
 class TestTeamClean(TestCase):
     email1 = 'user1@user.com'
@@ -1696,6 +1739,34 @@ class TestTeamMethods(TestCase):
         student.save()
         self.assertEqual(student.participationDeedSignedDateTime(), deed.signedDateTime)
 
+class TestStudentMethods(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    email_superUser = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        newCommonSetUp(self)
+        self.team = Team.objects.create(
+            event=self.event,
+            mentorUser=self.user1,
+            name='Student methods team',
+            division=self.division1,
+        )
+        self.student = Student(
+            team=self.team,
+            firstName='Test',
+            lastName='Student',
+            yearLevel=7,
+            gender='other',
+        )
+
+    def testGetState(self):
+        self.assertEqual(self.student.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.student.getCountry(), self.country)
 
 class TestTeamAdminMethods(TestCase):
     email1 = 'user1@user.com'
@@ -1732,7 +1803,6 @@ class TestTeamAdminMethods(TestCase):
         student.participationDeed = deed
         student.save()
         self.assertEqual(self.inline.participationDeedStatus(student), 'Complete (Parent Name)')
-
 
 class TestTeamCreationFormValidation_School(TestCase):
     email1 = 'user1@user.com'
