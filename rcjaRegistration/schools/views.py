@@ -36,7 +36,7 @@ def create(request):
     else:
         form = SchoolForm(user=request.user)
 
-    return render(request, 'schools/createSchool.html', {'form': form, 'regionsLookup': getRegionsLookup()})
+    return render(request, 'schools/createSchool.html', {'form': form, 'regionsLookup': getRegionsLookup(request.user.homeCountry)})
 
 @login_required
 def setCurrentSchool(request, schoolID):
@@ -133,7 +133,7 @@ def details(request):
 
             return redirect(reverse('events:dashboard'))
 
-    return render(request, 'schools/schoolDetails.html', {'form': form, 'campusFormset': campusFormset, 'schoolAdministratorFormset':schoolAdministratorFormset, 'regionsLookup': getRegionsLookup()})
+    return render(request, 'schools/schoolDetails.html', {'form': form, 'campusFormset': campusFormset, 'schoolAdministratorFormset':schoolAdministratorFormset, 'regionsLookup': getRegionsLookup(school.country)})
 
 @login_required
 def adminMergeSchools(request, school1ID, school2ID):

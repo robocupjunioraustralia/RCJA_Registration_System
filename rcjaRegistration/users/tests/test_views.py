@@ -1,6 +1,6 @@
 import unittest
 
-from regions.models import Country
+from regions.models import Country, State
 from common.baseTests import createStates, createUsers, createCountry2
 from django.core import mail
 from django.test import TestCase
@@ -354,6 +354,122 @@ class Test_response_setCurrentAdminCountry(TestCase):
         # Check no update to value
         self.user_state1_fullcoordinator.refresh_from_db()
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminCountry, None)
+
+class Base_Test_UserFormCountry:
+    @classmethod
+    def setUpTestData(cls):
+        createStates(cls)
+        createUsers(cls)
+        createCountry2(cls)
+        cls.country1 = cls.state1.country
+
+    def setDomainCountry(self, country):
+        Country.objects.update(domain=None)
+        Country.objects.filter(pk=country.pk).update(domain='testserver')
+
+    def payload(self, state, region, **kwargs):
+        return {
+            'first_name': 'First',
+            'last_name': 'Last',
+            'email': 'new@user.com',
+            'mobileNumber': '12345',
+            'homeState': state.id,
+            'homeRegion': region.id,
+            **kwargs,
+        }
+
+    def assertCountry1Choices(self, response):
+        self.assertCountEqual(response.context['form'].fields['homeState'].queryset, [self.state1, self.state2])
+        self.assertCountEqual(response.context['form'].fields['homeRegion'].queryset, [self.region1, self.region2_state1, self.region3_state2])
+        self.assertCountEqual([x.id for x in response.context['regionsLookup']], ['', self.state1.id, self.state2.id])
+
+    def assertCountry2Choices(self, response):
+        self.assertCountEqual(response.context['form'].fields['homeState'].queryset, [self.country2_state1])
+        self.assertCountEqual(response.context['form'].fields['homeRegion'].queryset, [self.country2_region1, self.country2_region2_state1])
+        self.assertCountEqual([x.id for x in response.context['regionsLookup']], ['', self.country2_state1.id])
+
+class Test_SignupCountry(Base_Test_UserFormCountry, TestCase):
+    def signupPayload(self, state, region, **kwargs):
+        return self.payload(state, region, password=self.password, passwordConfirm=self.password, **kwargs)
+
+    def testCountrySetFromDomain(self):
+        for country, state, region in [
+            (self.country1, self.state1, self.region2_state1),
+            (self.country2, self.country2_state1, self.country2_region2_state1),
+        ]:
+            with self.subTest(country=country):
+                self.setDomainCountry(country)
+                self.client.logout()
+                email = f'{country.alphaCode}@new.com'
+                response = self.client.post(reverse('users:signup'), self.signupPayload(state, region, email=email))
+                self.assertRedirects(response, reverse('users:details'))
+                self.assertEqual(User.objects.get(email__iexact=email).homeCountry, country)
+
+    def testPostedCountryIgnored(self):
+        self.setDomainCountry(self.country2)
+        self.client.post(reverse('users:signup'), self.signupPayload(self.country2_state1, self.country2_region1, homeCountry=self.country1.id))
+        self.assertEqual(User.objects.get(email='new@user.com').homeCountry, self.country2)
+
+    def testChoicesFilteredToDomainCountry(self):
+        self.setDomainCountry(self.country1)
+        self.assertCountry1Choices(self.client.get(reverse('users:signup')))
+
+        self.setDomainCountry(self.country2)
+        self.assertCountry2Choices(self.client.get(reverse('users:signup')))
+
+    def testNotUserRegistrationStateExcluded(self):
+        self.setDomainCountry(self.country2)
+        State.objects.create(country=self.country2, name='Not Registration', abbreviation='NOT')
+        self.assertCountry2Choices(self.client.get(reverse('users:signup')))
+
+    def testOtherCountryStateAndRegionRejected(self):
+        self.setDomainCountry(self.country2)
+        response = self.client.post(reverse('users:signup'), self.signupPayload(self.state1, self.region1))
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(response.context['form'].errors, ['homeState', 'homeRegion'])
+        self.assertFalse(User.objects.filter(email='new@user.com').exists())
+
+    def testNoCountryForDomain(self):
+        Country.objects.update(domain=None)
+        self.assertEqual(self.client.get(reverse('users:signup')).status_code, 404)
+
+        response = self.client.post(reverse('users:signup'), self.signupPayload(self.state1, self.region1))
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(User.objects.filter(email='new@user.com').exists())
+
+class Test_DetailsCountry(Base_Test_UserFormCountry, TestCase):
+    def setUp(self):
+        # Domain country is different to the user's home country
+        self.setDomainCountry(self.country1)
+        self.user = self.user_country2_state1_school1_mentor1
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+
+    def detailsPayload(self, state, region, **kwargs):
+        return self.payload(state, region, **{
+            'questionresponse_set-TOTAL_FORMS': 0,
+            'questionresponse_set-INITIAL_FORMS': 0,
+            'questionresponse_set-MIN_NUM_FORMS': 0,
+            'questionresponse_set-MAX_NUM_FORMS': 0,
+        }, **kwargs)
+
+    def testCountryNotChanged(self):
+        response = self.client.post(reverse('users:details'), self.detailsPayload(self.country2_state1, self.country2_region2_state1, homeCountry=self.country1.id))
+        self.assertEqual(response.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'First')
+        self.assertEqual(self.user.homeCountry, self.country2)
+
+    def testChoicesFilteredToHomeCountry(self):
+        self.assertCountry2Choices(self.client.get(reverse('users:details')))
+
+    def testDomainCountryStateAndRegionRejected(self):
+        response = self.client.post(reverse('users:details'), self.detailsPayload(self.state1, self.region1))
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(response.context['form'].errors, ['homeState', 'homeRegion'])
+
+    def testNoCountryForDomain(self):
+        Country.objects.update(domain=None)
+        self.assertCountry2Choices(self.client.get(reverse('users:details')))
 
 class Test_PasswordReset(TestCase):
     def setUp(self):

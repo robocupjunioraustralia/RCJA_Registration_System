@@ -76,13 +76,18 @@ def details(request):
 
             return redirect(reverse('events:dashboard'))
 
-    return render(request, 'registration/profile.html', {'form': form, 'questionFormset': questionFormset, 'schools':schools, 'regionsLookup': getRegionsLookup()})
+    return render(request, 'registration/profile.html', {'form': form, 'questionFormset': questionFormset, 'schools':schools, 'regionsLookup': getRegionsLookup(request.user.homeCountry)})
 
 @sensitive_post_parameters('password', 'passwordConfirm')
 @sensitive_variables('form', 'cleaned_data')
 def signup(request):
+    # New users get the country of the domain they sign up on
+    country = getCountryForRequest(request)
+    if country is None:
+        raise Http404("No country found for this domain")
+
     if request.method == 'POST':
-        form = UserSignupForm(request.POST)
+        form = UserSignupForm(request.POST, country=country)
 
         if form.is_valid():
             # Save user
@@ -95,9 +100,9 @@ def signup(request):
             login(request, user)
             return redirect(reverse('users:details'))
     else:
-        form = UserSignupForm()
+        form = UserSignupForm(country=country)
 
-    return render(request, 'registration/signup.html', {'form': form, 'regionsLookup': getRegionsLookup()})
+    return render(request, 'registration/signup.html', {'form': form, 'regionsLookup': getRegionsLookup(country)})
 
 class DomainPasswordResetView(PasswordResetView):
     # Emails are rendered without context processors, so the site details must be added explicitly

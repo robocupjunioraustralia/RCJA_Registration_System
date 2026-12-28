@@ -29,18 +29,18 @@ class RegionLookupObj:
         self.id = stateID
         self.regions = regions
 
-def getRegionsLookup():
+def getRegionsLookup(country):
     """
-    Creates a list of objects with state id and a list of regions that are available for that state.
+    Creates a list of objects with state id and a list of regions that are available for that state, for the states and regions in the country.
     """
 
     regionsLookup = []
 
     # Add blank state id with country-wide regions for when no state selected
-    regionsLookup.append(RegionLookupObj('', Region.objects.filter(state=None)))
+    regionsLookup.append(RegionLookupObj('', Region.objects.filter(country=country, state=None)))
 
     # Add regions for each state
-    for state in State.objects.filter(typeUserRegistration=True):
-        regionsLookup.append(RegionLookupObj(state.id, Region.objects.filter(Q(state=None) | Q(state=state))))
+    for state in State.objects.filter(country=country, typeUserRegistration=True):
+        regionsLookup.append(RegionLookupObj(state.id, Region.objects.filter(Q(state=None) | Q(state=state), country=country)))
 
     return regionsLookup

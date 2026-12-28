@@ -153,12 +153,12 @@ class TestGetRegionsLookup(TestCase):
         self.state1.typeUserRegistration = False
         self.state1.save()
 
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertEqual(State.objects.filter(typeUserRegistration=True).count() + 1, len(lookup))
 
     def testRegistrationIn(self):
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertIn(self.state1.id, [x.id for x in lookup])
 
@@ -166,21 +166,43 @@ class TestGetRegionsLookup(TestCase):
         self.state1.typeUserRegistration = False
         self.state1.save()
 
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertNotIn(self.state1.id, [x.id for x in lookup])
 
     def testBlankIn(self):
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertIn('', [x.id for x in lookup])
 
     def testStateContent(self):
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertEqual(2, lookup[1].regions.count())
 
     def testBlankContent(self):
-        lookup = getRegionsLookup()
+        lookup = getRegionsLookup(self.state1.country)
 
         self.assertEqual(1, lookup[0].regions.count())
+
+    def testOtherCountryNotIn(self):
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        country2State = State.objects.create(country=country2, typeUserRegistration=True, name='NZ State', abbreviation='NZS')
+        country2Region = Region.objects.create(country=country2, name='NZ Country-wide Region')
+        country2StateRegion = Region.objects.create(country=country2, name='NZ State Region', state=country2State)
+
+        self.assertEqual(
+            {
+                '': [self.region1],
+                self.state1.id: [self.region1, self.region2_state1],
+                self.state2.id: [self.region1, self.region3_state2],
+            },
+            {x.id: list(x.regions) for x in getRegionsLookup(self.state1.country)},
+        )
+        self.assertEqual(
+            {
+                '': [country2Region],
+                country2State.id: [country2Region, country2StateRegion],
+            },
+            {x.id: list(x.regions) for x in getRegionsLookup(country2)},
+        )

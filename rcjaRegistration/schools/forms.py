@@ -13,11 +13,18 @@ class SchoolForm(ModelForm):
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
-        # Set the initial country to the user's home country if this is a new school
-        if not self.instance.pk:
-            self.initial['country'] = user.homeCountry.id
+        # Set the country to the user's home country if this is a new school
+        if self.instance.pk:
+            country = self.instance.country
+        else:
+            country = user.homeCountry
+            self.initial['country'] = country.id
         self.fields['country'].disabled = True
         self.fields['country'].widget = forms.HiddenInput()
+
+        # Filter state and region to the school's country
+        for field in ['state', 'region']:
+            self.fields[field].queryset = self.fields[field].queryset.filter(country=country)
 
         # Make fields required
         for field in ['postcode']:

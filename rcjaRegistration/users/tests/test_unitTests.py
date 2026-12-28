@@ -383,7 +383,7 @@ class TestUserForm(TestCase):
         self.validPayload['homeRegion'] = self.region1.id
 
     def createForm(self, data):
-        return UserForm(data=data)
+        return UserForm(data=data, instance=User(homeCountry=self.state1.country))
 
     def testValid(self):
         form = self.createForm(self.validPayload)
@@ -465,7 +465,7 @@ class TestUserSignupForm(TestUserForm):
     }
 
     def createForm(self, data):
-        return UserSignupForm(data=data)
+        return UserSignupForm(data=data, country=self.state1.country)
 
     def testPasswordRequired(self):
         payload = self.validPayload.copy()
