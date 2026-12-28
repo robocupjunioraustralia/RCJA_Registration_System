@@ -41,6 +41,8 @@ body {
 .deed-header-logo img {
     height: 96px;
     width: auto;
+    max-width: 100%;
+    object-fit: contain;
     display: block;
 }
 .deed-from-details {
@@ -64,7 +66,7 @@ body {
             <div class="ui segment deed-content-panel">
                 <div class="deed-header">
                     <div class="deed-header-logo">
-                        <img src="{% static 'apple-touch-icon.png' %}" alt="RoboCup Junior Australia">
+                        <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'apple-touch-icon.png' %}{% endif %}" alt="{{ siteDetails.organisationName }}">
                     </div>
                     <div class="deed-from-details">
                         <strong>{{ event.state.country.invoiceFromName }}</strong>

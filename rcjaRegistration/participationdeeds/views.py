@@ -31,12 +31,25 @@ from .participants import (
     summary_groups_for_event,
     participant_deed_counts,
 )
+from regions.utils import getSiteDetails
 from teams.models import Student, Team
 from workshops.models import WorkshopAttendee
 
 
-def _invalid_link_response(request, message='This participation deed link is invalid or has expired.'):
-    return render(request, 'participationdeeds/invalid.html', {'message': message}, status=400)
+def _event_country_context(event):
+    """Use the event's country for the images and site details, overriding the domain country set by the context processor."""
+    country = event.state.country
+    return {
+        'domainCountry': country,
+        'siteDetails': getSiteDetails(country),
+    }
+
+
+def _invalid_link_response(request, message='This participation deed link is invalid or has expired.', event=None):
+    context = {'message': message}
+    if event is not None:
+        context.update(_event_country_context(event))
+    return render(request, 'participationdeeds/invalid.html', context, status=400)
 
 
 def _client_ip_address(request):
@@ -89,7 +102,7 @@ def sign_participation_deed(request, token):
         return _invalid_link_response(request)
 
     if not deeds_available_for_event(event):
-        return _invalid_link_response(request)
+        return _invalid_link_response(request, event=event)
 
     lookup_form = ChildLookupForm(request.POST or None)
     sign_form = None
@@ -132,7 +145,7 @@ def sign_participation_deed(request, token):
                 )
                 if participant is not None and not participant.participationDeed_id:
                     attach_deed(participant, deed)
-                return render(request, 'participationdeeds/thanks.html', {'event': event})
+                return render(request, 'participationdeeds/thanks.html', {'event': event, **_event_country_context(event)})
             child_data = {
                 'firstName': request.POST.get('firstName', ''),
                 'lastName': request.POST.get('lastName', ''),
@@ -155,6 +168,7 @@ def sign_participation_deed(request, token):
         'deed_text': event.state.bleachedParticipationDeedText(),
         'today': timezone.localdate(),
         'token': token,
+        **_event_country_context(event),
     })
 
 

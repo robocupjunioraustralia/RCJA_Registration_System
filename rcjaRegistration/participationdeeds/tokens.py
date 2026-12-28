@@ -28,7 +28,7 @@ def dumps_school_or_mentor(event, school=None, mentorUser=None):
 
 def loads_school_or_mentor(token):
     data = signing.loads(token, salt=SALT_SCHOOL)
-    event = Event.objects.select_related('state').get(pk=data['event'])
+    event = Event.objects.select_related('state__country').get(pk=data['event'])
     school = None
     mentorUser = None
     if 'school' in data and data['school'] is not None:
