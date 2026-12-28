@@ -10,21 +10,9 @@ from django.db.models import Sum, F, Q, Case, When
 
 import datetime
 
-from .models import InvoiceGlobalSettings, Invoice, InvoicePayment
+from .models import Invoice, InvoicePayment
 
 # Register your models here.
-
-@admin.register(InvoiceGlobalSettings)
-class InvoiceGlobalSettingsAdmin(admin.ModelAdmin):
-    # Settings must be present for invoice view to work
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_add_permission(self, request, obj=None):
-        if InvoiceGlobalSettings.objects.exists():
-            return False
-        
-        return super().has_add_permission(request)
 
 class AmountDueFilter(admin.SimpleListFilter):
     title = "Amount Due"

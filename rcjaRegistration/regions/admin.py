@@ -40,6 +40,12 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
                 ('loginSplashImage', 'loginSplashImageOriginalFilename', 'loginSplashImageFilesize', 'loginSplashImageTag'),
             )
         }),
+        ('Invoices', {
+            'fields': ('invoiceFromName', 'invoiceFromDetails', 'invoiceFooterMessage', 'firstInvoiceNumber')
+        }),
+        ('Surcharge', {
+            'fields': ('surchargeAmount', 'surchargeName', 'surchargeInvoiceDescription', 'surchargeEventDescription')
+        }),
     )
     search_fields = [
         'name',

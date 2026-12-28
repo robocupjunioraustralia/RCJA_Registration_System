@@ -1,4 +1,4 @@
-﻿# Permissions Framework
+# Permissions Framework
 
 The coordination app builds on the built-in Django permissions to provide a powerful framework for providing limited admin access to users based on role, country and state. A user can be given permissions by either:
 - Granting them superuser status - this is a very powerful role that should be only given to a small number of system administrators. Superusers have unrestricted access across all countries.
@@ -45,7 +45,7 @@ By default superusers can edit country-wide objects and country-wide coordinator
 Country-wide coordinators can access country-wide objects in their own country only. State coordinators can only view country-wide objects in a country where they have a coordinator object whose permission level grants view.
 
 There are three possible scenarios for country-wide objects:
-- Only superusers have access. Don't define `stateCoordinatorPermissions`, `getState`, `getCountry` or any other permissions method. Don't inherit from `AdminPermissions`. Superuser only access is the default. For example `InvoiceGlobalSettings`.
+- Only superusers have access. Don't define `stateCoordinatorPermissions`, `getState`, `getCountry` or any other permissions method. Don't inherit from `AdminPermissions`. Superuser only access is the default.
 - Model has no connection to state. Don't define `getState`, don't define `countryWidePermissionsFilterLookup` or `statePermissionsFilterLookup` (is impossible to do so anyway). Must define `getCountry` and `countryFilterLookup`. For state coordinators to view must define `stateCoordinatorPermissions` and if want country-wide coordinators to be able to edit (in addition to superusers) must define `countryWideCoordinatorPermissions`.
 - Model has a connection to state, but the state field may be None, resulting in country-wide objects. If you want state coordinators with the appropriate permissions to be able to view country-wide objects (with permissions as defined in `stateCoordinatorPermissions`), must set `stateCoordinatorViewCountryWide = True`. Must also define `getState` and `getCountry`. Must also inherit from `AdminPermissions` on admin. Must define `statePermissionsFilterLookup`, `countryWidePermissionsFilterLookup` and `countryFilterLookup`. If state coordinator should only be able to view objects with a state do not set `stateCoordinatorViewCountryWide = True` and do not define `countryWidePermissionsFilterLookup`, but must define `stateCoordinatorPermissions`, `getState`, `getCountry`, `statePermissionsFilterLookup` and `countryFilterLookup`. In both cases country-wide coordinator permissions will be defined by `countryWideCoordinatorPermissions` if defined or `stateCoordinatorPermissions`.
 

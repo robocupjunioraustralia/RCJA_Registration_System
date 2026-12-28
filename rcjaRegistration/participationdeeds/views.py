@@ -31,7 +31,6 @@ from .participants import (
     summary_groups_for_event,
     participant_deed_counts,
 )
-from invoices.models import InvoiceGlobalSettings
 from teams.models import Student, Team
 from workshops.models import WorkshopAttendee
 
@@ -154,7 +153,6 @@ def sign_participation_deed(request, token):
         'sign_form': sign_form,
         'child_data': child_data,
         'deed_text': event.state.bleachedParticipationDeedText(),
-        'invoiceSettings': InvoiceGlobalSettings.objects.first(),
         'today': timezone.localdate(),
         'token': token,
     })

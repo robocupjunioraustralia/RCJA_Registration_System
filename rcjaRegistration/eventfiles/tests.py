@@ -6,7 +6,6 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import patch
 
-from invoices.models import InvoiceGlobalSettings
 from users.models import User
 from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
@@ -70,11 +69,11 @@ def newCommonSetUp(self):
         self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
         self.division4 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 4', state=self.state2)
 
-        self.invoiceSettings = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'),
-            invoiceFromName='From Name',
-            invoiceFromDetails='Test Details Text',
-            invoiceFooterMessage='Test Footer Text',
-        )
+        self.country = self.state1.country
+        self.country.invoiceFromName = 'From Name'
+        self.country.invoiceFromDetails = 'Test Details Text'
+        self.country.invoiceFooterMessage = 'Test Footer Text'
+        self.country.save()
 
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)

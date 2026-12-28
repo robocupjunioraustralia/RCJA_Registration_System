@@ -1,10 +1,10 @@
-from regions.models import Country
+from regions.models import Country, State
 import datetime
 
 from django.test import TestCase
 from django.urls import reverse
 
-from events.models import AvailableDivision, Event
+from events.models import AvailableDivision, Event, Year
 from participationdeeds.models import ParticipationDeed
 from participationdeeds.tokens import dumps_school_or_mentor
 from teams.models import Student, Team
@@ -37,8 +37,8 @@ class SignPageBase(ParticipationDeedsFixture):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Participation deed')
         self.assertContains(response, "This form must be completed by the child's parent/ guardian.")
-        self.assertContains(response, self.invoiceSettings.invoiceFromName)
-        self.assertContains(response, self.invoiceSettings.invoiceFromDetails)
+        self.assertContains(response, self.country.invoiceFromName)
+        self.assertContains(response, self.country.invoiceFromDetails)
 
     def test_page_load_ok_independent_token(self):
         response = self.client.get(self.sign_url(self.independent_token()))

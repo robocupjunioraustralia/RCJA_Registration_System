@@ -1,5 +1,5 @@
 from regions.models import Country
-from invoices.models import InvoiceGlobalSettings, Invoice, InvoicePayment
+from invoices.models import Invoice, InvoicePayment
 from users.models import User
 from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
@@ -84,12 +84,11 @@ def createSchools(self):
 
 def createEvents(self):
     self.year = Year.objects.create(country=self.state1.country, year=2021, displayEventsOnWebsite=True)
-    self.invoiceSettings = InvoiceGlobalSettings.objects.create(
-        country=self.state1.country,
-        invoiceFromName='From Name',
-        invoiceFromDetails='Test Details Text',
-        invoiceFooterMessage='Test Footer Text',
-    )
+    self.country = self.state1.country
+    self.country.invoiceFromName = 'From Name'
+    self.country.invoiceFromDetails = 'Test Details Text'
+    self.country.invoiceFooterMessage = 'Test Footer Text'
+    self.country.save()
 
     # Venues
 
@@ -372,7 +371,6 @@ def createCountry2(self):
 
     # Events
 
-    # No InvoiceGlobalSettings for country 2: invoice surcharge code still assumes a single settings row
     self.country2_year = Year.objects.create(country=self.country2, year=2021, displayEventsOnWebsite=True)
     self.country2_venue1_state1 = Venue.objects.create(name='NZ Venue', state=self.country2_state1)
 

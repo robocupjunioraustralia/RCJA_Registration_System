@@ -15,7 +15,7 @@ from common.fields import UUIDImageField
 from rcjaRegistration.storageBackends import PublicMediaStorage
 from django.templatetags.static import static
 
-from invoices.models import Invoice, InvoiceGlobalSettings
+from invoices.models import Invoice
 from schools.models import SchoolAdministrator
 
 # **********MODELS**********
@@ -498,12 +498,9 @@ class Event(SaveDeleteMixin, models.Model):
                 self.availabledivision_set.filter(division_billingType='student').update(division_entryFee=None)
                 self.availabledivision_set.filter(division_billingType='student').update(division_billingType='event')
 
-        # Set surcharge amount to global settings value
+        # Snapshot the country's surcharge when the event is created.
         if self.pk is None:
-            try:
-                self.eventSurchargeAmount = InvoiceGlobalSettings.objects.get().surchargeAmount
-            except InvoiceGlobalSettings.DoesNotExist:
-                pass # Already set to 0 by default
+            self.eventSurchargeAmount = self.state.country.surchargeAmount
 
         self.billingDetailsChanged = self.checkBillingDetailsChanged()
 
@@ -550,17 +547,11 @@ class Event(SaveDeleteMixin, models.Model):
 
     def surchargeName(self):
         # For serializer
-        try:
-            return InvoiceGlobalSettings.objects.get().surchargeName
-        except InvoiceGlobalSettings.DoesNotExist:
-            return ''
+        return self.state.country.surchargeName
 
     def surchargeEventDescription(self):
         # For serializer
-        try:
-            return InvoiceGlobalSettings.objects.get().surchargeEventDescription
-        except InvoiceGlobalSettings.DoesNotExist:
-            return ''
+        return self.state.country.surchargeEventDescription
         
     def hasAllDates(self):
         return (

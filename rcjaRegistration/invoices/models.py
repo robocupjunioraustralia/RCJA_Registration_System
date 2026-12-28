@@ -6,39 +6,6 @@ from django.core.exceptions import ValidationError
 
 # **********MODELS**********
 
-class InvoiceGlobalSettings(models.Model):
-    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
-    # Creation and update time
-    creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
-    updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
-    # Fields
-    invoiceFromName = models.CharField('Invoice from name', max_length=50)
-    invoiceFromDetails = models.TextField('Invoice from details')
-    invoiceFooterMessage = models.TextField('Invoice footer message')
-    firstInvoiceNumber = models.PositiveIntegerField('First invoice number', default=1)
-    # Surcharge
-    surchargeAmount = models.FloatField('Surcharge amount', default=0, help_text="Amount includes GST.")
-    surchargeName = models.CharField('Surcharge name', max_length=30, default='Surcharge', help_text="Name of the surcharge on the invoice.")
-    surchargeInvoiceDescription = models.CharField('Surcharge invoice description', max_length=70, blank=True, help_text="Appears in small text below the surcharge name on the invoice.")
-    surchargeEventDescription = models.CharField('Surcharge event page description', max_length=200, blank=True, help_text="Appears on the event page below the surcharge amount.")
-
-    # *****Meta and clean*****
-    class Meta:
-        verbose_name = 'Invoice settings'
-        verbose_name_plural = 'Invoice settings'
-        constraints = [
-            models.UniqueConstraint(fields=['country'], name='InvoiceGlobalSettings_country')
-        ]
-
-    # *****Save & Delete Methods*****
-
-    # *****Methods*****
-
-    # *****Get Methods*****
-
-    def __str__(self):
-        return 'Invoice settings'
-
 class Invoice(SaveDeleteMixin, models.Model):
     # Foreign keys
     country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT, editable=False)
@@ -126,10 +93,7 @@ class Invoice(SaveDeleteMixin, models.Model):
             try:
                 self.invoiceNumber = Invoice.objects.filter(country=self.country).latest('invoiceNumber').invoiceNumber + 1
             except Invoice.DoesNotExist:
-                try:
-                    self.invoiceNumber = InvoiceGlobalSettings.objects.get(country=self.country).firstInvoiceNumber
-                except InvoiceGlobalSettings.DoesNotExist:
-                    self.invoiceNumber = 1
+                self.invoiceNumber = self.country.firstInvoiceNumber
         
         # Set invoiced date to payment due date if None, when mentor views invoice date will get brought forward to current date if before paymend due date
         if self.invoicedDate is None:
@@ -291,14 +255,6 @@ class Invoice(SaveDeleteMixin, models.Model):
         }
 
     def surchargeInvoiceItem(self, quantity):
-        # Get surcharge name and description
-        try:
-            surchargeName = InvoiceGlobalSettings.objects.get().surchargeName
-            surchargeInvoiceDescription = InvoiceGlobalSettings.objects.get().surchargeInvoiceDescription
-        except InvoiceGlobalSettings.DoesNotExist:
-            surchargeName = 'Surcharge'
-            surchargeInvoiceDescription = ''
-
         # Get values
         unitCost = self.event.eventSurchargeAmount / 1.1
         totalExclGST = quantity * unitCost
@@ -306,8 +262,8 @@ class Invoice(SaveDeleteMixin, models.Model):
         totalInclGST = quantity * self.event.eventSurchargeAmount
 
         return {
-            'name': surchargeName,
-            'description': surchargeInvoiceDescription,
+            'name': self.country.surchargeName,
+            'description': self.country.surchargeInvoiceDescription,
             'quantity': quantity,
             'unitCost': unitCost,
             'unit': None,

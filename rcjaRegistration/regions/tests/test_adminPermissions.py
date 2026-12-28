@@ -24,6 +24,12 @@ class Country_Base:
     validPayload = {
         'name': 'New Country',
         'alphaCode': 'NEW',
+        'invoiceFromName': 'New invoice sender',
+        'invoiceFromDetails': 'New invoice details',
+        'invoiceFooterMessage': 'New invoice footer',
+        'firstInvoiceNumber': 100,
+        'surchargeAmount': 5,
+        'surchargeName': 'New surcharge',
     }
 
     @classmethod
@@ -56,6 +62,14 @@ class Test_Country_SuperUser(Country_Base, Base_Test_SuperUser, TestCase):
         ('logo', 'Logo'),
         ('squareLogo', 'Square logo'),
         ('loginSplashImage', 'Login splash image'),
+        ('invoiceFromName', 'Invoice from name'),
+        ('invoiceFromDetails', 'Invoice from details'),
+        ('invoiceFooterMessage', 'Invoice footer message'),
+        ('firstInvoiceNumber', 'First invoice number'),
+        ('surchargeAmount', 'Surcharge amount'),
+        ('surchargeName', 'Surcharge name'),
+        ('surchargeInvoiceDescription', 'Surcharge invoice description'),
+        ('surchargeEventDescription', 'Surcharge event page description'),
     ]
     expectedChangeEditableFields = [
         ('name', 'Name'),
@@ -70,6 +84,14 @@ class Test_Country_SuperUser(Country_Base, Base_Test_SuperUser, TestCase):
         ('logo', 'Logo'),
         ('squareLogo', 'Square logo'),
         ('loginSplashImage', 'Login splash image'),
+        ('invoiceFromName', 'Invoice from name'),
+        ('invoiceFromDetails', 'Invoice from details'),
+        ('invoiceFooterMessage', 'Invoice footer message'),
+        ('firstInvoiceNumber', 'First invoice number'),
+        ('surchargeAmount', 'Surcharge amount'),
+        ('surchargeName', 'Surcharge name'),
+        ('surchargeInvoiceDescription', 'Surcharge invoice description'),
+        ('surchargeEventDescription', 'Surcharge event page description'),
     ]
 
 class Country_Coordinators_Base(Country_Base):
@@ -105,6 +127,14 @@ class Country_StateCoordinators_Base(Country_Coordinators_Base):
         ('logo', 'Logo'),
         ('squareLogo', 'Square logo'),
         ('loginSplashImage', 'Login splash image'),
+        ('invoiceFromName', 'Invoice from name'),
+        ('invoiceFromDetails', 'Invoice from details'),
+        ('invoiceFooterMessage', 'Invoice footer message'),
+        ('firstInvoiceNumber', 'First invoice number'),
+        ('surchargeAmount', 'Surcharge amount'),
+        ('surchargeName', 'Surcharge name'),
+        ('surchargeInvoiceDescription', 'Surcharge invoice description'),
+        ('surchargeEventDescription', 'Surcharge event page description'),
     ]
 
 class Test_Country_FullCoordinator(Country_StateCoordinators_Base, Base_Test_FullCoordinator, TestCase):
@@ -133,6 +163,14 @@ class Test_Country_CountryWideFullCoordinator(Country_Coordinators_Base, Base_Te
         ('logo', 'Logo'),
         ('squareLogo', 'Square logo'),
         ('loginSplashImage', 'Login splash image'),
+        ('invoiceFromName', 'Invoice from name'),
+        ('invoiceFromDetails', 'Invoice from details'),
+        ('invoiceFooterMessage', 'Invoice footer message'),
+        ('firstInvoiceNumber', 'First invoice number'),
+        ('surchargeAmount', 'Surcharge amount'),
+        ('surchargeName', 'Surcharge name'),
+        ('surchargeInvoiceDescription', 'Surcharge invoice description'),
+        ('surchargeEventDescription', 'Surcharge event page description'),
     ]
 
 class Test_Country_ViewCoordinator(Country_StateCoordinators_Base, Base_Test_ViewCoordinator, TestCase):

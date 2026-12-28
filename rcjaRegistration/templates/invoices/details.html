@@ -28,8 +28,8 @@
                         <div class="column two wide right floated">
                             <img class="logo" src="https://scontent.fmel5-1.fna.fbcdn.net/v/t1.0-9/10358691_1595827163984651_6845505980791568353_n.png?_nc_cat=109&_nc_ohc=We4wwT6M2Q0AX8qY8-b&_nc_ht=scontent.fmel5-1.fna&oh=69bd30fc152063c470afd928919c8734&oe=5E94664A" />
                             <ul class="">
-                                <li><strong>{{ invoiceSettings.invoiceFromName }}</strong></li>
-                                {{ invoiceSettings.invoiceFromDetails }}
+                                <li><strong>{{ invoice.country.invoiceFromName }}</strong></li>
+                                {{ invoice.country.invoiceFromDetails }}
                             </ul>
                         </div>
                     </div>
@@ -59,8 +59,8 @@
                     </div>
                     <div class="content" style = "text-align:right;">
                         <ul>
-                            <li><strong>{{ invoiceSettings.invoiceFromName }}</strong></li>
-                            {{ invoiceSettings.invoiceFromDetails|escape|linebreaks }}
+                            <li><strong>{{ invoice.country.invoiceFromName }}</strong></li>
+                            {{ invoice.country.invoiceFromDetails|escape|linebreaks }}
                         </ul>
                     </div>
                 </div>
@@ -152,7 +152,7 @@
                     <h3>Note:</h3>
                     {% if invoice.event.state.invoiceMessage %}{{ invoice.event.state.invoiceMessage|escape|linebreaks }}<br>{% endif %}
                     {% if invoice.event.additionalInvoiceMessage %}{{ invoice.event.additionalInvoiceMessage|escape|linebreaks }}<br>{% endif %}
-                    <strong>{{ invoiceSettings.invoiceFooterMessage|escape|linebreaks }}</strong>
+                    <strong>{{ invoice.country.invoiceFooterMessage|escape|linebreaks }}</strong>
                 </div>
             </div>
         </div>

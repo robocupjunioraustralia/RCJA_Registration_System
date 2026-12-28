@@ -6,7 +6,7 @@ from django.test import Client
 from django.http import HttpRequest
 from django.core.exceptions import ValidationError
 
-from invoices.models import InvoiceGlobalSettings, Invoice, InvoicePayment
+from invoices.models import Invoice, InvoicePayment
 from users.models import User
 from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
@@ -17,21 +17,6 @@ from workshops.models import WorkshopAttendee
 from association.models import AssociationMember
 
 import datetime
-
-class TestInvoiceGlobalSettings(TestCase):
-    def setUp(self):
-        pass
-
-    def testStr(self):
-        settingsObj = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='1', invoiceFromDetails='1')
-        self.assertEqual(str(settingsObj), 'Invoice settings')
-
-    def testObject1Limit(self):
-        ob1 = InvoiceGlobalSettings.objects.create(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='1', invoiceFromDetails='1')
-        self.assertEqual(str(ob1), 'Invoice settings')
-
-        obj2 = InvoiceGlobalSettings(country=Country.objects.get(alphaCode='AUS'), invoiceFromName='2', invoiceFromDetails='2')
-        self.assertRaises(ValidationError, obj2.validate_constraints)
 
 def commonSetUp(self):
         self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
@@ -74,12 +59,11 @@ def commonSetUp(self):
         self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2')
         self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
 
-        self.invoiceSettings = InvoiceGlobalSettings.objects.create(
-            country=Country.objects.get(alphaCode='AUS'),
-            invoiceFromName='From Name',
-            invoiceFromDetails='Test Details Text',
-            invoiceFooterMessage='Test Footer Text',
-        )
+        self.country = self.state1.country
+        self.country.invoiceFromName = 'From Name'
+        self.country.invoiceFromDetails = 'Test Details Text'
+        self.country.invoiceFooterMessage = 'Test Footer Text'
+        self.country.save()
 
 class TestInvoiceClean(TestCase):
     email1 = 'user1@user.com'
@@ -113,7 +97,7 @@ class TestInvoiceNumberAllocation(TestCase):
 
     def setUp(self):
         commonSetUp(self)
-        self.australia = Country.objects.get(alphaCode='AUS')
+        self.australia = self.country
         self.newZealand = Country.objects.create(name='New Zealand', alphaCode='NZL')
         self.newZealandState = State.objects.create(country=self.newZealand, name='Auckland', abbreviation='AKL')
         self.newZealandYear = Year.objects.create(country=self.newZealand, year=2020)
@@ -135,14 +119,10 @@ class TestInvoiceNumberAllocation(TestCase):
         )
 
     def testIndependentCountrySequences(self):
-        self.invoiceSettings.firstInvoiceNumber = 500
-        self.invoiceSettings.save()
-        InvoiceGlobalSettings.objects.create(
-            country=self.newZealand,
-            invoiceFromName='New Zealand',
-            invoiceFromDetails='Details',
-            firstInvoiceNumber=20,
-        )
+        self.country.firstInvoiceNumber = 500
+        self.country.save()
+        self.newZealand.firstInvoiceNumber = 20
+        self.newZealand.save()
 
         australianFirst = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
         newZealandFirst = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
@@ -154,9 +134,9 @@ class TestInvoiceNumberAllocation(TestCase):
         self.assertEqual(newZealandSecond.invoiceNumber, 21)
         self.assertEqual(australianSecond.invoiceNumber, 501)
 
-    def testMissingCountrySettingsDefaultsToOne(self):
-        self.invoiceSettings.firstInvoiceNumber = 500
-        self.invoiceSettings.save()
+    def testCountryDefaultFirstInvoiceNumberIsOne(self):
+        self.country.firstInvoiceNumber = 500
+        self.country.save()
         Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
 
         invoice = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
@@ -164,13 +144,6 @@ class TestInvoiceNumberAllocation(TestCase):
         self.assertEqual(invoice.invoiceNumber, 1)
 
     def testCountriesCanAllocateTheSameNumber(self):
-        InvoiceGlobalSettings.objects.create(
-            country=self.newZealand,
-            invoiceFromName='New Zealand',
-            invoiceFromDetails='Details',
-            firstInvoiceNumber=1,
-        )
-
         australianInvoice = Invoice.objects.create(country=self.australia, event=self.event, invoiceToUser=self.user1)
         newZealandInvoice = Invoice.objects.create(country=self.newZealand, event=self.newZealandEvent, invoiceToUser=self.user1)
 
@@ -372,7 +345,7 @@ class TestInvoiceDetailView(TestCase):
         self.invoice.refresh_from_db()
         self.assertEqual(self.invoice.invoicedDate, None)
 
-    def testInvoiceGlobalSettingsInInvoice(self):
+    def testCountrySettingsInInvoice(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 

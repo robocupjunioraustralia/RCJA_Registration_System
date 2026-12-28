@@ -70,7 +70,7 @@ class AustraliaMigrationTests(TransactionTestCase):
         school = apps.get_model('schools', 'School').objects.create(name='School', state=state, region=region)
         coordinator = apps.get_model('coordination', 'Coordinator').objects.create(user=user, state=state, permissionLevel='full', position='Coordinator')
         question = apps.get_model('userquestions', 'Question').objects.create(shortTitle='Question', questionText='Question?')
-        settings = apps.get_model('invoices', 'InvoiceGlobalSettings').objects.create(invoiceFromName='Organisation', invoiceFromDetails='Details', firstInvoiceNumber=123)
+        apps.get_model('invoices', 'InvoiceGlobalSettings').objects.create(invoiceFromName='Organisation', invoiceFromDetails='Details', firstInvoiceNumber=123)
         event = apps.get_model('events', 'Event').objects.create(year=year, state=state, name='Event', eventType='competition', directEnquiriesTo=user)
         invoice = apps.get_model('invoices', 'Invoice').objects.create(event=event, invoiceToUser=user, school=school, invoiceNumber=456)
         platform_category = apps.get_model('teams', 'PlatformCategory').objects.create(name='Platform category')
@@ -92,7 +92,6 @@ class AustraliaMigrationTests(TransactionTestCase):
             ('coordination', 'Coordinator', coordinator.pk, 'country_id'),
             ('users', 'User', user.pk, 'homeCountry_id'),
             ('userquestions', 'Question', question.pk, 'country_id'),
-            ('invoices', 'InvoiceGlobalSettings', settings.pk, 'country_id'),
             ('invoices', 'Invoice', invoice.pk, 'country_id'),
             ('schools', 'School', school.pk, 'country_id'),
             ('teams', 'PlatformCategory', platform_category.pk, 'country_id'),
@@ -111,4 +110,5 @@ class AustraliaMigrationTests(TransactionTestCase):
         self.assertEqual(migrated_user.currentlySelectedAdminYear, 2025)
         self.assertEqual(migrated_invoice.invoiceNumber, 456)
         self.assertEqual(migrated_invoice.event.year_id, year.pk)
-        self.assertEqual(new_apps.get_model('invoices', 'InvoiceGlobalSettings').objects.get(pk=settings.pk).firstInvoiceNumber, 123)
+        # Invoice settings are assigned to Australia, then moved to Country by a later migration
+        self.assertEqual(australia.firstInvoiceNumber, 123)

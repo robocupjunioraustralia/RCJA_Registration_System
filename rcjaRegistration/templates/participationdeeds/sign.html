@@ -66,12 +66,10 @@ body {
                     <div class="deed-header-logo">
                         <img src="{% static 'apple-touch-icon.png' %}" alt="RoboCup Junior Australia">
                     </div>
-                    {% if invoiceSettings %}
                     <div class="deed-from-details">
-                        <strong>{{ invoiceSettings.invoiceFromName }}</strong>
-                        <p>{{ invoiceSettings.invoiceFromDetails|escape }}</p>
+                        <strong>{{ event.state.country.invoiceFromName }}</strong>
+                        <p>{{ event.state.country.invoiceFromDetails|escape }}</p>
                     </div>
-                    {% endif %}
                 </div>
                 <h2 class="deed-title">Participation Deed</h2>
                 <p style="color: red; text-align: center;">This form must be completed by the child's parent/ guardian.</p>
