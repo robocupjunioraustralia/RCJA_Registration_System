@@ -131,6 +131,10 @@ class Test_redirectsMiddleware_coordinator(Base_Tests_Staff_redirectsMiddleware,
         self.user.homeCountry.associationMembershipEnabled = False
         self.user.homeCountry.save()
 
+        self.user_state1_fullcoordinator_association_member.delete()
+        self.user.refresh_from_db()
+        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember)
+
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 200)
 
