@@ -53,6 +53,17 @@ class Country(models.Model):
     loginSplashImage = UUIDImageField('Login splash image', storage=PublicMediaStorage(), upload_prefix="CountryLoginSplashImage", original_filename_field="loginSplashImageOriginalFilename", null=True, blank=True)
     loginSplashImageOriginalFilename = models.CharField('Login splash image original filename', max_length=300, null=True, blank=True, editable=False)
 
+    # Invoices
+    invoiceFromName = models.CharField('Invoice from name', max_length=50, default='Enter invoice from name here.')
+    invoiceFromDetails = models.TextField('Invoice from details', default='Enter invoice from details here.')
+    invoiceFooterMessage = models.TextField('Invoice footer message', default='Enter invoice footer message here.')
+    firstInvoiceNumber = models.PositiveIntegerField('First invoice number', default=1)
+    # Surcharge
+    surchargeAmount = models.FloatField('Surcharge amount', default=0, help_text="Amount includes GST.")
+    surchargeName = models.CharField('Surcharge name', max_length=30, default='Surcharge', help_text="Name of the surcharge on the invoice.")
+    surchargeInvoiceDescription = models.CharField('Surcharge invoice description', max_length=70, blank=True, help_text="Appears in small text below the surcharge name on the invoice.")
+    surchargeEventDescription = models.CharField('Surcharge event page description', max_length=200, blank=True, help_text="Appears on the event page below the surcharge amount.")
+
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Country'
