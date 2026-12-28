@@ -2,6 +2,7 @@ from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_
 
 from django.test import TestCase
 from django.urls import reverse
+from unittest.mock import patch
 
 import datetime
 
@@ -95,6 +96,19 @@ class Test_Division_FullCoordinator(Division_Coordinators_Base, Base_Test_FullCo
         payload['state'] = ''
 
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Please correct the error below.')
+        self.assertContains(response, 'You do not have permission to save this object with the selected country or state.')
+        self.assertFalse(Division.objects.filter(name=payload['name']).exists())
+
+    def testPostAddWithoutCountryFailsClosed(self):
+        Coordinator.objects.create(user=self.loggedInUser, country=self.country2, state=None, permissionLevel='full', position="text")
+        payload = self.validPayload.copy()
+        del payload['country']
+
+        with patch.object(Division._meta.get_field('country'), 'blank', True):
+            response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the error below.')
         self.assertContains(response, 'You do not have permission to save this object with the selected country or state.')
