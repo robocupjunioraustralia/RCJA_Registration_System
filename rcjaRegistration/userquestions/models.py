@@ -20,6 +20,27 @@ class Question(models.Model):
         ordering = ['-required', '-creationDateTime']
         constraints = [models.UniqueConstraint(fields=['country', 'shortTitle'], name='Question_country_shortTitle')]
 
+    # *****Permissions*****
+    @classmethod
+    def stateCoordinatorPermissions(cls, level):
+        return []
+
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        
+        return []
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
