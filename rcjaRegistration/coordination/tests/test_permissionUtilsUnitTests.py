@@ -3,6 +3,7 @@ from django.test import TestCase
 from unittest.mock import patch
 from common.baseTests import createStates, createUsers, createEvents, createCountry2
 from coordination.permissions import coordinatorFilterQueryset, selectedCountryFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels
+from coordination.permissions.utils import getObjectCountry
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 
@@ -46,6 +47,11 @@ class ModelTestGlobal(BaseModelTest):
 
 class ModelTestGlobalStateViewGlobal(BaseModelTest):
     stateCoordinatorViewCountryWide = True
+
+class Test_getObjectCountry(TestCase):
+    def testRaisesImproperlyConfiguredWhenObjectHasNoGetCountry(self):
+        with self.assertRaises(ImproperlyConfigured):
+            getObjectCountry(object())
 
 def commonSetUp(self):
     createStates(self)
