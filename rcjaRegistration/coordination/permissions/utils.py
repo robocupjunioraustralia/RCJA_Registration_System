@@ -51,7 +51,7 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
     # Country-wide coordinator filtering
     # All objects in countries where the user is a country-wide coordinator with permissions to this model
     countryWideCoordinatorQueryset = queryset.filter(**{
-        f'{countryFilterLookup}__in': coordinators.filter(state=None, permissionLevel__in=countryWideCoordinatorPermissionLevels).values('country'),
+        f'{countryFilterLookup}__in': coordinators.filter(state=None, permissionLevel__in=countryWideCoordinatorPermissionLevels).values_list('country', flat=True),
     })
 
     # State filtering
@@ -67,7 +67,7 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
     countryWideObjectQueryset = queryset.none()
     if countryWidePermissionsFilterLookup or not statePermissionsFilterLookup:
         countryWideFilter = {
-            f'{countryFilterLookup}__in': coordinators.filter(permissionLevel__in=statePermissionLevels).values('country'),
+            f'{countryFilterLookup}__in': coordinators.filter(permissionLevel__in=statePermissionLevels).values_list('country', flat=True),
         }
         if countryWidePermissionsFilterLookup:
             countryWideFilter[countryWidePermissionsFilterLookup] = None
