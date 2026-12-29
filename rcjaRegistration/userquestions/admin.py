@@ -26,6 +26,7 @@ class QuestionResponseInline(InlineAdminPermissions, admin.TabularInline):
 class QuestionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     list_display = [
         'shortTitle',
+        'country',
         'questionText',
         'required',
     ]
