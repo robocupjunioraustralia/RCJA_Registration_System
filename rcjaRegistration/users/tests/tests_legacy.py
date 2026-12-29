@@ -533,6 +533,29 @@ class TestUserAdmin(TestCase):
         response = self.client.post(reverse('admin:users_user_change', args=(self.user3.id,)), data=payload)
         self.assertEqual(response.status_code, 403)
 
+    def testChangePostSets_forceDetailsUpdate_blankName(self):
+        self.user3.forceDetailsUpdate = False
+        self.user3.save()
+
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+        payload = {
+            'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
+            'homeState': self.user3.homeState.id,
+            'questionresponse_set-TOTAL_FORMS': 0,
+            'questionresponse_set-INITIAL_FORMS': 0,
+            'questionresponse_set-MIN_NUM_FORMS': 0,
+            'questionresponse_set-MAX_NUM_FORMS': 0,
+            'schooladministrator_set-TOTAL_FORMS': 0,
+            'schooladministrator_set-INITIAL_FORMS': 0,
+            'schooladministrator_set-MIN_NUM_FORMS': 0,
+            'schooladministrator_set-MAX_NUM_FORMS': 0,
+        }
+        response = self.client.post(reverse('admin:users_user_change', args=(self.user3.id,)), data=payload)
+
+        self.user3.refresh_from_db()
+        self.assertTrue(self.user3.forceDetailsUpdate)
+
     # Add post
 
     def testAddPostAllowed_coordinator(self):
