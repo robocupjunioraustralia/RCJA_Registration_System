@@ -436,7 +436,7 @@ class CoordinatorBase(DoesLoadBase):
         self.assertEqual(response.status_code, self.wrongStateCode)
 
     def testCountryWideChangeEditable(self):
-        if self.countryWideObjID is not None:
+        if self.countryWideObjID is not None and self.countryWideChangeLoadsCode == GET_SUCCESS:
             response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.countryWideObjID,)))
             self.assertNotContains(response, 'Save')
             self.assertNotContains(response, 'Save and continue editing')
