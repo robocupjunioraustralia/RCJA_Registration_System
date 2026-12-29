@@ -1,7 +1,9 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, POST_VALIDATION_FAILURE
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
+
+from schools.models import Campus
 
 # School
 
@@ -105,6 +107,61 @@ class Test_School_FullCoordinator(School_Coordinators_Base, Base_Test_FullCoordi
     def test_has_no_mergeSchools_action(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
         self.assertNotContains(response, 'Merge schools')
+
+    def testChangePostSets_forceSchoolDetailsUpdate_blankPostcode(self):
+        self.campus1_school1.delete()
+        self.campus2_school1.delete()
+        self.school1_state1.forceSchoolDetailsUpdate = False
+        self.school1_state1.save()
+
+        payload = self.validPayload.copy()
+        payload['postcode'] = ''
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.school1_state1.id,)), data=payload)
+
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        self.school1_state1.refresh_from_db()
+        self.assertTrue(self.school1_state1.forceSchoolDetailsUpdate)
+
+    def testChangePostSets_forceSchoolDetailsUpdate_blankEditedCampusPostcode(self):
+        self.campus1_school1.postcode = '3000'
+        self.campus1_school1.save()
+        self.campus2_school1.delete()
+        self.school1_state1.forceSchoolDetailsUpdate = False
+        self.school1_state1.save()
+
+        payload = self.validPayload.copy()
+        payload['postcode'] = '3000'
+        payload.update({
+            'campus_set-TOTAL_FORMS': 1,
+            'campus_set-INITIAL_FORMS': 1,
+            'campus_set-0-id': self.campus1_school1.id,
+            'campus_set-0-name': self.campus1_school1.name,
+            'campus_set-0-postcode': '',
+        })
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.school1_state1.id,)), data=payload)
+
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        self.school1_state1.refresh_from_db()
+        self.assertTrue(self.school1_state1.forceSchoolDetailsUpdate)
+
+    def testChangePostSets_forceSchoolDetailsUpdate_blankExistingCampusPostcode(self):
+        self.school1_state1.forceSchoolDetailsUpdate = False
+        self.school1_state1.save()
+
+        payload = self.validPayload.copy()
+        payload['postcode'] = '3000'
+        payload.update({
+            'campus_set-TOTAL_FORMS': 1,
+            'campus_set-INITIAL_FORMS': 1,
+            'campus_set-0-id': self.campus1_school1.id,
+            'campus_set-0-name': self.campus1_school1.name,
+            'campus_set-0-postcode': '3000',
+        })
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.school1_state1.id,)), data=payload)
+
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        self.school1_state1.refresh_from_db()
+        self.assertTrue(self.school1_state1.forceSchoolDetailsUpdate)
 
 class Test_School_CountryWideFullCoordinator(School_Base, Base_Test_CountryWideFullCoordinator, TestCase):
     country2AddPayload = {
