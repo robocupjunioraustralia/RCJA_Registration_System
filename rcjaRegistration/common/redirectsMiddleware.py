@@ -6,8 +6,6 @@ class RedirectMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        response = self.get_response(request)
-
         if request.user.is_authenticated:
             # Only want to redirect on logged in pages
 
@@ -43,4 +41,4 @@ class RedirectMiddleware:
             if redirectTo and request.path != redirectTo and request.path not in neverRedirect:
                 return HttpResponseRedirect(redirectTo)
 
-        return response
+        return self.get_response(request)
