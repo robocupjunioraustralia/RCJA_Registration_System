@@ -133,6 +133,17 @@ class User(SaveDeleteMixin, AbstractUser):
         
         return []
 
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
     # Used in state coordinator permission checking
     def getState(self):
         return self.homeState

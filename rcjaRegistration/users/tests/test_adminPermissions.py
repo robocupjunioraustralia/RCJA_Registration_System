@@ -239,7 +239,6 @@ class Test_User_FullCoordinator(User_Coordinators_Base, Base_Test_FullCoordinato
         self.assertEqual(response.status_code, 403)
 
 class Test_User_CountryWideFullCoordinator(User_Base, Base_Test_CountryWideFullCoordinator, TestCase):
-    deleteLoadsCode = 403
     expectedCountry2ListItems = 5
     expectedCountry2Strings = [
         'nzfullcoordinator@user.com',
