@@ -277,6 +277,17 @@ class User(SaveDeleteMixin, AbstractUser):
         except PermissionDenied:
             return State.objects.none()
 
+    def missingRequiredQuestionResponses(self, country):
+        from userquestions.models import Question
+
+        # These are the required questions for the given country
+        requiredQuestions = Question.objects.filter(required=True, country=country).count()
+
+        # Need to check for questions responses that don't exist for required questions, and questions responses that exist but response=False
+        requiredResponses = self.questionresponse_set.filter(response=True, question__required=True, question__country=country).count()
+
+        return requiredQuestions != requiredResponses
+
     def strSchoolNames(self):
         return ", ".join(map(lambda x: str(x.school), self.schooladministrator_set.all()))
     strSchoolNames.short_description = "Schools"

@@ -8,6 +8,7 @@ import datetime
 
 from users.models import User
 from association.models import AssociationMember
+from userquestions.models import Question
 
 class Base_Tests_redirectsMiddleware:
     @classmethod
@@ -40,6 +41,17 @@ class Base_Tests_redirectsMiddleware:
     def testUserDetailsUpdateRedirect(self):
         self.user.forceDetailsUpdate = True
         self.user.save()
+
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse('users:details'))
+
+    def testRequiredQuestionResponseRedirect(self):
+        Question.objects.create(
+            country=self.user.homeCountry,
+            shortTitle='Required',
+            questionText='Required question',
+        )
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 302)

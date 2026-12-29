@@ -11,6 +11,7 @@ from coordination.models import Coordinator
 from events.models import Year
 
 from users.forms import UserForm, UserSignupForm
+from userquestions.models import Question, QuestionResponse
 from io import StringIO
 
 class TestUserManager(TestCase):
@@ -267,6 +268,47 @@ class TestUserModelMethods(TestCase):
         self.user1.save(update_fields=['currentlySelectedAdminCountry'])
 
         self.assertEqual(list(self.user1.adminViewableYears()), [2027, 2026])
+
+class TestMissingRequiredQuestionResponses(TestCase):
+    def setUp(self):
+        unitTestsSetup(self)
+
+    def createQuestion(self, shortTitle):
+        return Question.objects.create(
+            country=self.user1.homeCountry,
+            shortTitle=shortTitle,
+            questionText=shortTitle,
+            required=True,
+        )
+
+    def test_noQuestions_returnsFalse(self):
+        self.assertFalse(self.user1.missingRequiredQuestionResponses(self.user1.homeCountry))
+
+    def test_requiredQuestionWithoutResponse_returnsTrue(self):
+        self.createQuestion('required')
+
+        self.assertTrue(self.user1.missingRequiredQuestionResponses(self.user1.homeCountry))
+
+    def test_oneOfTwoRequiredQuestionsHasResponse_returnsTrue(self):
+        answeredQuestion = self.createQuestion('answered')
+        self.createQuestion('missing')
+        QuestionResponse.objects.create(user=self.user1, question=answeredQuestion, response=True)
+
+        self.assertTrue(self.user1.missingRequiredQuestionResponses(self.user1.homeCountry))
+
+    def test_requiredQuestionWithFalseResponse_returnsTrue(self):
+        question = self.createQuestion('required')
+        QuestionResponse.objects.create(user=self.user1, question=question, response=False)
+
+        self.assertTrue(self.user1.missingRequiredQuestionResponses(self.user1.homeCountry))
+
+    def test_twoRequiredQuestionsWithResponses_returnsFalse(self):
+        for shortTitle in ['first', 'second']:
+            question = self.createQuestion(shortTitle)
+            QuestionResponse.objects.create(user=self.user1, question=question, response=True)
+
+        self.assertFalse(self.user1.missingRequiredQuestionResponses(self.user1.homeCountry))
+
 
 class TestUpdateUserPermissions(TestCase):
     def setUp(self):

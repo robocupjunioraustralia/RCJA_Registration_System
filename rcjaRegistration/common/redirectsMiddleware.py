@@ -16,7 +16,7 @@ class RedirectMiddleware:
             try:
                 if request.user.forcePasswordChange:
                     redirectTo = reverse('password_change')
-                elif request.user.forceDetailsUpdate:
+                elif request.user.forceDetailsUpdate or request.user.missingRequiredQuestionResponses(request.user.homeCountry):
                     redirectTo = reverse('users:details')
                 elif request.user.currentlySelectedSchool and request.user.currentlySelectedSchool.forceSchoolDetailsUpdate:
                     redirectTo = reverse('schools:details')
