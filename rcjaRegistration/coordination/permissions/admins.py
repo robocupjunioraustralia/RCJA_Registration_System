@@ -74,6 +74,7 @@ class BaseAdminPermissions:
 
             # Filter queryset
             queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+            queryset = selectedCountryFilterQueryset(objAdmin, queryset, request.user)
             field.queryset = queryset
 
             # Set the field to required if specified in parameters

@@ -9,7 +9,7 @@ from common.filters import FilteredRelatedOnlyFieldListFilter
 from .models import User
 
 from userquestions.admin import QuestionResponseInline
-from regions.admin import CountryAdmin, StateAdmin
+from regions.admin import CountryAdmin, RegionAdmin, StateAdmin
 
 # Unregister group
 admin.site.unregister(Group)
@@ -197,6 +197,9 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         },
         'homeCountry': {
             'fieldAdmin': CountryAdmin,
+        },
+        'homeRegion': {
+            'fieldAdmin': RegionAdmin,
         },
     }
 

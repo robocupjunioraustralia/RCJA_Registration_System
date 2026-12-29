@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from .models import School, Campus, SchoolAdministrator
 
-from regions.admin import CountryAdmin, StateAdmin
+from regions.admin import CountryAdmin, RegionAdmin, StateAdmin
 
 # Register your models here.
 
@@ -98,6 +98,9 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'country': {
             'fieldAdmin': CountryAdmin,
         },
+        'region': {
+            'fieldAdmin': RegionAdmin,
+        }
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
