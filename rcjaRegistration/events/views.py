@@ -49,8 +49,6 @@ def dashboard(request):
         baseeventattendance__in=usersEventAttendances,
     ).prefetch_related('state', 'year').order_by('startDate').distinct()
 
-    eventsAvailable = openForRegistrationEvents.exists()
-
     # Get not open events
     futureEvents = Event.objects.filter(
         Q(registrationsOpenDate__gt=datetime.datetime.today()) | Q(registrationsOpenDate__isnull=True),
@@ -62,10 +60,14 @@ def dashboard(request):
         baseeventattendance__in=usersEventAttendances,
     ).prefetch_related('state', 'year').order_by('startDate').distinct()
 
+    eventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
+
     # Filter open and future events by state
     if request.method == 'GET' and not 'viewAll' in request.GET:
         openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
         futureEvents = futureEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
+
+    currentStateEventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
 
     # Split competitions and workshops
     openForRegistrationCompetitions = openForRegistrationEvents.filter(eventType='competition')
@@ -106,6 +108,7 @@ def dashboard(request):
         'invoices': invoices,
         'currentState': currentState,
         'eventsAvailable': eventsAvailable,
+        'currentStateEventsAvailable': currentStateEventsAvailable,
         'showAssociationPrompt': showAssociationPrompt
     }
     return render(request, 'events/dashboard.html', context)

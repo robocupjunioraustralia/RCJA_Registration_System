@@ -56,7 +56,7 @@
     </div>
     <br>
     <div class="row">
-        {% if currentEvents or openForRegistrationWorkshops or openForRegistrationCompetitions or pastEvents or futureEvents%}
+        {% if currentEvents or currentStateEventsAvailable %}
             {% if currentEvents %}
                 {% include "events/eventRow.html" with comps=currentEvents rowHeading="Currently registered events:" %}
                 <br>
@@ -77,22 +77,6 @@
                 <br>
             {% endif %}
 
-            {% if not 'viewAll' in request.GET %}
-                <p>Currently viewing events from {{currentState}}.</p>
-                <div>
-                    <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
-                </div>
-            {% else %}
-                <p>Currently viewing events from all states.</p>
-                <div>
-                    <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
-                </div>
-            {% endif %}
-            <br>
-
-            {% if pastEvents %}
-                {% include "events/eventRow.html" with comps=pastEvents rowHeading="Past events:" %}
-            {% endif %}
         {% else %}
             <div class="ui icon warning message">
                 <i class="frown icon"></i>
@@ -104,19 +88,27 @@
                 </div>
             </div>
 
-            <!-- This button should be refactored to reduce duplicated code (see above). -->
-            {% if not 'viewAll' in request.GET and eventsAvailable %}
+        {% endif %}
+
+        <!-- View events from all states button -->
+        {% if eventsAvailable %}
+            {% if not 'viewAll' in request.GET %}
                 <p>Currently viewing events from {{currentState}}.</p>
                 <div>
                     <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
                 </div>
-            {% elif eventsAvailable %}
+            {% else %}
                 <p>Currently viewing events from all states.</p>
                 <div>
                     <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
                 </div>
             {% endif %}
         {% endif %}
+
+        {% if pastEvents %}
+            {% include "events/eventRow.html" with comps=pastEvents rowHeading="Past events:" %}
+        {% endif %}
+
     </div>
 </div>
 
