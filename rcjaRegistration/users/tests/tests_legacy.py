@@ -803,7 +803,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Change load - different state
 
@@ -856,7 +856,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertNotContains(response, 'Save')
         self.assertNotContains(response, 'Delete')
 
-    def testNonsuperuserChangeLoads_denied_differentState_fullcoordinator(self):
+    def testNonsuperuserChangeLoads_differentState_fullcoordinator(self):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         response = self.client.get(reverse('admin:users_user_change', args=(self.user2.id,)))
         self.assertEqual(response.status_code, 200)
@@ -865,7 +865,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Change load - no state
 
@@ -923,7 +923,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Password change load
 
