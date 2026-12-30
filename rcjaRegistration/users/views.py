@@ -1,14 +1,11 @@
 from django.shortcuts import render, get_object_or_404,redirect
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse
-from django.template import loader
-from django.contrib.auth import authenticate, login
+from django.http import Http404
+from django.contrib.auth import login
 from django.contrib.auth.views import PasswordResetView
 from .forms import UserForm, UserSignupForm
-from django.http import JsonResponse
-from django.http import HttpResponseForbidden, HttpResponseBadRequest
-from django.core.exceptions import ValidationError, PermissionDenied
-from django.forms import modelformset_factory, inlineformset_factory
+from django.core.exceptions import PermissionDenied
+from django.forms import inlineformset_factory
 from django.urls import reverse
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.utils.http import url_has_allowed_host_and_scheme
