@@ -52,6 +52,21 @@ def get_questionResponseFormset_and_initials(request, country, detailsPage=False
 
     return QuestionReponseFormSet, questionResponseInitials, responses
 
+def userQuestionsOnly(request, country):
+    # Used to display the questions for the required country in the place of the dashboard
+    QuestionReponseFormSet, questionResponseInitials, responses = get_questionResponseFormset_and_initials(request, country)
+
+    questionFormset = QuestionReponseFormSet(instance=request.user, queryset=responses, initial=questionResponseInitials)
+
+    if request.method == 'POST':
+        # Create Post versions of forms
+        questionFormset = QuestionReponseFormSet(request.POST, instance=request.user, queryset=responses, initial=questionResponseInitials, error_messages={"missing_management_form": "ManagementForm data is missing or has been tampered with"})
+        if questionFormset.is_valid():
+            questionFormset.save()
+            return # The dashboard view renders the normal dashboard if the response here is None
+
+    return render(request, 'registration/userQuestionsResponseForCountry.html', {'questionFormset': questionFormset, 'country': country})
+
 def groupQuestionFormsByCountry(request, questionFormset):
     questionForms = list(questionFormset)
     questionIds = [questionForm['question'].value() for questionForm in questionForms]

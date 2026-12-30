@@ -21,6 +21,7 @@ app_name = 'events'
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('visiting/<str:countryAlphaCode>/', views.visitingDashboard, name='visitingDashboard'),
     path('events/<int:eventID>', views.details, name='details'),
     path('events/<int:eventID>/cms', views.cms, name='cms'),
     path('events/adminSummary/', views.eventAdminSummary, name='eventAdminSummary'),

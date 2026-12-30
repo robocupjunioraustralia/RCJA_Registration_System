@@ -2,12 +2,15 @@ from django.test import TestCase
 from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
+from django.utils.html import strip_tags
+from unittest.mock import patch
 
 from regions.models import Country, State,Region
 from schools.models import School, SchoolAdministrator
 from teams.models import Team, Student
 from events.models import Event, Division, Year, AvailableDivision, Venue, DivisionCategory
 from users.models import User
+from userquestions.models import Question, QuestionResponse
 from coordination.models import Coordinator
 from eventfiles.models import EventAvailableFileType, MentorEventFileType
 from invoices.models import Invoice
@@ -22,6 +25,9 @@ def commonSetUp(obj):
     obj.username = 'user@user.com'
     obj.password = 'password'
     obj.country = Country.objects.get(alphaCode='AUS')
+    obj.country.domain = 'testserver'
+    obj.country.save()
+    
     obj.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password, homeCountry=obj.country)
     obj.newState = State.objects.create(
         country=obj.country,
@@ -229,6 +235,97 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'events/dashboard.html')
 
+    def testMissingHomeCountryQuestionUsesDashboard(self):
+        Question.objects.create(
+            country=self.country,
+            shortTitle='Required',
+            questionText='Required home country question',
+        )
+        self.assertTrue(self.user.missingRequiredQuestionResponses(self.country))
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertRedirects(response, reverse('users:details'), fetch_redirect_response=False)
+
+        with patch(
+            'common.redirectsMiddleware.RedirectMiddleware.__call__',
+            autospec=True,
+            side_effect=lambda middleware, request: middleware.get_response(request),
+        ):
+            response = self.client.get(reverse('events:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+
+    def testHomeCountryDashboard(self):
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertFalse(response.context['visiting'])
+        self.assertNotContains(response, 'No country available for this domain.')
+        self.assertContains(response, '>View events from all states</button>')
+
+    def testAvailableEventsFilteredToHomeCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(
+            country=otherCountry, name='Other state', abbreviation='OTH',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        otherOpenCompetition = Event.objects.create(
+            year=otherYear, state=otherState, name='Other country competition',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.newEvent.registrationsOpenDate,
+            registrationsCloseDate=self.newEvent.registrationsCloseDate,
+            startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+        )
+        otherOpenWorkshop = Event.objects.create(
+            year=otherYear, state=otherState, name='Other country workshop',
+            eventType='workshop', status='published',
+            registrationsOpenDate=self.newEvent.registrationsOpenDate,
+            registrationsCloseDate=self.newEvent.registrationsCloseDate,
+            startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+        )
+        otherFutureEvent = Event.objects.create(
+            year=otherYear, state=otherState, name='Other country future event',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
+            startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
+        )
+        self.newEventTeam.delete()
+
+        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.newEvent, response.context['openForRegistrationCompetitions'])
+        self.assertIn(self.registrationNotOpenYetEvent, response.context['futureEvents'])
+        self.assertNotIn(otherOpenCompetition, response.context['openForRegistrationCompetitions'])
+        self.assertNotIn(otherOpenWorkshop, response.context['openForRegistrationWorkshops'])
+        self.assertNotIn(otherFutureEvent, response.context['futureEvents'])
+        self.assertNotContains(response, otherOpenCompetition.name)
+        self.assertNotContains(response, otherOpenWorkshop.name)
+        self.assertNotContains(response, otherFutureEvent.name)
+
+    def testStateFiltering_filtered(self):
+        self.newEventTeam.delete()
+        self.newEvent.state = self.state2
+        self.newEvent.save()
+        self.registrationNotOpenYetEvent.state = self.state2
+        self.registrationNotOpenYetEvent.save()
+
+        response = self.client.get(reverse('events:dashboard'))
+
+        self.assertNotContains(response, self.newEvent.name)
+        self.assertNotContains(response, self.registrationNotOpenYetEvent.name)
+
+    def testStateFiltering_all(self):
+        self.newEventTeam.delete()
+        self.newEvent.state = self.state2
+        self.newEvent.save()
+        self.registrationNotOpenYetEvent.state = self.state2
+        self.registrationNotOpenYetEvent.save()
+
+        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
+
+        self.assertContains(response, self.newEvent.name)
+        self.assertContains(response, self.registrationNotOpenYetEvent.name)
+
     def test_load_sets_associationPromptShown(self):
         self.assertFalse(self.user.associationPromptShown)
         response = self.client.get(reverse('events:dashboard'))
@@ -270,24 +367,176 @@ class TestDashboard_independent(TestDashboard_school):
         response = self.client.get(reverse('events:dashboard'))
         self.assertNotContains(response, 'test old yes reg')
 
-    def testStateFiltering_filtered(self):
-        self.user.homeState = None
-        self.user.save()
-        response = self.client.get(reverse('events:dashboard'))
-        self.assertNotContains(response, 'test new yes reg')
-
-    def testStateFiltering_all(self):
-        self.user.homeState = None
-        self.user.save()
-        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
-        self.assertContains(response, 'test new yes reg')
-
     def testCorrectInteraction(self):
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'You are currently interacting as independent.')
 
     # Need to test events are sorted
     # Need to test invoices are properly filtered
+
+class TestDashboard_noCountry_school(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.country.domain = False
+        self.country.save(update_fields=['domain'])
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+
+    def testNoCountryDashboard(self):
+        response = self.client.get(reverse('events:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No country available for this domain.')
+        self.assertIsNone(response.context['dashboardCountry'])
+        self.assertTrue(response.context['visiting'])
+        self.assertNotIn('View events from', strip_tags(response.content.decode()))
+
+class TestDashboard_otherCountry_school(TestCase):
+    independent = False
+    explicitVisitingDashboard = False
+
+    def setUp(self):
+        commonSetUp(self)
+        if self.independent:
+            self.schoolAdministrator.delete()
+            self.user.homeState = self.newState
+            self.user.save()
+            Team.objects.create(
+                event=self.oldEventWithTeams, division=self.division,
+                mentorUser=self.user, name='Independent past team',
+            )
+        self.newEventTeam.delete()
+
+        if not self.explicitVisitingDashboard:
+            self.country.domain = None
+            self.country.save(update_fields=['domain'])
+        self.otherCountry = Country.objects.create(
+            name='New Zealand', alphaCode='NZL',
+            domain=None if self.explicitVisitingDashboard else 'testserver',
+        )
+        self.otherStates = [
+            State.objects.create(
+                country=self.otherCountry, name=name, abbreviation=abbreviation,
+                typeCompetition=True, typeUserRegistration=True,
+            )
+            for name, abbreviation in [('Auckland', 'AUK'), ('Wellington', 'WLG')]
+        ]
+        otherYear = Year.objects.create(country=self.otherCountry, year=self.year.year)
+        self.otherOpenEvents = [
+            Event.objects.create(
+                year=otherYear, state=state, name=f'Visiting open {state.name}',
+                eventType='competition', status='published',
+                registrationsOpenDate=self.newEvent.registrationsOpenDate,
+                registrationsCloseDate=self.newEvent.registrationsCloseDate,
+                startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+            )
+            for state in self.otherStates
+        ]
+        self.otherFutureEvent = Event.objects.create(
+            year=otherYear, state=self.otherStates[0], name='Visiting upcoming competition',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
+            startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
+        )
+        self.url = (
+            reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'})
+            if self.explicitVisitingDashboard else reverse('events:dashboard')
+        )
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+
+    def createQuestion(self, country, title, text):
+        return Question.objects.create(country=country, shortTitle=title, questionText=text)
+
+    def questionPayload(self, question, response):
+        return {
+            'questionresponse_set-TOTAL_FORMS': '1',
+            'questionresponse_set-INITIAL_FORMS': '0',
+            'questionresponse_set-MIN_NUM_FORMS': '0',
+            'questionresponse_set-MAX_NUM_FORMS': '1',
+            'questionresponse_set-0-question': question.pk,
+            'questionresponse_set-0-response': response,
+        }
+
+    def testVisitingDashboard(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+        self.assertEqual(response.context['dashboardCountry'], self.otherCountry)
+        self.assertTrue(response.context['visiting'])
+        for event in self.otherOpenEvents:
+            self.assertFalse(event.countryWide)
+            self.assertContains(response, event.name)
+            self.assertIn(event, response.context['openForRegistrationCompetitions'])
+        self.assertContains(response, self.otherFutureEvent.name)
+        self.assertIn(self.otherFutureEvent, response.context['futureEvents'])
+        self.assertNotContains(response, self.newEvent.name)
+        self.assertNotContains(response, self.registrationNotOpenYetEvent.name)
+        self.assertNotIn(self.newEvent, response.context['openForRegistrationCompetitions'])
+        self.assertNotIn(self.registrationNotOpenYetEvent, response.context['futureEvents'])
+        self.assertContains(response, self.oldEventWithTeams.name)
+        self.assertIn(self.oldEventWithTeams, response.context['pastEvents'])
+        self.assertNotContains(response, 'No country available for this domain.')
+        self.assertNotIn('View events from', strip_tags(response.content.decode()))
+
+    def testMissingVisitingCountryQuestion(self):
+        homeQuestion = self.createQuestion(self.country, 'Home', 'Home country question')
+        QuestionResponse.objects.create(user=self.user, question=homeQuestion, response=True)
+        self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        self.assertContains(response, 'Visiting country question')
+        self.assertNotContains(response, 'Home country question')
+
+    def testExistingVisitingResponseAndMissingQuestion(self):
+        answeredQuestion = self.createQuestion(self.otherCountry, 'Answered', 'Answered visiting question')
+        self.createQuestion(self.otherCountry, 'Missing', 'Missing visiting question')
+        QuestionResponse.objects.create(user=self.user, question=answeredQuestion, response=True)
+
+        response = self.client.get(self.url)
+
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        self.assertContains(response, 'Answered visiting question')
+        self.assertContains(response, 'Missing visiting question')
+        answeredForm = next(
+            form for form in response.context['questionFormset']
+            if str(form['question'].value()) == str(answeredQuestion.pk)
+        )
+        self.assertTrue(answeredForm['response'].value())
+
+    def testPostVisitingCountryQuestion(self):
+        question = self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.post(self.url, self.questionPayload(question, 'on'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=question).response)
+        self.assertTemplateUsed(self.client.get(self.url), 'events/dashboard.html')
+
+    def testPostRequiredVisitingQuestionFalse(self):
+        question = self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.post(self.url, self.questionPayload(question, ''))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        errors = response.context['questionFormset'].forms[0].errors.as_data()['response']
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], ValidationError)
+        self.assertEqual(errors[0].code, 'required')
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
+
+class TestDashboard_otherCountry_independent(TestDashboard_otherCountry_school):
+    independent = True
+
+class TestVisitingDashboard_school(TestDashboard_otherCountry_school):
+    explicitVisitingDashboard = True
+
+class TestVisitingDashboard_independent(TestDashboard_otherCountry_independent):
+    explicitVisitingDashboard = True
 
 class TestEventDetailsPage_Competition_school(TestCase):
     def setUp(self):

@@ -14,19 +14,29 @@ import datetime, csv
 import jwt
 
 from .models import Event, BaseEventAttendance, DivisionCategory, Division
-from regions.models import State
+from regions.models import Country, State
 from teams.models import Team, Student
 from schools.models import Campus
 from workshops.models import WorkshopAttendee
 from .forms import getSummaryForm, getAdminEventsForm
+
+from regions.utils import getCountryForRequest
+from users.views import userQuestionsOnly
 
 from participationdeeds.tokens import dumps_school_or_mentor, deeds_available_for_event
 from participationdeeds.participants import team_deed_counts, unattached_deeds_for_context, participant_deed_counts
 
 # Need to check if schooladministrator is None
 
-@login_required
-def dashboard(request):
+def dashboardBase(request, dashboardCountry):
+    # Display questions for this country if it is not the user's home country
+    # Home country questions are handled by the redirect middleware and the user details page
+    # Compare to user country and not school because the questions are on the user model
+    if request.user.missingRequiredQuestionResponses(dashboardCountry) and request.user.homeCountry != dashboardCountry:
+        response = userQuestionsOnly(request, dashboardCountry)
+        if response:
+            return response
+
     # Events
     # Get user event filtering attributes
     if request.user.currentlySelectedSchool:
@@ -37,14 +47,21 @@ def dashboard(request):
     # Current state
     if request.user.currentlySelectedSchool:
         currentState = request.user.currentlySelectedSchool.state
+        currentCountry = request.user.currentlySelectedSchool.country
     else:
         currentState = request.user.homeState
+        currentCountry = request.user.homeCountry
+
+    # If visiting another country the state will never match so always just show events from all states
+    # Determine visiting with reference to school's country because state that events are filtered by is determined from school (if school exists)
+    visiting = currentCountry != dashboardCountry
 
     # Get open events
     openForRegistrationEvents = Event.objects.filter(
         status='published',
         registrationsOpenDate__lte=datetime.datetime.today(),
         registrationsCloseDate__gte=datetime.datetime.today(),
+        state__country=dashboardCountry,
     ).exclude(
         baseeventattendance__in=usersEventAttendances,
     ).prefetch_related('state', 'year').order_by('startDate').distinct()
@@ -54,6 +71,7 @@ def dashboard(request):
         Q(registrationsOpenDate__gt=datetime.datetime.today()) | Q(registrationsOpenDate__isnull=True),
         Q(startDate__gt=datetime.datetime.today()) | Q(startDate__isnull=True),
         status='published',
+        state__country=dashboardCountry,
     ).exclude(
         pk__in=openForRegistrationEvents.values_list('pk', flat=True),
     ).exclude(
@@ -63,7 +81,7 @@ def dashboard(request):
     eventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
 
     # Filter open and future events by state
-    if request.method == 'GET' and not 'viewAll' in request.GET:
+    if not visiting and request.method == 'GET' and not 'viewAll' in request.GET:
         openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
         futureEvents = futureEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
 
@@ -99,6 +117,8 @@ def dashboard(request):
         request.user.save(update_fields=['associationPromptShown'], skipPrePostSave=True)
 
     context = {
+        'dashboardCountry': dashboardCountry,
+        'visiting': visiting,
         'futureEvents': futureEvents,
         'openForRegistrationCompetitions': openForRegistrationCompetitions,
         'openForRegistrationWorkshops': openForRegistrationWorkshops,
@@ -112,6 +132,14 @@ def dashboard(request):
         'showAssociationPrompt': showAssociationPrompt
     }
     return render(request, 'events/dashboard.html', context)
+
+@login_required
+def dashboard(request):
+    return dashboardBase(request, getCountryForRequest(request))
+
+@login_required
+def visitingDashboard(request, countryAlphaCode):
+    return dashboardBase(request, get_object_or_404(Country, alphaCode=countryAlphaCode.upper()))
 
 def coordinatorEventDetailsPermissions(request, event):
     return checkCoordinatorPermission(request, Event, event, 'view')

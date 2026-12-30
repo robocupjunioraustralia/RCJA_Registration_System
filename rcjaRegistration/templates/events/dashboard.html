@@ -56,7 +56,9 @@
     </div>
     <br>
     <div class="row">
-        {% if currentEvents or currentStateEventsAvailable %}
+        {% if dashboardCountry is None %}
+            <h3>No country available for this domain.</h3>
+        {% elif currentEvents or currentStateEventsAvailable %}
             {% if currentEvents %}
                 {% include "events/eventRow.html" with comps=currentEvents rowHeading="Currently registered events:" %}
                 <br>
@@ -84,14 +86,14 @@
                     <div class="header">
                         No Events
                     </div>
-                    <p>Sorry, no events found. Please check again for events soon.{% if not 'viewAll' in request.GET and eventsAvailable %} Alternatively, you can check for events from other states.{% endif %}</p>
+                    <p>Sorry, no events found. Please check again for events soon.{% if not 'viewAll' in request.GET and eventsAvailable and not visiting %} Alternatively, you can check for events from other states.{% endif %}</p>
                 </div>
             </div>
 
         {% endif %}
 
         <!-- View events from all states button -->
-        {% if eventsAvailable %}
+        {% if eventsAvailable and not visiting %}
             {% if not 'viewAll' in request.GET %}
                 <p>Currently viewing events from {{currentState}}.</p>
                 <div>
