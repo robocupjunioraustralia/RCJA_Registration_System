@@ -300,7 +300,7 @@ class Event_Base:
     def updatePayload(cls):
         cls.validPayload['state'] = cls.state1.id
         cls.validPayload['directEnquiriesTo'] = cls.user_state1_super1.id
-        cls.validPayload['year'] = cls.year.pk
+        cls.validPayload['year'] = cls.year.year
 
 class Test_Event_NotStaff(Event_Base, Base_Test_NotStaff, TestCase):
     pass
@@ -315,6 +315,20 @@ class AdditionalEventTestsMixin:
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
         self.assertContains(response, 'Please correct the errors below.') # Multiple errors because of checkRequiredFieldsNotNone validation
         self.assertContains(response, 'This field is required.')
+
+    def testPostAddBlankYear(self):
+        payload = self.validPayload.copy()
+        payload['year'] = ''
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertEqual(response.context['adminform'].form.errors, {'year': ['This field is required.']})
+
+    def testBlankStateDoesNotShowYearError(self):
+        payload = self.validPayload.copy()
+        payload['state'] = ''
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertNotIn('year', response.context['adminform'].form.errors)
 
     def testNoStatusFieldOnAdd(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_add'))
@@ -451,6 +465,52 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
         'NZ Open Workshop',
     ]
     expectedMissingStrings = []
+
+    # Year selection
+
+    def yearChoices(self, response):
+        return [value for value, label in response.context['adminform'].form.fields['year'].choices]
+
+    def testYearChoicesDistinct(self):
+        Year.objects.create(country=self.country2, year=2022)
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_add'))
+        self.assertEqual(self.yearChoices(response), ['', 2022, 2021])
+
+    def testYearChoicesFilteredToSelectedCountry(self):
+        Year.objects.create(country=self.country2, year=2022)
+        self.loggedInUser.currentlySelectedAdminCountry = self.state1.country
+        self.loggedInUser.save()
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_add'))
+        self.assertEqual(self.yearChoices(response), ['', 2021])
+
+    def testYearSetFromStateCountry(self):
+        for state, expectedYear in [(self.state1, self.year), (self.country2_state1, self.country2_year)]:
+            with self.subTest(state=state):
+                payload = self.validPayload.copy()
+                payload['state'] = state.id
+                response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+                self.assertEqual(response.status_code, POST_SUCCESS)
+                self.assertEqual(Event.objects.get(name='New Event', state=state).year, expectedYear)
+
+    def testYearNotAvailableForStateCountry(self):
+        Year.objects.create(country=self.country2, year=2022)
+        payload = self.validPayload.copy()
+        payload['year'] = 2022
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertEqual(response.context['adminform'].form.errors, {'year': [f'2022 is not an available year for {self.state1.country}.']})
+
+    def testChangeYear(self):
+        url = reverse(f'admin:{self.modelURLName}_change', args=(self.state1_openCompetition.id,))
+        newYear = Year.objects.create(country=self.state1.country, year=2022)
+        self.assertContains(self.client.get(url), '<option value="2021" selected>2021</option>', html=True)
+
+        payload = self.validPayload.copy()
+        payload['year'] = 2022
+        response = self.client.post(url, data=payload)
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        self.state1_openCompetition.refresh_from_db()
+        self.assertEqual(self.state1_openCompetition.year, newYear)
 
     # Inlines
 

@@ -397,8 +397,12 @@ class Event(SaveDeleteMixin, models.Model):
         # Check required fields are not None
         checkRequiredFieldsNotNone(self, ['state'])
 
-        if self.state is not None and self.year is not None:
-            if self.state.country != self.year.country:
+        # Use getattr because accessing an unset year raises an exception
+        # Year is not in checkRequiredFieldsNotNone because it may be unset even if the user selected one (EventAdminForm couldn't match it to the state's country)
+        # The form or field validation reports that error, so only skip the country check here
+        year = getattr(self, 'year', None)
+        if self.state is not None and year is not None:
+            if self.state.country != year.country:
                 errors.append(ValidationError('Event state must belong to the same country as the event year.'))
 
         # Validate status
