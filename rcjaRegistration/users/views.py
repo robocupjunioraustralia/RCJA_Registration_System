@@ -52,6 +52,30 @@ def get_questionResponseFormset_and_initials(request, country, detailsPage=False
 
     return QuestionReponseFormSet, questionResponseInitials, responses
 
+def groupQuestionFormsByCountry(request, questionFormset):
+    questionForms = list(questionFormset)
+    questionIds = [questionForm['question'].value() for questionForm in questionForms]
+    questionsById = {
+        str(question.pk): question
+        for question in Question.objects.filter(pk__in=questionIds).select_related('country')
+    }
+
+    formsByCountry = {}
+    for questionForm in questionForms:
+        question = questionsById[str(questionForm['question'].value())]
+        formsByCountry.setdefault(question.country, []).append(questionForm)
+
+    return [
+        {'country': country, 'forms': forms, 'is_homeCountry': country == request.user.homeCountry}
+        for country, forms in sorted(
+            formsByCountry.items(),
+            key=lambda item: (
+                item[0] != request.user.homeCountry,
+                item[0].name.casefold(),
+            ),
+        )
+    ]
+
 @login_required
 def details(request):
     # Schools
@@ -62,6 +86,7 @@ def details(request):
     # Create get version of the forms here so that exist before the exception is added if missing management data
     form = UserForm(instance=request.user)
     questionFormset = QuestionReponseFormSet(instance=request.user, queryset=responses, initial=questionResponseInitials)
+    questionFormGroups = groupQuestionFormsByCountry(request, questionFormset) # Group questions by country BEFORE receiving POST data to avoid needing to handle unvalidated data here
 
     if request.method == 'POST':
         # Create Post versions of forms
@@ -86,7 +111,13 @@ def details(request):
 
             return redirect(reverse('events:dashboard'))
 
-    return render(request, 'registration/profile.html', {'form': form, 'questionFormset': questionFormset, 'schools':schools, 'regionsLookup': getRegionsLookup(request.user.homeCountry)})
+    return render(request, 'registration/profile.html', {
+        'form': form,
+        'questionFormset': questionFormset,
+        'questionFormGroups': questionFormGroups,
+        'schools': schools,
+        'regionsLookup': getRegionsLookup(request.user.homeCountry),
+    })
 
 @sensitive_post_parameters('password', 'passwordConfirm')
 @sensitive_variables('form', 'cleaned_data')

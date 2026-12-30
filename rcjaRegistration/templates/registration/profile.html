@@ -83,12 +83,15 @@
                         {{ questionFormset.non_form_errors }}
                     </div>
                 {% endif %}
-                {% for questionForm in questionFormset %}
-                    {{questionForm.id|attr:"type:hidden"}}
-                    {{ questionForm.user }}
-                    {{ questionForm.question }}
-                    <div class="ui segment">
-                            <!-- <h4 class="ui dividing header">Campus {{forloop.counter}}</h4> -->
+                {% for questionGroup in questionFormGroups %}
+                    {% if not questionGroup.is_homeCountry %}
+                        <h2 class="ui dividing header">Questions from {{ questionGroup.country.organisationName|default:questionGroup.country.name }}</h2>
+                        <p>The answers to these questions will be visible to {{ questionGroup.country.organisationName|default:questionGroup.country.name }}. You are seeing these questions because you previously logged into the {{ questionGroup.country.organisationName|default:questionGroup.country.name }} portal or registered for a {{ questionGroup.country.organisationName|default:questionGroup.country.name }} event.</p>
+                    {% endif %}
+                    {% for questionForm in questionGroup.forms %}
+                        {{questionForm.id|attr:"type:hidden"}}
+                        {{ questionForm.question }}
+                        <div class="ui segment">
                             {% if questionForm.errors %}
                                 <div class="ui message left-aligned-text">
                                     <p class="header">There were some errors in the information you entered. Please correct the following:</p>
@@ -105,7 +108,8 @@
                                 <label> {{questionForm.response.label}}</label>
                                 {{questionForm.response}}
                             </div>
-                    </div>
+                        </div>
+                    {% endfor %}
                 {% endfor %}
 
                 <input class="primary ui button" type="submit" name="continue_editing"    value="Save" />

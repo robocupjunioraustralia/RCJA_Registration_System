@@ -334,12 +334,68 @@ class Test_editDetails_questions(TestCase):
 
         return payload
 
+    def test_question_country_groups_put_home_country_first(self):
+        self.visitingCountry.name = 'A Visiting Country'
+        self.visitingCountry.save()
+        other_country = Country.objects.create(name='Z Visiting Country', alphaCode='VSC')
+        home_question = self.create_question(self.homeCountry, 'Home question')
+        second_home_question = self.create_question(self.homeCountry, 'Second home question')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        second_visiting_question = self.create_question(self.visitingCountry, 'Second visiting question')
+        other_question = self.create_question(other_country, 'Other visiting question')
+        for question in (visiting_question, home_question, other_question, second_visiting_question):
+            QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        groups = response.context['questionFormGroups']
+        self.assertEqual(
+            [group['country'] for group in groups],
+            [self.homeCountry, self.visitingCountry, other_country],
+        )
+        self.assertEqual([group['is_homeCountry'] for group in groups], [True, False, False])
+        for group, expected_questions in zip(groups, (
+            (home_question, second_home_question),
+            (visiting_question, second_visiting_question),
+            (other_question,),
+        )):
+            self.assertCountEqual(
+                [str(form['question'].value()) for form in group['forms']],
+                [str(question.pk) for question in expected_questions],
+            )
+
     def test_missing_home_country_question_displayed(self):
         question = self.create_question(self.homeCountry, 'Home required')
 
         response = self.client.get(reverse('users:details'))
 
         self.assertIsNotNone(self.get_question_form(response, question))
+
+    def test_home_question_has_no_questions_from_heading(self):
+        question = self.create_question(self.homeCountry, 'Home question')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertContains(response, question.questionText)
+        self.assertNotContains(response, 'Questions from')
+
+    def test_visiting_question_has_organisation_heading(self):
+        self.visitingCountry.organisationName = 'Visiting Organisation'
+        self.visitingCountry.save()
+        home_question = self.create_question(self.homeCountry, 'Home question')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        heading = 'Questions from Visiting Organisation'
+        self.assertContains(response, 'Questions from', count=1)
+        self.assertContains(response, heading, count=1)
+        self.assertContains(response, home_question.questionText)
+        self.assertContains(response, visiting_question.questionText)
+        content = response.content.decode()
+        self.assertLess(content.index(home_question.questionText), content.index(heading))
+        self.assertLess(content.index(heading), content.index(visiting_question.questionText))
 
     def test_missing_visiting_country_question_not_displayed(self):
         home_question = self.create_question(self.homeCountry, 'Home required')
