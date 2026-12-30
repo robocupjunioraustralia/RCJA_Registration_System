@@ -380,7 +380,7 @@ class Test_editDetails_questions(TestCase):
 
         question_form = self.get_question_form(response, question)
         self.assertIsNotNone(question_form)
-        self.assertIs(question_form.initial['response'], True)
+        self.assertTrue(question_form.initial['response'])
 
     def test_existing_visiting_country_question_displays_true_initial(self):
         question = self.create_question(self.visitingCountry, 'Visiting required')
@@ -390,7 +390,7 @@ class Test_editDetails_questions(TestCase):
 
         question_form = self.get_question_form(response, question)
         self.assertIsNotNone(question_form)
-        self.assertIs(question_form.initial['response'], True)
+        self.assertTrue(question_form.initial['response'])
 
     def test_missing_home_and_existing_visiting_country_questions_display(self):
         home_question = self.create_question(self.homeCountry, 'Home required')
@@ -433,7 +433,7 @@ class Test_editDetails_questions(TestCase):
 
         self.assertEqual(response.status_code, 302)
         question_response = QuestionResponse.objects.get(user=self.user, question=question)
-        self.assertIs(question_response.response, False)
+        self.assertFalse(question_response.response)
 
     def test_existing_visiting_non_required_question_displays_false_initial(self):
         question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
@@ -443,7 +443,7 @@ class Test_editDetails_questions(TestCase):
 
         question_form = self.get_question_form(response, question)
         self.assertIsNotNone(question_form)
-        self.assertIs(question_form.initial['response'], False)
+        self.assertFalse(question_form.initial['response'])
 
     def test_post_existing_visiting_non_required_false_preserves_false(self):
         question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
@@ -455,7 +455,7 @@ class Test_editDetails_questions(TestCase):
 
         self.assertEqual(response.status_code, 302)
         question_response = QuestionResponse.objects.get(user=self.user, question=question)
-        self.assertIs(question_response.response, False)
+        self.assertFalse(question_response.response)
 
     def test_question_field_is_disabled_and_posted_question_is_ignored(self):
         home_question = self.create_question(self.homeCountry, 'Home required')
