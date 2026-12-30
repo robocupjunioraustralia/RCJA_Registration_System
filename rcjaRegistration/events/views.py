@@ -129,7 +129,8 @@ def dashboardBase(request, dashboardCountry):
         'currentState': currentState,
         'eventsAvailable': eventsAvailable,
         'currentStateEventsAvailable': currentStateEventsAvailable,
-        'showAssociationPrompt': showAssociationPrompt
+        'showAssociationPrompt': showAssociationPrompt,
+        'showCountryListLink': Country.objects.count() > 1,
     }
     return render(request, 'events/dashboard.html', context)
 
@@ -140,6 +141,10 @@ def dashboard(request):
 @login_required
 def visitingDashboard(request, countryAlphaCode):
     return dashboardBase(request, get_object_or_404(Country, alphaCode=countryAlphaCode.upper()))
+
+@login_required
+def countryList(request):
+    return render(request, 'events/countryList.html', {'countries': Country.objects.all()})
 
 def coordinatorEventDetailsPermissions(request, event):
     return checkCoordinatorPermission(request, Event, event, 'view')

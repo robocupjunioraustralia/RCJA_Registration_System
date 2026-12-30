@@ -3,6 +3,7 @@ from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
 from django.utils.html import strip_tags
+from django.templatetags.static import static
 from unittest.mock import patch
 
 from regions.models import Country, State,Region
@@ -255,6 +256,14 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'events/dashboard.html')
 
+    def testCountryListLinkRequiresMoreThanOneCountry(self):
+        url = reverse('events:countryList')
+        self.assertNotContains(self.client.get(reverse('events:dashboard')), f'href="{url}"')
+
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+        self.assertContains(self.client.get(reverse('events:dashboard')), f'href="{url}"')
+
     def testHomeCountryDashboard(self):
         response = self.client.get(reverse('events:dashboard'))
         self.assertFalse(response.context['visiting'])
@@ -388,7 +397,43 @@ class TestDashboard_noCountry_school(TestCase):
         self.assertContains(response, 'No country available for this domain.')
         self.assertIsNone(response.context['dashboardCountry'])
         self.assertTrue(response.context['visiting'])
-        self.assertNotIn('View events from', strip_tags(response.content.decode()))
+        self.assertNotIn('Currently viewing events from', strip_tags(response.content.decode()))
+
+class TestCountryList(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+        self.newZealand = Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    def testPageLoad(self):
+        response = self.client.get(reverse('events:countryList'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/countryList.html')
+
+    def testListsAllCountries(self):
+        self.newZealand.organisationName = 'RoboCup Junior New Zealand'
+        self.newZealand.logo = 'CountryLogo/nz.png'
+        self.newZealand.save()
+        fiji = Country.objects.create(name='Fiji', alphaCode='FJI')
+
+        response = self.client.get(reverse('events:countryList'))
+
+        self.assertEqual(list(response.context['countries']), [self.country, fiji, self.newZealand])
+        self.assertContains(response, reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'}))
+        self.assertContains(response, 'RoboCup Junior New Zealand')
+        self.assertContains(response, self.newZealand.logo.url)
+        self.assertContains(response, 'class="description"', count=1)
+        self.assertContains(response, 'class="countrylogo"', count=3)
+        self.assertContains(response, f'class="countrylogo" src="{static("apple-touch-icon.png")}"', count=2)
+
+    def testLoginRequired(self):
+        self.client.logout()
+        url = reverse('events:countryList')
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(f'?next={url}', response.url)
 
 class TestDashboard_otherCountry_school(TestCase):
     independent = False
@@ -476,7 +521,7 @@ class TestDashboard_otherCountry_school(TestCase):
         self.assertContains(response, self.oldEventWithTeams.name)
         self.assertIn(self.oldEventWithTeams, response.context['pastEvents'])
         self.assertNotContains(response, 'No country available for this domain.')
-        self.assertNotIn('View events from', strip_tags(response.content.decode()))
+        self.assertNotIn('Currently viewing events from', strip_tags(response.content.decode()))
 
     def testMissingVisitingCountryQuestion(self):
         homeQuestion = self.createQuestion(self.country, 'Home', 'Home country question')

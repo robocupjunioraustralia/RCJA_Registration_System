@@ -92,20 +92,27 @@
 
         {% endif %}
 
-        <!-- View events from all states button -->
         {% if eventsAvailable and not visiting %}
             {% if not 'viewAll' in request.GET %}
                 <p>Currently viewing events from {{currentState}}.</p>
-                <div>
-                    <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
-                </div>
             {% else %}
                 <p>Currently viewing events from all states.</p>
-                <div>
-                    <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
-                </div>
             {% endif %}
         {% endif %}
+
+        <div>
+            <!-- View events from all states button -->
+            {% if eventsAvailable and not visiting %}
+                {% if not 'viewAll' in request.GET %}
+                    <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
+                {% else %}
+                    <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
+                {% endif %}
+            {% endif %}
+            {% if showCountryListLink %}
+                <a class="ui primary button" href="{% url 'events:countryList' %}">View events from other countries</a>
+            {% endif %}
+        </div>
 
         {% if pastEvents %}
             {% include "events/eventRow.html" with comps=pastEvents rowHeading="Past events:" %}

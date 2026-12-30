@@ -1,0 +1,40 @@
+{% extends 'common/loggedInbase.html' %}
+{% load static %}
+
+{% block head %}
+
+<title> Select Country </title>
+
+<style>
+    .ui.items > .item > .image > img.countrylogo {
+        height: 80px;
+        object-fit: contain;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ui aligned container">
+    <h1>Select a country to view events from</h1>
+
+    {% if countries %}
+        <div class="ui divided link items">
+            {% for country in countries %}
+                <a class="item" href="{% url 'events:visitingDashboard' country.alphaCode %}">
+                    <div class="ui small image">
+                        <img class="countrylogo" src="{% if country.logo %}{{ country.logo.url }}{% else %}{% static 'apple-touch-icon.png' %}{% endif %}" alt="{{ country.name }} logo">
+                    </div>
+                    <div class="middle aligned content">
+                        <div class="header">{{ country.name }}</div>
+                        {% if country.organisationName %}
+                            <div class="description">{{ country.organisationName }}</div>
+                        {% endif %}
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p>There are no countries available.</p>
+    {% endif %}
+</div>
+{% endblock %}
