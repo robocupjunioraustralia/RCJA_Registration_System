@@ -14,6 +14,7 @@ from schools.models import School, SchoolAdministrator
 from regions.models import State, Region
 from coordination.models import Coordinator
 from association.models import AssociationMember
+from userquestions.models import Question, QuestionResponse
 
 @modify_settings(MIDDLEWARE={
     'remove': 'common.redirectsMiddleware.RedirectMiddleware',
@@ -266,6 +267,235 @@ class TestEditDetails(TestCase):
         }
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(200,response.status_code)
+
+class Test_editDetails_questions(TestCase):
+    def setUp(self):
+        self.homeCountry = Country.objects.get(alphaCode='AUS')
+        self.visitingCountry = Country.objects.create(name='Visiting Country', alphaCode='VST')
+        self.user = User.objects.create_user(
+            homeCountry=self.homeCountry,
+            adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
+            email='questions@example.com',
+            password='test-password',
+        )
+        self.state = State.objects.create(
+            country=self.homeCountry,
+            typeCompetition=True,
+            typeUserRegistration=True,
+            name='Question Test State',
+            abbreviation='QTS',
+        )
+        self.region = Region.objects.create(country=self.homeCountry, name='Question Test Region')
+        self.client.force_login(self.user)
+        self.profilePayload = {
+            'first_name': 'Question',
+            'last_name': 'Tester',
+            'mobileNumber': '123123123',
+            'email': self.user.email,
+            'homeState': self.state.pk,
+            'homeRegion': self.region.pk,
+        }
+
+    def create_question(self, country, short_title, required=True):
+        return Question.objects.create(
+            country=country,
+            shortTitle=short_title,
+            questionText=f'Question: {short_title}',
+            required=required,
+        )
+
+    def get_question_form(self, response, question):
+        formset = response.context['questionFormset']
+        for form in formset.forms:
+            if form.instance.pk and form.instance.question_id == question.pk:
+                return form
+            if form.initial.get('question') == question.pk:
+                return form
+        return None
+
+    def make_post_payload(self, response, question_responses):
+        formset = response.context['questionFormset']
+        payload = self.profilePayload.copy()
+        payload.update({
+            f'{formset.prefix}-TOTAL_FORMS': len(formset.forms),
+            f'{formset.prefix}-INITIAL_FORMS': len(formset.initial_forms),
+            f'{formset.prefix}-MIN_NUM_FORMS': 0,
+            f'{formset.prefix}-MAX_NUM_FORMS': formset.max_num,
+        })
+
+        for index, form in enumerate(formset.forms):
+            question_id = form.instance.question_id if form.instance.pk else form.initial['question']
+            payload.update({
+                f'{formset.prefix}-{index}-id': form.instance.pk or '',
+                f'{formset.prefix}-{index}-user': self.user.pk,
+                f'{formset.prefix}-{index}-question': question_id,
+                f'{formset.prefix}-{index}-response': str(question_responses[question_id]),
+            })
+
+        return payload
+
+    def test_missing_home_country_question_displayed(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, question))
+
+    def test_missing_visiting_country_question_not_displayed(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, home_question))
+        self.assertIsNone(self.get_question_form(response, visiting_question))
+
+    def test_post_missing_home_country_question_succeeds_and_creates_response(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: True})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=question).response)
+
+    def test_post_missing_required_home_country_question_false_is_invalid(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 200)
+        question_form = self.get_question_form(response, question)
+        self.assertIn('response', question_form.errors)
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
+
+    def test_existing_home_country_question_displays_true_initial(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertIs(question_form.initial['response'], True)
+
+    def test_existing_visiting_country_question_displays_true_initial(self):
+        question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertIs(question_form.initial['response'], True)
+
+    def test_missing_home_and_existing_visiting_country_questions_display(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, home_question))
+        self.assertIsNotNone(self.get_question_form(response, visiting_question))
+
+    def test_post_missing_home_question_with_existing_visiting_response_succeeds(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {
+            home_question.pk: True,
+            visiting_question.pk: True,
+        })
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=home_question).response)
+
+    def test_non_required_home_country_question_is_displayed(self):
+        question = self.create_question(self.homeCountry, 'Home optional', required=False)
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, question))
+
+    def test_post_non_required_home_question_false_creates_false_response(self):
+        question = self.create_question(self.homeCountry, 'Home optional', required=False)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        question_response = QuestionResponse.objects.get(user=self.user, question=question)
+        self.assertIs(question_response.response, False)
+
+    def test_existing_visiting_non_required_question_displays_false_initial(self):
+        question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
+        QuestionResponse.objects.create(user=self.user, question=question, response=False)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertIs(question_form.initial['response'], False)
+
+    def test_post_existing_visiting_non_required_false_preserves_false(self):
+        question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
+        QuestionResponse.objects.create(user=self.user, question=question, response=False)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        question_response = QuestionResponse.objects.get(user=self.user, question=question)
+        self.assertIs(question_response.response, False)
+
+    def test_question_field_is_disabled_and_posted_question_is_ignored(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        page = self.client.get(reverse('users:details'))
+        formset = page.context['questionFormset']
+        question_form = self.get_question_form(page, home_question)
+        self.assertTrue(question_form.fields['question'].disabled)
+
+        payload = self.make_post_payload(page, {home_question.pk: True})
+        payload[f'{formset.prefix}-0-question'] = visiting_question.pk
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=home_question).response)
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=visiting_question).exists())
+
+    def test_additional_form_beyond_expected_initial_forms_is_invalid(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        formset = page.context['questionFormset']
+        payload = self.make_post_payload(page, {question.pk: True})
+        extra_index = len(formset.forms)
+        payload[f'{formset.prefix}-TOTAL_FORMS'] = extra_index + 1
+        payload.update({
+            f'{formset.prefix}-{extra_index}-id': '',
+            f'{formset.prefix}-{extra_index}-user': self.user.pk,
+            f'{formset.prefix}-{extra_index}-question': question.pk,
+            f'{formset.prefix}-{extra_index}-response': 'True',
+        })
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'Please submit at most 1 form.',
+            response.context['questionFormset'].non_form_errors(),
+        )
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
 
 class TestUserSave(TestCase):
     email = 'user@user.com'

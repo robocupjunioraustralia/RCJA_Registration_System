@@ -20,40 +20,53 @@ from schools.models import School
 from regions.utils import getCountryForRequest, getRegionsLookup, getSiteDetails
 from coordination.permissions import checkCoordinatorPermission
 
-@login_required
-def details(request):
-    # Schools
-    schools = School.objects.filter(schooladministrator__user=request.user)
+def get_questionResponseFormset_and_initials(request, country, detailsPage=False):
+    # Get all questions for the country and all existing responses for the user
+    # If not being rendered on the details page only show questions for the given country
+    # Show all on the details page so that user can see all questions they have answered in one place
+    questions = Question.objects.filter(country=country)
+    responses = QuestionResponse.objects.filter(user=request.user)
+    if not detailsPage:
+        responses = responses.filter(question__country=country)
 
-    # Questions formset
-    questions = Question.objects.all()
-    numberQuestions = questions.count()
+    # Determine which questions are new and need to be added to the formset and prefilled as initials
+    newQuestions = questions.exclude(pk__in=responses.values_list('question_id', flat=True))
 
     QuestionReponseFormSet = inlineformset_factory(
         User,
         QuestionResponse,
         form=QuestionResponseForm,
-        extra=numberQuestions,
-        max_num=numberQuestions,
-        can_delete=False
+        extra=len(newQuestions),
+        max_num=len(responses) + len(newQuestions),
+        can_delete=False,
+        validate_max=True,
     )
 
     questionResponseInitials = []
 
-    for question in questions:
+    for question in newQuestions:
         questionResponseInitials.append({
             'question': question.id,
             'user': request.user.id,
         })
 
+    return QuestionReponseFormSet, questionResponseInitials, responses
+
+@login_required
+def details(request):
+    # Schools
+    schools = School.objects.filter(schooladministrator__user=request.user)
+
+    QuestionReponseFormSet, questionResponseInitials, responses = get_questionResponseFormset_and_initials(request, request.user.homeCountry, detailsPage=True)
+
     # Create get version of the forms here so that exist before the exception is added if missing management data
     form = UserForm(instance=request.user)
-    questionFormset = QuestionReponseFormSet(instance=request.user, initial=questionResponseInitials)
+    questionFormset = QuestionReponseFormSet(instance=request.user, queryset=responses, initial=questionResponseInitials)
 
     if request.method == 'POST':
         # Create Post versions of forms
         form = UserForm(request.POST, instance=request.user)
-        questionFormset = QuestionReponseFormSet(request.POST, instance=request.user, initial=questionResponseInitials, error_messages={"missing_management_form": "ManagementForm data is missing or has been tampered with"})
+        questionFormset = QuestionReponseFormSet(request.POST, instance=request.user, queryset=responses, initial=questionResponseInitials, error_messages={"missing_management_form": "ManagementForm data is missing or has been tampered with"})
 
         # Don't redirect to home if use was forced here and no schools, so user can create a school
         displayAgain = request.user.forceDetailsUpdate and not request.user.currentlySelectedSchool
