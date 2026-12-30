@@ -164,13 +164,28 @@ class User(SaveDeleteMixin, AbstractUser):
         # Get coordinator objects for this user
         coordinators = self.coordinator_set.all()
 
-        # Filter coordinator to currently selected country
-        if self.currentlySelectedAdminCountry:
-            coordinators = coordinators.filter(country=self.currentlySelectedAdminCountry)
-
         # Staff flag
         self.is_staff = self.is_superuser or coordinators.exists()
         self.save(update_fields=['is_staff'], skipPrePostSave=True)
+
+        # Set country filtering to None if no longer able to view that country
+        if self.currentlySelectedAdminCountry and not self.adminViewableCountries().filter(pk=self.currentlySelectedAdminCountry.pk).exists():
+            self.currentlySelectedAdminCountry = None
+            self.save(update_fields=['currentlySelectedAdminCountry'], skipPrePostSave=True)
+
+        # Set year filtering to None if no longer able to view that year
+        if self.currentlySelectedAdminYear and not self.adminViewableYears().filter(year=self.currentlySelectedAdminYear).exists():
+            self.currentlySelectedAdminYear = None
+            self.save(update_fields=['currentlySelectedAdminYear'], skipPrePostSave=True)
+
+        # Set state filtering to None if no longer able to view that state
+        if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
+            self.currentlySelectedAdminState = None
+            self.save(update_fields=['currentlySelectedAdminState'], skipPrePostSave=True)
+
+        # Filter coordinator to currently selected country
+        if self.currentlySelectedAdminCountry:
+            coordinators = coordinators.filter(country=self.currentlySelectedAdminCountry)
 
         # Permissions
 
@@ -197,21 +212,6 @@ class User(SaveDeleteMixin, AbstractUser):
         permissionObjects = Permission.objects.filter(codename__in=permissionsToAdd)
         self.user_permissions.clear()
         self.user_permissions.add(*permissionObjects)
-
-        # Set country filtering to None if no longer able to view that country
-        if self.currentlySelectedAdminCountry and not self.adminViewableCountries().filter(pk=self.currentlySelectedAdminCountry.pk).exists():
-            self.currentlySelectedAdminCountry = None
-            self.save(update_fields=['currentlySelectedAdminCountry'], skipPrePostSave=True)
-
-        # Set year filtering to None if no longer able to view that year
-        if self.currentlySelectedAdminYear and not self.adminViewableYears().filter(year=self.currentlySelectedAdminYear).exists():
-            self.currentlySelectedAdminYear = None
-            self.save(update_fields=['currentlySelectedAdminYear'], skipPrePostSave=True)
-
-        # Set state filtering to None if no longer able to view that state
-        if self.currentlySelectedAdminState and not self.adminViewableStates().filter(pk=self.currentlySelectedAdminState.pk).exists():
-            self.currentlySelectedAdminState = None
-            self.save(update_fields=['currentlySelectedAdminState'], skipPrePostSave=True)
 
     # Reset forcePasswordChange
     def set_password(self, password):

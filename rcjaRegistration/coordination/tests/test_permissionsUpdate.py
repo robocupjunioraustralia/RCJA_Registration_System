@@ -117,6 +117,23 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
         # Check country filter cleared
         self.assertIsNone(self.user1.currentlySelectedAdminCountry)
 
+    def testCountryChangeRemovesAdminCountryFilterAndKeepsStaff(self):
+        country1 = Country.objects.get(alphaCode='AUS')
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        coordinator = Coordinator.objects.create(country=country1, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminCountry = country1
+        self.user1.save()
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, country1)
+        self.assertTrue(self.user1.is_staff)
+
+        coordinator.country = country2
+        coordinator.save()
+        self.user1.refresh_from_db()
+
+        self.assertIsNone(self.user1.currentlySelectedAdminCountry)
+        self.assertTrue(self.user1.is_staff)
+
     def testDeleteKeepsAdminCountryFilterIfStillViewable(self):
         # Setup
         country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
