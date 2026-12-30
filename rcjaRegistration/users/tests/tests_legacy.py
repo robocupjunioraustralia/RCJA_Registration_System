@@ -341,8 +341,8 @@ class Test_editDetails_questions(TestCase):
         home_question = self.create_question(self.homeCountry, 'Home question')
         second_home_question = self.create_question(self.homeCountry, 'Second home question')
         visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
-        second_visiting_question = self.create_question(self.visitingCountry, 'Second visiting question')
-        other_question = self.create_question(other_country, 'Other visiting question')
+        second_visiting_question = self.create_question(self.visitingCountry, 'Visiting question 2')
+        other_question = self.create_question(other_country, 'Other question')
         for question in (visiting_question, home_question, other_question, second_visiting_question):
             QuestionResponse.objects.create(user=self.user, question=question, response=True)
 
