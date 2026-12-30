@@ -117,11 +117,10 @@ class EventAvailableFileType(models.Model):
         super().clean()
         errors = []
         # Check required fields are not None
-        checkRequiredFieldsNotNone(self, ['event', 'uploadDeadline'])
+        checkRequiredFieldsNotNone(self, ['event', 'fileType', 'uploadDeadline'])
 
-        if self.event is not None and self.fileType is not None:
-            if self.fileType.country != self.event.year.country:
-                errors.append(ValidationError('File type must belong to the event country'))
+        if self.fileType.country != self.event.year.country:
+            errors.append(ValidationError('File type must belong to the event country'))
 
         # Validate upload deadline
         if self.event.registrationsCloseDate is not None and self.uploadDeadline < self.event.registrationsCloseDate:

@@ -7,6 +7,7 @@ from unittest.mock import patch
 import datetime
 
 from events.models import Event, Division, Year, AvailableDivision, Venue
+from eventfiles.models import MentorEventFileType, EventAvailableFileType
 from coordination.models import Coordinator
 from teams.models import Team
 
@@ -307,6 +308,66 @@ class Test_Event_NotStaff(Event_Base, Base_Test_NotStaff, TestCase):
 
 class AdditionalEventTestsMixin:
     objectsToRefresh = ['state1_openCompetition']
+
+    def getInlineFormset(self, response, model):
+        for inlineAdminFormset in response.context['inline_admin_formsets']:
+            if inlineAdminFormset.opts.model is model:
+                return inlineAdminFormset.formset
+        self.fail(f'Inline formset for {model.__name__} was not found')
+
+    def testGetAvailableDivisionsFilteredToEventCountry(self):
+        response = self.client.get(reverse(
+            f'admin:{self.modelURLName}_change',
+            args=(self.state1_openCompetition.id,),
+        ))
+
+        formset = self.getInlineFormset(response, AvailableDivision)
+        divisionIds = set(formset.empty_form.fields['division'].queryset.values_list('pk', flat=True))
+        self.assertIn(self.division1_state1.pk, divisionIds)
+        self.assertNotIn(self.country2_division1_state1.pk, divisionIds)
+
+    def testPostAvailableDivisionWrongCountryRejected(self):
+        payload = self.validPayload.copy()
+        payload['availabledivision_set-TOTAL_FORMS'] = 1
+        payload['availabledivision_set-0-division'] = self.country2_division1_state1.pk
+        payload['availabledivision_set-0-division_billingType'] = 'event'
+
+        response = self.client.post(
+            reverse(f'admin:{self.modelURLName}_change', args=(self.state1_openCompetition.id,)),
+            data=payload,
+        )
+
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+    def testGetEventAvailableFileTypesFilteredToEventCountry(self):
+        localFileType = MentorEventFileType.objects.create(country=self.state1.country, name='Australian file type')
+        otherFileType = MentorEventFileType.objects.create(country=self.country2, name='New Zealand file type')
+
+        response = self.client.get(reverse(
+            f'admin:{self.modelURLName}_change',
+            args=(self.state1_openCompetition.id,),
+        ))
+
+        formset = self.getInlineFormset(response, EventAvailableFileType)
+        fileTypeIds = set(formset.empty_form.fields['fileType'].queryset.values_list('pk', flat=True))
+        self.assertIn(localFileType.pk, fileTypeIds)
+        self.assertNotIn(otherFileType.pk, fileTypeIds)
+
+    def testPostEventAvailableFileTypeWrongCountryRejected(self):
+        otherFileType = MentorEventFileType.objects.create(country=self.country2, name='New Zealand file type')
+        payload = self.validPayload.copy()
+        payload['eventavailablefiletype_set-TOTAL_FORMS'] = 1
+        payload['eventavailablefiletype_set-0-fileType'] = otherFileType.pk
+        payload['eventavailablefiletype_set-0-uploadDeadline'] = datetime.datetime.now().date()
+
+        response = self.client.post(
+            reverse(f'admin:{self.modelURLName}_change', args=(self.state1_openCompetition.id,)),
+            data=payload,
+        )
+
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
 
     def testPostAddBlankState(self):
         payload = self.validPayload.copy()
