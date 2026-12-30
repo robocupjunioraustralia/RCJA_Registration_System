@@ -334,7 +334,7 @@ class Test_editDetails_questions(TestCase):
 
         return payload
 
-    def test_question_country_groups_put_home_country_first(self):
+    def test_question_country_groups(self):
         self.visitingCountry.name = 'A Visiting Country'
         self.visitingCountry.save()
         other_country = Country.objects.create(name='Z Visiting Country', alphaCode='VSC')
