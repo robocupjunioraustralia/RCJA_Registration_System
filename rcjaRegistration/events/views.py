@@ -148,6 +148,11 @@ def coordinatorInvoiceViewPermissions(request, event):
     from invoices.models import Invoice
     return checkCoordinatorPermission(request, Invoice, event, 'view')
 
+def dashboardForCountryRedirect(request, country):
+    if getCountryForRequest(request) == country:
+        return redirect('events:dashboard')
+    return redirect('events:visitingDashboard', countryAlphaCode=country.alphaCode)
+
 def eventDetailsPermissions(request, event, filterDict):
     if coordinatorEventDetailsPermissions(request, event):
         return True
@@ -203,6 +208,9 @@ def getAvailableToCopyTeams(request, event):
 @login_required
 def details(request, eventID):
     event = get_object_or_404(Event, pk=eventID)
+
+    if request.user.missingRequiredQuestionResponses(event.getCountry()):
+        return dashboardForCountryRedirect(request, event.getCountry())
 
     # Get team and workshop attendee filter dict
     filterDict = event.getBaseEventAttendanceFilterDict(request.user)
@@ -314,6 +322,10 @@ def loggedInUnderConstruction(request):
     return render(request,'common/loggedInUnderConstruction.html')
 
 def mentorEventAttendanceAccessPermissions(request, eventAttendance):
+    if request.user.missingRequiredQuestionResponses(eventAttendance.event.getCountry()):
+        # Is a bit out of form to raise an error when the rest of the function returns True or False, but want to shortcut the error message which would be misleading
+        raise PermissionDenied(f"{eventAttendance.event.getCountry().organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
+
     if request.user.currentlySelectedSchool:
         # If user is a school administrator can only edit the currently selected school
         if request.user.currentlySelectedSchool != eventAttendance.school:
@@ -326,7 +338,10 @@ def mentorEventAttendanceAccessPermissions(request, eventAttendance):
 
     return True
 
-def createPermissionForEvent(event, eventType):
+def createPermissionForEvent(request, event, eventType):
+    if request.user.missingRequiredQuestionResponses(event.getCountry()):
+        raise PermissionDenied(f"{event.getCountry().organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
+
     # Check is correct event type
     if event.eventType != eventType:
         raise PermissionDenied('Teams/ attendees cannot be created for this event type')
@@ -348,7 +363,7 @@ def checkEventLimitsReached(request, event):
 
 class CreateEditBaseEventAttendance(LoginRequiredMixin, View):
     def common(self, request, event, eventAttendance):
-        createPermissionForEvent(event, self.eventType)
+        createPermissionForEvent(request, event, self.eventType)
 
         # Check administrator of this eventAttendance
         if eventAttendance and not mentorEventAttendanceAccessPermissions(request, eventAttendance):

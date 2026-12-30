@@ -85,8 +85,8 @@
                 {% endif %}
                 {% for questionGroup in questionFormGroups %}
                     {% if not questionGroup.is_homeCountry %}
-                        <h2 class="ui dividing header">Questions from {{ questionGroup.country.organisationName|default:questionGroup.country.name }}</h2>
-                        <p>The answers to these questions will be visible to {{ questionGroup.country.organisationName|default:questionGroup.country.name }}. You are seeing these questions because you previously logged into the {{ questionGroup.country.organisationName|default:questionGroup.country.name }} portal or registered for a {{ questionGroup.country.organisationName|default:questionGroup.country.name }} event.</p>
+                        <h2 class="ui dividing header">Questions from {{ questionGroup.country.organisationNameOrCountryName }}</h2>
+                        <p>The answers to these questions will be visible to {{ questionGroup.country.organisationNameOrCountryName }}. You are seeing these questions because you previously logged into the {{ questionGroup.country.organisationNameOrCountryName }} portal or registered for a {{ questionGroup.country.organisationNameOrCountryName }} event.</p>
                     {% endif %}
                     {% for questionForm in questionGroup.forms %}
                         {{questionForm.id|attr:"type:hidden"}}

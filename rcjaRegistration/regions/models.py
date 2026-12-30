@@ -99,6 +99,9 @@ class Country(models.Model):
 
     # *****Get Methods*****
 
+    def organisationNameOrCountryName(self):
+        return self.organisationName or self.name
+
     # Image methods
 
     def logoFilesize(self):

@@ -11,6 +11,18 @@ from users.models import User
 from schools.models import School
 
 
+class TestCountryMethods(TestCase):
+    def testOrganisationNameOrCountryNameWhenOrganisationNameBlank(self):
+        country = Country(name='Australia', alphaCode='AUS', organisationName='')
+
+        self.assertEqual('Australia', country.organisationNameOrCountryName())
+
+    def testOrganisationNameOrCountryNameWhenOrganisationNameSet(self):
+        country = Country(name='Australia', alphaCode='AUS', organisationName='Test Organisation')
+
+        self.assertEqual('Test Organisation', country.organisationNameOrCountryName())
+
+
 class TestCountryDomain(TestCase):
     @classmethod
     def setUpTestData(cls):

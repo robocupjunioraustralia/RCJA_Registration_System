@@ -184,7 +184,7 @@ class CreateEditTeam(CreateEditBaseEventAttendance):
 def copyTeamsList(request, eventID):
     event = get_object_or_404(Event, pk=eventID)
 
-    createPermissionForEvent(event, 'competition')
+    createPermissionForEvent(request, event, 'competition')
 
     try:
         checkEventLimitsReached(request, event)
@@ -211,7 +211,7 @@ def importTeamsCSVTemplate(request, eventID):
     event = get_object_or_404(Event, pk=eventID)
 
     # Same checks as the import page, so the template can't be downloaded for an event that can't be registered for
-    createPermissionForEvent(event, 'competition')
+    createPermissionForEvent(request, event, 'competition')
     checkEventLimitsReached(request, event)
 
     response = HttpResponse(content_type='text/csv')

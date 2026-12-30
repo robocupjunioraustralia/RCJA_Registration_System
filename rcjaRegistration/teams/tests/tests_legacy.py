@@ -13,6 +13,7 @@ from coordination.models import Coordinator
 from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform, PlatformCategory
 from eventfiles.models import MentorEventFileType, EventAvailableFileType
 from association.models import AssociationMember
+from userquestions.models import Question
 
 from teams.forms import TeamForm
 
@@ -99,6 +100,16 @@ def commonSetUp(obj): #copied from events, todo refactor
 
     login = obj.client.login(request=HttpRequest(), username=obj.username, password=obj.password) 
 
+def createMissingVisitingCountryQuestion(user, event):
+    user.homeCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+    user.save(update_fields=['homeCountry'])
+    Question.objects.create(
+        country=event.getCountry(),
+        shortTitle='Visiting',
+        questionText='Visiting country question',
+        required=True,
+    )
+
 class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actually saved to db properly
     def setUp(self):
         commonSetUp(self)
@@ -123,6 +134,14 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
     def testOpenRegoDoesLoad(self):
         response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
         self.assertEqual(200, response.status_code)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user, self.newEvent)
+
+        response = self.client.get(reverse('teams:create', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testCancelButtonCorrectLink(self):
         response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
@@ -714,6 +733,15 @@ class TestTeamDetailsPermissions(TestCase):
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
 
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:details', kwargs={'teamID': self.team1.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
+
     def testLoginRequired(self):
         url = reverse('teams:details', kwargs={'teamID':self.team1.id})
     
@@ -846,6 +874,15 @@ class TestTeamEditPermissions(TestCase):
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
 
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:edit', kwargs={'teamID': self.team1.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
+
     def testLoginRequired(self):
         url = reverse('teams:edit', kwargs={'teamID':self.team1.id})
     
@@ -977,6 +1014,15 @@ class TestCopyTeamsList(TestCase):
     
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:copyTeamsList', kwargs={'eventID': self.event.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testDenied_notPublished(self):
         self.event.status = 'draft'
@@ -1136,6 +1182,18 @@ class TestCopyTeam(TestCase):
     
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.newEvent)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse(
+            'teams:copyTeam',
+            kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.team1.id},
+        ))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testContext_formInitialFilled(self):
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.team1.id})

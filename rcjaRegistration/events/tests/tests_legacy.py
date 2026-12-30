@@ -543,6 +543,40 @@ class TestEventDetailsPage_Competition_school(TestCase):
         commonSetUp(self)
         self.client.login(request=HttpRequest(), username=self.username, password=self.password)
 
+    def testMissingVisitingCountryQuestionRedirectsToDashboard(self):
+        self.country.domain = None
+        self.country.save(update_fields=['domain'])
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL', domain='testserver')
+        otherState = State.objects.create(
+            country=otherCountry, name='Auckland', abbreviation='AUK',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        self.newEvent.state = otherState
+        self.newEvent.save(update_fields=['state'])
+        Question.objects.create(country=otherCountry, shortTitle='Visiting', questionText='Visiting country question')
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertRedirects(response, reverse('events:dashboard'), fetch_redirect_response=False)
+
+    def testMissingVisitingCountryQuestionRedirectsToVisitingDashboard(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(
+            country=otherCountry, name='Auckland', abbreviation='AUK',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        self.newEvent.state = otherState
+        self.newEvent.save(update_fields=['state'])
+        Question.objects.create(country=otherCountry, shortTitle='Visiting', questionText='Visiting country question')
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertRedirects(
+            response,
+            reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'}),
+            fetch_redirect_response=False,
+        )
+
     def testPageLoad(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
