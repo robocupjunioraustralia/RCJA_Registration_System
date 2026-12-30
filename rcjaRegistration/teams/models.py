@@ -220,6 +220,13 @@ class Team(BaseEventAttendance):
         super().clean()
         errors = {}
 
+        if self.event:
+            if self.hardwarePlatform and self.hardwarePlatform.country != self.event.getCountry():
+                errors['hardwarePlatform'] = 'Hardware platform country does not match the event country.'
+
+            if self.softwarePlatform and self.softwarePlatform.country != self.event.getCountry():
+                errors['softwarePlatform'] = 'Software platform country does not match the event country.'
+
         # Check team name unique
         if Team.objects.filter(event=self.event, name=self.name).exclude(pk=self.pk).exists():
             errors['name'] = 'Team with this name in this event already exists'

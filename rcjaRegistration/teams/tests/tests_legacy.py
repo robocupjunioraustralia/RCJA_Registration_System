@@ -105,6 +105,21 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
         self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
         self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
 
+    def testPlatformsFilteredToEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherHardware = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+        otherSoftware = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        response = self.client.get(reverse('teams:create', kwargs={'eventID':self.newEvent.id}))
+
+        form = response.context['form']
+        hardwareIds = set(form.fields['hardwarePlatform'].queryset.values_list('pk', flat=True))
+        softwareIds = set(form.fields['softwarePlatform'].queryset.values_list('pk', flat=True))
+        self.assertIn(self.hardware.pk, hardwareIds)
+        self.assertNotIn(otherHardware.pk, hardwareIds)
+        self.assertIn(self.software.pk, softwareIds)
+        self.assertNotIn(otherSoftware.pk, softwareIds)
+
     def testOpenRegoDoesLoad(self):
         response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
         self.assertEqual(200, response.status_code)
@@ -323,6 +338,21 @@ class TestTeamEdit(TestCase):
         commonSetUp(self)
         self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
         self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
+
+    def testPlatformsFilteredToEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherHardware = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+        otherSoftware = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        response = self.client.get(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}))
+
+        form = response.context['form']
+        hardwareIds = set(form.fields['hardwarePlatform'].queryset.values_list('pk', flat=True))
+        softwareIds = set(form.fields['softwarePlatform'].queryset.values_list('pk', flat=True))
+        self.assertIn(self.hardware.pk, hardwareIds)
+        self.assertNotIn(otherHardware.pk, hardwareIds)
+        self.assertIn(self.software.pk, softwareIds)
+        self.assertNotIn(otherSoftware.pk, softwareIds)
 
     def testOpenEditDoesLoad(self):
         response = self.client.get(reverse('teams:edit',kwargs={'teamID':self.newEventTeam.id}))
@@ -1499,6 +1529,55 @@ class TestTeamClean(TestCase):
     def testDivisionWrongState(self):
         self.team1.division = self.division4
         self.assertRaises(ValidationError, self.team1.clean)     
+
+    def testDivisionWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherDivision = Division.objects.create(country=otherCountry, name='New Zealand division')
+        self.team1.division = otherDivision
+
+        self.assertRaises(ValidationError, self.team1.clean)
+
+    def testHardwarePlatformWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.team1.hardwarePlatform = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+
+        with self.assertRaises(ValidationError) as context:
+            self.team1.clean()
+
+        self.assertEqual(
+            context.exception.message_dict['hardwarePlatform'],
+            ['Hardware platform country does not match the event country.'],
+        )
+
+    def testSoftwarePlatformWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.team1.softwarePlatform = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        with self.assertRaises(ValidationError) as context:
+            self.team1.clean()
+
+        self.assertEqual(
+            context.exception.message_dict['softwarePlatform'],
+            ['Software platform country does not match the event country.'],
+        )
+
+    def testHardwareAndSoftwarePlatformsMatchEventCountry(self):
+        self.team1.hardwarePlatform = HardwarePlatform.objects.create(country=self.country, name='Australian hardware')
+        self.team1.softwarePlatform = SoftwarePlatform.objects.create(country=self.country, name='Australian software')
+
+        try:
+            self.team1.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testHardwareAndSoftwarePlatformsBlank(self):
+        self.team1.hardwarePlatform = None
+        self.team1.softwarePlatform = None
+
+        try:
+            self.team1.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
 
     def testCheckMentorIsAdminOfSchool_noSchool(self):
         self.team3 = Team(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1)

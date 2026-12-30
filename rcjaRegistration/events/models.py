@@ -821,6 +821,10 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
         if self.campus and self.campus.school != self.school:
             errors.append(ValidationError('Campus school must match school'))
 
+        # Check division is from correct country
+        if self.division.country != self.event.state.country:
+            errors.append(ValidationError('Division country must match event country'))
+
         # Check division is from correct state
         if self.division.state is not None and self.division.state != self.event.state:
             errors.append(ValidationError('Division state must match event state'))
