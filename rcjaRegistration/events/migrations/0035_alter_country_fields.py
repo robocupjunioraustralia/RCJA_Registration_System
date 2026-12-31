@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('events', '0034_add_country_fields'),
-        ('regions', '0011_backfill_australia'),
+        ('regions', '0010_backfill_australia'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

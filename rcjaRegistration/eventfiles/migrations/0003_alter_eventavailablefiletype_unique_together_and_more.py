@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('eventfiles', '0002_mentoreventfiletype_country'),
         ('events', '0035_alter_country_fields'),
-        ('regions', '0012_alter_region_country_alter_region_name_and_more'),
+        ('regions', '0011_alter_country_fields'),
     ]
 
     operations = [

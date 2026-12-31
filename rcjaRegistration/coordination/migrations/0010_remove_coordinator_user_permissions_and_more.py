@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('coordination', '0009_coordinator_country'),
-        ('regions', '0012_alter_region_country_alter_region_name_and_more'),
+        ('regions', '0011_alter_country_fields'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

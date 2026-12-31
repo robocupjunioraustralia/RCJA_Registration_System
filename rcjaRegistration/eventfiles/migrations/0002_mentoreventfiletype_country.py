@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('eventfiles', '0001_initial'),
-        ('regions', '0009_country_region_country_state_country'),
+        ('regions', '0009_add_country'),
     ]
 
     operations = [

@@ -9,7 +9,6 @@ class Migration(migrations.Migration):
     dependencies = [
         ('events', '0035_alter_country_fields'),
         ('invoices', '0013_remove_invoice_event_school_and_more'),
-        ('regions', '0013_remove_state_state_country_typecountrywide_and_more'),
         ('schools', '0011_alter_campus_unique_together_and_more'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]

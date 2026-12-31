@@ -5,7 +5,7 @@ from django.test import TransactionTestCase
 
 class AustraliaMigrationTests(TransactionTestCase):
     migrate_from = [
-        ('regions', '0010_rename_typeglobal_state_typecountrywide'),
+        ('regions', '0009_add_country'),
         ('events', '0034_add_country_fields'),
         ('coordination', '0009_coordinator_country'),
         ('eventfiles', '0002_mentoreventfiletype_country'),
@@ -15,7 +15,7 @@ class AustraliaMigrationTests(TransactionTestCase):
         ('userquestions', '0006_question_country'),
         ('users', '0010_user_currentlyselectedadmincountry_user_homecountry'),
     ]
-    migrate_to = [('regions', '0011_backfill_australia')]
+    migrate_to = [('regions', '0010_backfill_australia')]
 
     def setUp(self):
         super().setUp()

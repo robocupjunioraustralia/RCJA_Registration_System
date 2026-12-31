@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('regions', '0009_country_region_country_state_country'),
+        ('regions', '0009_add_country'),
         ('teams', '0012_participation_deeds'),
     ]
 

@@ -36,4 +36,14 @@ class Migration(migrations.Migration):
             name='country',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, to='regions.country', verbose_name='Country'),
         ),
+        migrations.RenameField(
+            model_name='state',
+            old_name='typeGlobal',
+            new_name='typeCountryWide',
+        ),
+        migrations.AlterField(
+            model_name='state',
+            name='typeCountryWide',
+            field=models.BooleanField(default=False, help_text='Associate this state with country-wide events.', verbose_name='Country-wide'),
+        ),
     ]

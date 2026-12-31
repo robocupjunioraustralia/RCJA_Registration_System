@@ -7,7 +7,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('regions', '0013_remove_state_state_country_typecountrywide_and_more'),
         ('schools', '0011_alter_campus_unique_together_and_more'),
     ]
 

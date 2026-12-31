@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('coordination', '0008_alter_coordinator_permissionlevel'),
-        ('regions', '0009_country_region_country_state_country'),
+        ('regions', '0009_add_country'),
     ]
 
     operations = [

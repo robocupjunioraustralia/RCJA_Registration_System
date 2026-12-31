@@ -28,7 +28,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('invoices', '0014_remove_invoice_invoice_event_school_and_more'),
-        ('regions', '0014_country_add_fields'),
+        ('regions', '0011_alter_country_fields'),
     ]
 
     operations = [

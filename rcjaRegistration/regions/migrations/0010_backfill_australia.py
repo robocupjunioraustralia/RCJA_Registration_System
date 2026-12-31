@@ -41,7 +41,7 @@ def backfill_australia(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('regions', '0010_rename_typeglobal_state_typecountrywide'),
+        ('regions', '0009_add_country'),
         ('events', '0034_add_country_fields'),
         ('coordination', '0009_coordinator_country'),
         ('eventfiles', '0002_mentoreventfiletype_country'),

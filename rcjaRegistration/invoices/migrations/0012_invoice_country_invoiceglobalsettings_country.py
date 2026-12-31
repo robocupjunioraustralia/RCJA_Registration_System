@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('invoices', '0011_alter_invoiceglobalsettings_surchargeamount'),
-        ('regions', '0009_country_region_country_state_country'),
+        ('regions', '0009_add_country'),
     ]
 
     operations = [
