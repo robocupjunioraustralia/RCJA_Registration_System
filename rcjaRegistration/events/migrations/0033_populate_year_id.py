@@ -59,7 +59,8 @@ def reset_year_sequence(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('events', '0034_populate_year_ids'),
+        ('events', '0032_alter_event_year'),
+        ('users', '0009_alter_user_currentlyselectedadminyear'),
     ]
 
     operations = [

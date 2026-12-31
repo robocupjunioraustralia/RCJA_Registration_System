@@ -15,4 +15,14 @@ class Migration(migrations.Migration):
             name='year',
             field=models.PositiveIntegerField(db_column='year_id', verbose_name='Year'),
         ),
+        migrations.AlterField(
+            model_name='event',
+            name='year',
+            field=models.PositiveIntegerField(verbose_name='Year'),
+        ),
+        migrations.AddField(
+            model_name='year',
+            name='id',
+            field=models.PositiveIntegerField(null=True, verbose_name='ID'),
+        ),
     ]

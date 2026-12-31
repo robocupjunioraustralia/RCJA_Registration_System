@@ -6,7 +6,7 @@ from django.test import TransactionTestCase
 class AustraliaMigrationTests(TransactionTestCase):
     migrate_from = [
         ('regions', '0010_rename_typeglobal_state_typecountrywide'),
-        ('events', '0037_rename_globalevent_event_countrywide'),
+        ('events', '0034_add_country_fields'),
         ('coordination', '0009_coordinator_country'),
         ('eventfiles', '0002_mentoreventfiletype_country'),
         ('invoices', '0012_invoice_country_invoiceglobalsettings_country'),

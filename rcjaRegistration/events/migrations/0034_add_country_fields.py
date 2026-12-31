@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('events', '0035_alter_event_year_alter_year_id_alter_year_year'),
+        ('events', '0033_populate_year_id'),
         ('regions', '0009_country_region_country_state_country'),
     ]
 

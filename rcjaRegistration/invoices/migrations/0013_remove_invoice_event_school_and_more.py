@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('events', '0038_alter_availabledivision_unique_together_and_more'),
+        ('events', '0035_alter_country_fields'),
         ('invoices', '0012_invoice_country_invoiceglobalsettings_country'),
         ('regions', '0012_alter_region_country_alter_region_name_and_more'),
         ('schools', '0011_alter_campus_unique_together_and_more'),
