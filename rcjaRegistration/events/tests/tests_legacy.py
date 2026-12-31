@@ -268,7 +268,7 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         response = self.client.get(reverse('events:dashboard'))
         self.assertFalse(response.context['visiting'])
         self.assertNotContains(response, 'No country available for this domain.')
-        self.assertContains(response, '>View events from all states</button>')
+        self.assertContains(response, '<a class="ui primary button" href="?viewAll=">View events from all states</a>')
 
     def testAvailableEventsFilteredToHomeCountry(self):
         otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
@@ -334,6 +334,7 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
 
         self.assertContains(response, self.newEvent.name)
         self.assertContains(response, self.registrationNotOpenYetEvent.name)
+        self.assertContains(response, '<a class="ui primary button" href="?">View events from ')
 
     def test_load_sets_associationPromptShown(self):
         self.assertFalse(self.user.associationPromptShown)
