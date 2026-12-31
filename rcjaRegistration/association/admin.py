@@ -8,7 +8,6 @@ from coordination.permissions import AdminPermissions, InlineAdminPermissions
 from regions.admin import CountryAdmin
 from .models import AssociationMember
 from users.admin import UserAdmin
-from users.models import User
 
 import datetime
 
@@ -189,7 +188,6 @@ class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin
     fkFilterFields = {
         'user': {
             'fieldAdmin': UserAdmin,
-            'fieldModel': User,
         },
         'country': {
             'fieldAdmin': CountryAdmin,
