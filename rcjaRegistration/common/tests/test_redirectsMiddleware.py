@@ -70,13 +70,13 @@ class Test_redirectsMiddleware_notStaff(Base_Tests_redirectsMiddleware, TestCase
         self.assertEqual(response.status_code, 200)
 
     def test_no_redirect_not_association_member(self):
-        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember)
+        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember_set.get())
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 200)
 
     def test_no_redirect_association_member_no_rulesAcceptedDate(self):
-        AssociationMember.objects.create(user=self.user, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date())
+        AssociationMember.objects.create(user=self.user, country=self.user.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date())
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 200)
@@ -125,7 +125,7 @@ class Test_redirectsMiddleware_coordinator(Base_Tests_Staff_redirectsMiddleware,
     def test_redirect_not_association_member(self):
         self.user_state1_fullcoordinator_association_member.delete()
         self.user.refresh_from_db()
-        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember)
+        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember_set.get())
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 302)
@@ -145,7 +145,7 @@ class Test_redirectsMiddleware_coordinator(Base_Tests_Staff_redirectsMiddleware,
 
         self.user_state1_fullcoordinator_association_member.delete()
         self.user.refresh_from_db()
-        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember)
+        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember_set.get())
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 200)
@@ -158,7 +158,7 @@ class Test_redirectsMiddleware_superuser(Base_Tests_Staff_redirectsMiddleware, T
     def test_no_redirect_not_association_member(self):
         self.user_state1_super1_association_member.delete()
         self.user.refresh_from_db()
-        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember)
+        self.assertRaises(AssociationMember.DoesNotExist, lambda: self.user.associationmember_set.get())
 
         response = self.client.get(reverse('events:dashboard'))
         self.assertEqual(response.status_code, 200)

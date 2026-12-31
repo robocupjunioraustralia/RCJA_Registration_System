@@ -16,7 +16,7 @@ def commonSetUp(self):
 
     self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1, homeRegion=self.region1, first_name='Fake', last_name='Name', mobileNumber='0412 345 678')
 
-    self.associationMember1 = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date())
+    self.associationMember1 = AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date())
 
     self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -218,8 +218,8 @@ class TestAssociationMemberMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
 
-    def test_getState(self):
-        self.assertEqual(self.associationMember1.getState(), self.state1)
+    def test_userState(self):
+        self.assertEqual(self.associationMember1.userState(), self.state1)
 
     def test_getCountry(self):
         self.assertEqual(self.associationMember1.getCountry(), self.associationMember1.user.homeCountry)

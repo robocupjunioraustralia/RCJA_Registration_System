@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from common.adminMixins import ExportCSVMixin, DifferentAddFieldsMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions, InlineAdminPermissions
 
+from regions.admin import CountryAdmin
 from .models import AssociationMember
 from users.admin import UserAdmin
 from users.models import User
@@ -15,6 +16,7 @@ import datetime
 class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
+        'country',
         'userState',
         'membershipActive',
         'membershipType',
@@ -35,6 +37,7 @@ class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin
     fieldsets = [
         ('User details', {
             'fields': [
+                'country',
                 'user',
                 'birthday',
                 'address',
@@ -188,7 +191,9 @@ class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin
             'fieldAdmin': UserAdmin,
             'fieldModel': User,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        }
     }
 
-    statePermissionsFilterLookup = 'user__homeState__coordinator'
-    countryFilterLookup = 'user__homeCountry'
+    countryFilterLookup = 'country'

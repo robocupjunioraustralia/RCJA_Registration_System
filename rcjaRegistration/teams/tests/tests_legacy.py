@@ -817,7 +817,7 @@ class TestTeamDetailsPermissions(TestCase):
 
     def makeUser1Coordinator(self):
         Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Coordinator')
-        AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+        AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
     def testCoordinatorOnlyFileMessage_notShown_mentor_beforeDeadline(self):
         self.createAvailableFileType(daysFromNow=4)
