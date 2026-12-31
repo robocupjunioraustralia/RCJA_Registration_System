@@ -15,7 +15,7 @@
                         <div>
                             <h1> {{ siteDetails.organisationName }}</h1>
                             <h3>Event and Workshop Registration System </h3>
-                            <h4> Please Login, or Create an Account Below </h4>
+                            <h4> Please log in or create an account below </h4>
                             <h5> For assistance, please contact us <a href="mailto:{{ siteDetails.supportEmail|urlencode:'@' }}?Subject={{ siteDetails.supportEmailSubject|urlencode:'' }}">here</a></h5>
 
                             {% if form.errors %}
