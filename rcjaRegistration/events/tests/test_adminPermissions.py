@@ -551,7 +551,7 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
                 payload['state'] = state.id
                 response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
                 self.assertEqual(response.status_code, POST_SUCCESS)
-                self.assertEqual(Event.objects.get(name='New Event', state=state).year, expectedYear)
+                self.assertEqual(Event.objects.get(name='New Event', state=state).year, expectedYear.year)
 
     def testYearNotAvailableForStateCountry(self):
         Year.objects.create(country=self.country2, year=2022)
@@ -571,7 +571,7 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
         response = self.client.post(url, data=payload)
         self.assertEqual(response.status_code, POST_SUCCESS)
         self.state1_openCompetition.refresh_from_db()
-        self.assertEqual(self.state1_openCompetition.year, newYear)
+        self.assertEqual(self.state1_openCompetition.year, newYear.year)
 
     # Inlines
 

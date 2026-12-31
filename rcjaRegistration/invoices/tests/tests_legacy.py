@@ -40,7 +40,7 @@ def commonSetUp(self):
 
         self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 1',
             eventType='competition',
@@ -102,7 +102,7 @@ class TestInvoiceNumberAllocation(TestCase):
         self.newZealandState = State.objects.create(country=self.newZealand, name='Auckland', abbreviation='AKL')
         self.newZealandYear = Year.objects.create(country=self.newZealand, year=2020)
         self.newZealandEvent = Event.objects.create(
-            year=self.newZealandYear,
+            year=self.newZealandYear.year,
             state=self.newZealandState,
             name='New Zealand event',
             eventType='competition',
@@ -1498,7 +1498,7 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
     def setUpTestData(cls):
         commonSetUp(cls)
         cls.event = Event.objects.create(
-            year=cls.year,
+            year=cls.year.year,
             state=cls.state1,
             name='Workshop Event',
             eventType='workshop',
@@ -1821,7 +1821,7 @@ class TestInvoiceCreation(TestCase):
     def setUpTestData(cls):
         commonSetUp(cls)
         cls.freeEvent = Event.objects.create(
-            year=cls.year,
+            year=cls.year.year,
             state=cls.state1,
             name='Free event 1',
             eventType='competition',

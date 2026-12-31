@@ -36,7 +36,7 @@ def newCommonSetUp(self):
 
         self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 1',
             eventType='workshop',
@@ -424,7 +424,7 @@ class TestWorkshopAttendeeCreateFrontend(TestCase): #TODO more comprehensive tes
         newCommonSetUp(self)
         self.availableDivision = AvailableDivision.objects.create(division=self.division1, event=self.event)
         self.closedEvent = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 2',
             eventType='workshop',

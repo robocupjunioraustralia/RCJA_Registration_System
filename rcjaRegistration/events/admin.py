@@ -216,55 +216,8 @@ class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.Tab
             },
         }
 
-class EventAdminForm(forms.ModelForm):
-    """
-    Displays the year foreign key as an integer dropdown, because each country has its own Year object for the same integer year.
-    The Year object is determined from the integer year and the country of the selected state.
-
-    The integer dropdown field is created in EventAdmin.formfield_for_dbfield.
-    This form converts between the integer and the Year object: object to integer in __init__, integer to object in clean.
-    """
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-        # ModelForm sets the initial value of a foreign key to the pk of the related object
-        # Replace with the integer year so it matches the dropdown choices and the current year is selected on the change page
-        if self.instance.pk:
-            self.initial['year'] = self.instance.year.year
-
-    def clean(self):
-        cleaned_data = super().clean()
-
-        # After clean, ModelForm._post_clean assigns each value in cleaned_data to the instance, then validates the instance
-        # Assigning an integer to a foreign key raises a ValueError, so always remove the integer and only add back a Year object
-        # Fields missing from cleaned_data are not assigned, so if there is an error the year on the instance is unchanged (unset for a new event)
-        # Must be done in clean, not clean_year, because state is after year in the form so hasn't been cleaned when clean_year is called
-        integerYear = cleaned_data.pop('year', None)
-        state = cleaned_data.get('state', None) # Missing if state failed validation
-
-        if integerYear is not None and state is not None:
-            try:
-                cleaned_data['year'] = Year.objects.get(country=state.country, year=integerYear)
-            except Year.DoesNotExist:
-                self.add_error('year', f'{integerYear} is not an available year for {state.country}.')
-
-        return cleaned_data
-
-    # Called by ModelForm._post_clean to get the fields to skip when validating the instance
-    def _get_validation_exclusions(self):
-        exclude = super()._get_validation_exclusions()
-
-        # Django already excludes fields that have an error on the form
-        # If state is invalid the Year object can't be determined, but there is no error on the year field so it wouldn't be excluded
-        # On a new event this would display a misleading blank year error in addition to the state error
-        if 'year' not in self.cleaned_data:
-            exclude.add('year')
-
-        return exclude
-
 @admin.register(Event)
 class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
-    form = EventAdminForm
     empty_value_display = "TBC"
     list_display = [
         '__str__',
@@ -464,10 +417,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     ]
 
     # Django calls this for each model field to create the form field
-    # Replace the default year foreign key dropdown, which has a choice for every Year object, with a dropdown of distinct integer years
-    # EventAdminForm converts the selected integer to a Year object
-    # Override this rather than formfield_for_foreignkey because Django adds the view related object link to the field returned by
-    # formfield_for_foreignkey. This link uses the selected value as the pk, so wouldn't work with an integer year.
+    # Replace the default positive integer field input, with a dropdown of distinct integer years
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == 'year':
             years = [(year, year) for year in request.user.adminViewableYears()]

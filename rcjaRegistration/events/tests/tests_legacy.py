@@ -68,7 +68,7 @@ def commonSetUp(obj):
     obj.division = Division.objects.create(name='test',category = obj.divCategory, country=obj.country)
 
     obj.oldEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old not reg',
         eventType='competition',
@@ -84,7 +84,7 @@ def commonSetUp(obj):
     obj.oldEvent.divisions.add(obj.division)
 
     obj.registrationNotOpenYetEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='future event',
         eventType='competition',
@@ -100,7 +100,7 @@ def commonSetUp(obj):
     obj.registrationNotOpenYetEvent.divisions.add(obj.division)
 
     obj.newEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test new yes reg',
         eventType='competition',
@@ -116,7 +116,7 @@ def commonSetUp(obj):
     obj.newEvent.divisions.add(obj.division)
 
     obj.oldEventWithTeams = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old yes reg',
         eventType='competition',
@@ -278,21 +278,21 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         )
         otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
         otherOpenCompetition = Event.objects.create(
-            year=otherYear, state=otherState, name='Other country competition',
+            year=otherYear.year, state=otherState, name='Other country competition',
             eventType='competition', status='published',
             registrationsOpenDate=self.newEvent.registrationsOpenDate,
             registrationsCloseDate=self.newEvent.registrationsCloseDate,
             startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
         )
         otherOpenWorkshop = Event.objects.create(
-            year=otherYear, state=otherState, name='Other country workshop',
+            year=otherYear.year, state=otherState, name='Other country workshop',
             eventType='workshop', status='published',
             registrationsOpenDate=self.newEvent.registrationsOpenDate,
             registrationsCloseDate=self.newEvent.registrationsCloseDate,
             startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
         )
         otherFutureEvent = Event.objects.create(
-            year=otherYear, state=otherState, name='Other country future event',
+            year=otherYear.year, state=otherState, name='Other country future event',
             eventType='competition', status='published',
             registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
             startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
@@ -469,7 +469,7 @@ class TestDashboard_otherCountry_school(TestCase):
         otherYear = Year.objects.create(country=self.otherCountry, year=self.year.year)
         self.otherOpenEvents = [
             Event.objects.create(
-                year=otherYear, state=state, name=f'Visiting open {state.name}',
+                year=otherYear.year, state=state, name=f'Visiting open {state.name}',
                 eventType='competition', status='published',
                 registrationsOpenDate=self.newEvent.registrationsOpenDate,
                 registrationsCloseDate=self.newEvent.registrationsCloseDate,
@@ -478,7 +478,7 @@ class TestDashboard_otherCountry_school(TestCase):
             for state in self.otherStates
         ]
         self.otherFutureEvent = Event.objects.create(
-            year=otherYear, state=self.otherStates[0], name='Visiting upcoming competition',
+            year=otherYear.year, state=self.otherStates[0], name='Visiting upcoming competition',
             eventType='competition', status='published',
             registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
             startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
@@ -853,13 +853,67 @@ class TestEventDetailsPage_Workshop_superuser(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Event is not published.')
 
+class TestYearClean(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testNewYearWithoutPrimaryKey(self):
+        year = Year(year=2025, country=self.country)
+        self.assertIsNone(year.pk)
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testYearCountryCannotChangeWithEvent(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Event.objects.create(
+            year=self.year.year,
+            state=self.newState,
+            name='Existing event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        self.year.country = otherCountry
+        self.assertRaises(ValidationError, self.year.full_clean)
+
+    def testYearCanBeEditedWithoutChangingCountryOrYear(self):
+        self.year.displayEventsOnWebsite = not self.year.displayEventsOnWebsite
+        try:
+            self.year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testYearCannotChangeWithEvent(self):
+        self.year.year = 2025
+        self.assertRaises(ValidationError, self.year.full_clean)
+
+    def testYearCanChangeNoEvent(self):
+        year = Year.objects.create(year=2025, country=self.country)
+        year.year = 2026
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+        year.save()
+        year.refresh_from_db()
+        self.assertEqual(year.year, 2026)
+
+    def testYearCountryCanChangeWithoutEvent(self):
+        year = Year.objects.create(year=2025, country=self.country)
+        year.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
 class TestEventClean(TestCase):
     def setUp(self):
         commonSetUp(self)
         self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
         self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.newState)
         self.event = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event 1',
             eventType='competition',
@@ -870,44 +924,23 @@ class TestEventClean(TestCase):
             endDate = (datetime.datetime.now() + datetime.timedelta(days=+6)).date(),
             registrationsOpenDate = (datetime.datetime.now() + datetime.timedelta(days=-5)).date(),
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=-1)).date(),
-            directEnquiriesTo = self.user     
+            directEnquiriesTo = self.user
         )
         self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2', country=self.country)
         self.venue1 = Venue.objects.create(name='Venue 1', state=self.newState)
         self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
 
-    # Status validation
-    def testYearCountryCannotChangeWithEvent(self):
-        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
-        Event.objects.create(
-            year=self.year,
-            state=self.newState,
-            name='Existing event',
-            eventType='competition',
-            directEnquiriesTo=self.user,
-        )
-        self.year.country = otherCountry
-        self.assertRaises(ValidationError, self.year.full_clean)
-
-    def testYearCountryCanChangeWithoutEvent(self):
-        year = Year.objects.create(year=2025, country=self.country)
-        year.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
-        try:
-            year.full_clean()
-        except ValidationError:
-            self.fail('ValidationError raised unexpectedly')
-
-    def testEventStateMustMatchYearCountry(self):
-        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
-        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
-        event = Event(year=otherYear, state=self.newState, name='Invalid event', eventType='competition', directEnquiriesTo=self.user)
-        self.assertRaises(ValidationError, event.full_clean)
-
-    def testEventStateCanMatchYearCountry(self):
+    def testCleanSuccess(self):
         try:
             self.newEvent.full_clean()
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
+
+    def testEventInvalidYearReportsValidationError(self):
+        self.event.year = 2025
+        with self.assertRaises(ValidationError) as error:
+            self.event.full_clean()
+        self.assertIn(f'2025 is not an available year for {self.country}.', error.exception.message_dict['__all__'])
 
     def testStatusPublished(self):
         self.event.status = 'published'
@@ -1204,7 +1237,7 @@ class TestEventMethods(TestCase):
         commonSetUp(self)
         self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event 1',
             eventType='competition',
@@ -1473,7 +1506,7 @@ class TestEventMethods(TestCase):
 
     def test_checkBillingDetailsChanged_newEvent(self):
         self.unsavedEvent = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Unsaved Event',
             eventType='competition',
@@ -1522,7 +1555,7 @@ class TestEventMethods(TestCase):
     
     def test_checkEventConvertedToPaid_newEvent(self):
         self.unsavedEvent = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Unsaved Event',
             eventType='competition',
@@ -1554,7 +1587,7 @@ class TestEventMethods(TestCase):
         self.country.save()
 
         self.invoiceEvent = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Invoice Event',
             eventType='competition',
@@ -1574,7 +1607,7 @@ class TestEventMethods(TestCase):
         self.country.save()
 
         self.invoiceEvent = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Invoice Event',
             eventType='competition',
@@ -1621,7 +1654,7 @@ class TestEventAdminMethods(TestCase):
         from events.admin import EventAdmin
         commonSetUp(self)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event Admin Methods',
             eventType='competition',
@@ -1650,7 +1683,7 @@ class TestEventAdminMethods(TestCase):
 def newSetupEvent(self):
     self.division1 = Division.objects.create(name='Division 1', country=self.country)
     self.event = Event(
-        year=self.year,
+        year=self.year.year,
         state=self.newState,
         name='Event 1',
         eventType='competition',
@@ -1943,7 +1976,7 @@ class TestSummaryPage(TestCase):
         self.oldEvent.venue = self.venue
         self.oldEvent.save()
 
-        self.workshop = Event.objects.create(year=self.year,
+        self.workshop = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop',
             eventType='workshop',
@@ -2086,7 +2119,7 @@ class TestAdminSummaryContext(TestCase):
         
         self.oldEvent.save()
 
-        self.workshop = Event.objects.create(year=self.year,
+        self.workshop = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop Test',
             eventType='workshop',
@@ -2107,7 +2140,7 @@ class TestAdminSummaryContext(TestCase):
         WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.school2, mentorUser=self.user,attendeeType='student', firstName='Student3',lastName='Student2',yearLevel=1,gender='other')
         WorkshopAttendee.objects.create(event = self.workshop, division=self.division2, school=self.newSchool, mentorUser=self.user,attendeeType='student', firstName='Student',lastName='Student',yearLevel=1,gender='male')
 
-        self.workshop2 = Event.objects.create(year=self.year,
+        self.workshop2 = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop 2 Test',
             eventType='workshop',

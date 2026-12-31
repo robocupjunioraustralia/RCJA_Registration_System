@@ -92,7 +92,7 @@ def selectedFilterQueryset(cls, queryset, user):
 
     yearSelectedFilterLookup = getattr(cls, 'yearSelectedFilterLookup', None)
     if yearSelectedFilterLookup and user.currentlySelectedAdminYear:
-        selectedFilterDict[f'{yearSelectedFilterLookup}__year'] = user.currentlySelectedAdminYear
+        selectedFilterDict[yearSelectedFilterLookup] = user.currentlySelectedAdminYear
 
     return queryset.filter(**selectedFilterDict)
 

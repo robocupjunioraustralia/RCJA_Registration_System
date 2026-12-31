@@ -64,7 +64,7 @@ def dashboardBase(request, dashboardCountry):
         state__country=dashboardCountry,
     ).exclude(
         baseeventattendance__in=usersEventAttendances,
-    ).prefetch_related('state', 'year').order_by('startDate').distinct()
+    ).prefetch_related('state').order_by('startDate').distinct()
 
     # Get not open events
     futureEvents = Event.objects.filter(
@@ -76,7 +76,7 @@ def dashboardBase(request, dashboardCountry):
         pk__in=openForRegistrationEvents.values_list('pk', flat=True),
     ).exclude(
         baseeventattendance__in=usersEventAttendances,
-    ).prefetch_related('state', 'year').order_by('startDate').distinct()
+    ).prefetch_related('state').order_by('startDate').distinct()
 
     eventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
 
@@ -96,13 +96,13 @@ def dashboardBase(request, dashboardCountry):
         endDate__gte=datetime.datetime.today(),
         baseeventattendance__in=usersEventAttendances,
         status="published",
-    ).distinct().prefetch_related('state', 'year').order_by('startDate').distinct()
+    ).distinct().prefetch_related('state').order_by('startDate').distinct()
 
     pastEvents = Event.objects.filter(
         endDate__lt=datetime.datetime.today(),
         baseeventattendance__in=usersEventAttendances,
         status="published",
-    ).prefetch_related('state', 'year').order_by('-startDate').distinct()
+    ).prefetch_related('state').order_by('-startDate').distinct()
 
     # Invoices
     from invoices.models import Invoice
@@ -197,8 +197,8 @@ def getAvailableToCopyTeams(request, event):
 
     # Replace event filtering with year filtering for current and previous event year
     del filterDict['event']
-    filterDict['event__year__year__gte'] = event.year.year - 1
-    filterDict['event__year__year__lte'] = event.year.year
+    filterDict['event__year__gte'] = event.year - 1
+    filterDict['event__year__lte'] = event.year
     filterDict['event__status'] = 'published'
 
     availableDivisions = event.availabledivision_set.values_list('division', flat=True)
@@ -405,7 +405,7 @@ class CreateEditBaseEventAttendance(LoginRequiredMixin, View):
 
 def getEventsForSummary(state, year):
     """ Create list of event dictionaries of all events in state and year """
-    eventList = Event.objects.filter(state = state, year__year = year).order_by('startDate', 'endDate')
+    eventList = Event.objects.filter(state = state, year = year).order_by('startDate', 'endDate')
 
     # Find information for events
     events = []

@@ -99,7 +99,7 @@ def createEvents(self):
     # Events
 
     self.state1_openCompetition = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 Open Competition',
         eventType = 'competition',
@@ -114,7 +114,7 @@ def createEvents(self):
     )
 
     self.state1_openWorkshop = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 Open Workshop',
         eventType = 'workshop',
@@ -129,7 +129,7 @@ def createEvents(self):
     )
 
     self.state1_closedCompetition1 = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 Closed Competition 1',
         eventType = 'competition',
@@ -144,7 +144,7 @@ def createEvents(self):
     )
 
     self.state1_closedCompetition2 = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 Closed Competition 2',
         eventType = 'competition',
@@ -159,7 +159,7 @@ def createEvents(self):
     )
 
     self.state1_pastCompetition = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 Past Competition',
         eventType = 'competition',
@@ -174,7 +174,7 @@ def createEvents(self):
     )
 
     self.state2_openCompetition = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state2,
         name = 'State 2 Open Competition',
         eventType = 'competition',
@@ -189,7 +189,7 @@ def createEvents(self):
     )
 
     self.state2_openWorkshop = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state2,
         name = 'State 2 Open Workshop',
         eventType = 'workshop',
@@ -204,7 +204,7 @@ def createEvents(self):
     )
 
     self.state1_TbcCompetition = Event.objects.create(
-        year = self.year,
+        year = self.year.year,
         state = self.state1,
         name = 'State 1 TBC Competition',
         eventType = 'competition',
@@ -376,7 +376,7 @@ def createCountry2(self):
 
     def createCountry2Event(name, eventType):
         return Event.objects.create(
-            year=self.country2_year,
+            year=self.country2_year.year,
             state=self.country2_state1,
             name=name,
             eventType=eventType,

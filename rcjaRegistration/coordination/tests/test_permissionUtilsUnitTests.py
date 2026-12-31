@@ -967,6 +967,10 @@ class Test_selectedFilterQueryset(TestCase):
 
         self.assertFalse(qs.exists())
 
+        self.user_state1_super1.currentlySelectedAdminYear = self.year.year
+        qs = selectedFilterQueryset(ModelAdminTest, self.baseQS, self.user_state1_super1)
+        self.assertQuerySetEqual(Event.objects.filter(year=self.year.year), qs, ordered=False)
+
 class ModelAdminCountryTest:
     countryFilterLookup = 'state__country'
 

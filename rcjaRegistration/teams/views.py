@@ -68,7 +68,7 @@ class CreateEditTeam(CreateEditBaseEventAttendance):
                 raise PermissionDenied("Team source event is not published.")
 
             #  Check source team event year is current or previous year
-            if sourceTeam.event.year.year < event.year.year - 1 or sourceTeam.event.year.year > event.year.year:
+            if sourceTeam.event.year < event.year - 1 or sourceTeam.event.year > event.year:
                 raise PermissionDenied("Team source event year must be current or previous year.")
 
         self.StudentInLineFormSet = inlineformset_factory(
@@ -113,7 +113,7 @@ class CreateEditTeam(CreateEditBaseEventAttendance):
                 studentsInitial.append({
                     'firstName': student.firstName,
                     'lastName': student.lastName,
-                    'yearLevel': student.yearLevel + event.year.year - sourceTeam.event.year.year,
+                    'yearLevel': student.yearLevel + event.year - sourceTeam.event.year,
                     'gender': student.gender,
                 })
 

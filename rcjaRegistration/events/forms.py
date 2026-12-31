@@ -71,7 +71,7 @@ def getAdminEventsForm(request):
                 output['state'] = request.user.currentlySelectedAdminState
 
             if request.user.currentlySelectedAdminYear:
-                output['year__year'] = request.user.currentlySelectedAdminYear
+                output['year'] = request.user.currentlySelectedAdminYear
 
             return output
 

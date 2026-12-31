@@ -293,16 +293,11 @@ class Year(models.Model):
 
     def clean(self):
         super().clean()
-        errors = validateForeignCountryMatches(
-            self,
-            'country',
-            [],
-            reverseRelations={
-                'event_set': 'state__country',
-            },
-        )
-        if errors:
-            raise ValidationError(errors)
+        if self.pk:
+            original = Year.objects.filter(pk=self.pk).values('country_id', 'year').first()
+            if (original and (original['country_id'], original['year']) != (self.country_id, self.year)
+                    and Event.objects.filter(state__country_id=original['country_id'], year=original['year']).exists()):
+                raise ValidationError('Cannot change the country or year while events exist for this year.')
 
     # *****Save & Delete Methods*****
 
@@ -319,7 +314,7 @@ class Year(models.Model):
 
 class Event(SaveDeleteMixin, models.Model):
     # Foreign keys
-    year = models.ForeignKey(Year, verbose_name='Year', on_delete=models.PROTECT)
+    year = models.PositiveIntegerField('Year')
     state = models.ForeignKey('regions.State', verbose_name = 'State', on_delete=models.PROTECT, limit_choices_to={'typeCompetition': True})
     countryWide = models.BooleanField('Country-wide event', default=False, help_text='Country-wide events appear to users as not belonging to a state. Recommended for national events. Billing still uses state based settings.')
 
@@ -395,15 +390,10 @@ class Event(SaveDeleteMixin, models.Model):
         super().clean()
         errors = []
         # Check required fields are not None
-        checkRequiredFieldsNotNone(self, ['state'])
+        checkRequiredFieldsNotNone(self, ['state', 'year'])
 
-        # Use getattr because accessing an unset year raises an exception
-        # Year is not in checkRequiredFieldsNotNone because it may be unset even if the user selected one (EventAdminForm couldn't match it to the state's country)
-        # The form or field validation reports that error, so only skip the country check here
-        year = getattr(self, 'year', None)
-        if self.state is not None and year is not None:
-            if self.state.country != year.country:
-                errors.append(ValidationError('Event state must belong to the same country as the event year.'))
+        if not Year.objects.filter(country=self.state.country, year=self.year).exists():
+            errors.append(ValidationError(f'{self.year} is not an available year for {self.state.country}.'))
 
         # Validate status
         if self.pk and self.status != 'published' and (self.baseeventattendance_set.exists() or self.invoice_set.exists()):

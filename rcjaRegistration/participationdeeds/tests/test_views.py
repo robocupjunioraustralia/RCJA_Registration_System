@@ -374,7 +374,7 @@ class MentorSummaryAccessBase(ParticipationDeedsFixture):
 
     def test_does_not_load_if_no_registrations(self):
         empty_event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Empty Competition For Deeds',
             eventType=self.summary_event.eventType,
@@ -899,7 +899,7 @@ class EventDetailsDeedsBase(ParticipationDeedsFixture):
 
     def test_no_magic_link_when_not_registered(self):
         empty_event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='No Reg Competition Deeds',
             eventType='competition',

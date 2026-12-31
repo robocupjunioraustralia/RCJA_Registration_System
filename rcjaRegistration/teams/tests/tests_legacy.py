@@ -48,7 +48,7 @@ def commonSetUp(obj): #copied from events, todo refactor
     obj.division = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1 Name')
 
     obj.oldEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old not reg',
         eventType='competition',
@@ -64,7 +64,7 @@ def commonSetUp(obj): #copied from events, todo refactor
     obj.oldEvent.divisions.add(obj.division)
 
     obj.newEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test new not reg',
         eventType='competition',
@@ -80,7 +80,7 @@ def commonSetUp(obj): #copied from events, todo refactor
     obj.newEventAvailableDivision = AvailableDivision.objects.create(division=obj.division, event=obj.newEvent)
 
     obj.oldEventWithTeams = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old yes reg',
         eventType='competition',
@@ -694,7 +694,7 @@ def newCommonSetUp(self):
 
         self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 1',
             eventType='competition',
@@ -946,7 +946,7 @@ def createAdditionalEvents(self):
     self.twoYearsAgo = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2018)
     self.nextYear = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021)
     self.previousYearEvent = Event.objects.create(
-        year=self.previousYear,
+        year=self.previousYear.year,
         state=self.state1,
         name='Test event 1 2019',
         eventType='competition',
@@ -965,7 +965,7 @@ def createAdditionalEvents(self):
     self.previousYearStudent = Student.objects.create(team=self.previousYearTeam, firstName='First 1', lastName='Last 1', yearLevel=1, gender='other')
 
     self.newEvent = Event.objects.create(
-        year=self.year,
+        year=self.year.year,
         state=self.state1,
         name='Test event 2',
         eventType='competition',
@@ -1118,7 +1118,7 @@ class TestCopyTeamsList(TestCase):
         self.assertIn(self.previousYearTeam, response.context['availableToCopyTeams'])
 
     def testContext_availableToCopyTeams_twoYearsAgoEventTeamNotIn(self):
-        self.previousYearEvent.year = self.twoYearsAgo
+        self.previousYearEvent.year = self.twoYearsAgo.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeamsList', kwargs={'eventID': self.newEvent.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1127,7 +1127,7 @@ class TestCopyTeamsList(TestCase):
         self.assertNotIn(self.previousYearTeam, response.context['availableToCopyTeams'])
 
     def testContext_availableToCopyTeams_nextYearEventTeamNotIn(self):
-        self.previousYearEvent.year = self.nextYear
+        self.previousYearEvent.year = self.nextYear.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeamsList', kwargs={'eventID': self.newEvent.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1298,7 +1298,7 @@ class TestCopyTeam(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDenied_teamTwoYearsAgo(self):
-        self.previousYearEvent.year = self.twoYearsAgo
+        self.previousYearEvent.year = self.twoYearsAgo.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.previousYearTeam.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1308,7 +1308,7 @@ class TestCopyTeam(TestCase):
         self.assertContains(response, 'Team source event year must be current or previous year.', status_code=403)
 
     def testDenied_teamNextYear(self):
-        self.previousYearEvent.year = self.nextYear
+        self.previousYearEvent.year = self.nextYear.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.previousYearTeam.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
