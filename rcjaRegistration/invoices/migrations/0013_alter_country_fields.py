@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('events', '0035_alter_country_fields'),
-        ('invoices', '0012_invoice_country_invoiceglobalsettings_country'),
+        ('invoices', '0012_add_country_fields'),
         ('regions', '0011_alter_country_fields'),
         ('schools', '0011_alter_country_fields'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
@@ -62,5 +62,21 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='invoiceglobalsettings',
             constraint=models.UniqueConstraint(fields=('country',), name='InvoiceGlobalSettings_country'),
+        ),
+        migrations.RemoveConstraint(
+            model_name='invoice',
+            name='Invoice_event_school',
+        ),
+        migrations.RemoveConstraint(
+            model_name='invoice',
+            name='Invoice_event_invoiceToUser',
+        ),
+        migrations.AddConstraint(
+            model_name='invoice',
+            constraint=models.UniqueConstraint(condition=models.Q(('campus', None)), fields=('event', 'school'), name='Invoice_event_school', violation_error_message='An invoice for this event and school already exists.'),
+        ),
+        migrations.AddConstraint(
+            model_name='invoice',
+            constraint=models.UniqueConstraint(condition=models.Q(('school', None)), fields=('event', 'invoiceToUser'), name='Invoice_event_invoiceToUser', violation_error_message='An invoice for this event and user already exists.'),
         ),
     ]

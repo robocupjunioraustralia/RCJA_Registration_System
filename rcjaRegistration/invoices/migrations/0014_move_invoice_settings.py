@@ -27,7 +27,7 @@ def copy_settings_to_country(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('invoices', '0014_remove_invoice_invoice_event_school_and_more'),
+        ('invoices', '0013_alter_country_fields'),
         ('regions', '0011_alter_country_fields'),
     ]
 
