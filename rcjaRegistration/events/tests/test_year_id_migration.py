@@ -10,12 +10,12 @@ class YearIdMigrationTests(TransactionTestCase):
         ('users', '0008_user_associationpageshown'),
     ]
     intermediate = [
-        ('events', '0034_populate_year_ids'),
+        ('events', '0032_alter_event_year'),
         ('regions', '0008_participation_deeds'),
         ('users', '0009_alter_user_currentlyselectedadminyear'),
     ]
     migrate_to = [
-        ('events', '0035_alter_event_year_alter_year_id_alter_year_year'),
+        ('events', '0033_populate_year_id'),
         ('regions', '0008_participation_deeds'),
         ('users', '0009_alter_user_currentlyselectedadminyear'),
     ]
@@ -67,7 +67,7 @@ class YearIdMigrationTests(TransactionTestCase):
         self.assertEqual(apps.get_model('events', 'Event').objects.get(pk=second.pk).year, 2025)
         self.assertGreater(apps.get_model('events', 'Year').objects.create(year=2028).pk, 3)
 
-    def test_already_applied_empty_population_migration_and_existing_ids(self):
+    def test_missing_ids_are_populated_without_overwriting_existing_ids(self):
         self.old_apps.get_model('events', 'Year').objects.create(year=2025)
         self.old_apps.get_model('events', 'Year').objects.create(year=2026)
         apps = self.migrate(self.intermediate)
