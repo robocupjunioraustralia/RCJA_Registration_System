@@ -14,7 +14,7 @@ def membership(request):
         raise PermissionDenied("Association membership is not enabled for your country.")
 
     try:
-        associationMember = request.user.associationmember
+        associationMember = request.user.associationmember_set.get(country=request.user.homeCountry)
     except AssociationMember.DoesNotExist:
         associationMember = None
 
@@ -31,6 +31,7 @@ def membership(request):
             # Save form
             associationMember = form.save(commit=False)
             associationMember.user = request.user
+            associationMember.country = request.user.homeCountry
             if not associationMember.membershipStartDate:
                 associationMember.membershipStartDate = datetime.date.today()
             

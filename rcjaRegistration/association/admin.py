@@ -12,10 +12,10 @@ from users.models import User
 import datetime
 
 @admin.register(AssociationMember)
-class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
+class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
-        'getState',
+        'userState',
         'membershipActive',
         'membershipType',
         'approvalStatus',
@@ -23,7 +23,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'membershipEndDate',
     ]
     readonly_fields = [
-        'getState',
+        'userState',
         'homeRegion',
         'email',
         'mobileNumber',
@@ -40,7 +40,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
                 'address',
                 'email',
                 'mobileNumber',
-                'getState',
+                'userState',
                 'homeRegion',
             ]
         }),
@@ -88,7 +88,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'user',
         'email',
         'mobileNumber',
-        'getState',
+        'userState',
         'homeRegion',
         'birthday',
         'address',

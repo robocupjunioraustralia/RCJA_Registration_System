@@ -29,6 +29,7 @@ def backfill_australia(apps, schema_editor):
         ('teams', 'HardwarePlatform', 'country'),
         ('teams', 'SoftwarePlatform', 'country'),
         ('eventfiles', 'MentorEventFileType', 'country'),
+        ('association', 'AssociationMember', 'country'),
     ]
     for app_label, model_name, field_name in country_fields:
         model = apps.get_model(app_label, model_name)
@@ -50,6 +51,7 @@ class Migration(migrations.Migration):
         ('teams', '0013_hardwareplatform_country_platformcategory_country_and_more'),
         ('userquestions', '0006_question_country'),
         ('users', '0010_user_currentlyselectedadmincountry_user_homecountry'),
+        ('association', '0005_add_country_field'),
     ]
 
     operations = [
