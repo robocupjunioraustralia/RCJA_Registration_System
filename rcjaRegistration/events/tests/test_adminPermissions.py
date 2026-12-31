@@ -382,7 +382,7 @@ class AdditionalEventTestsMixin:
         payload['year'] = ''
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
-        self.assertEqual(response.context['adminform'].form.errors, {'year': ['This field is required.']})
+        self.assertEqual(response.context['adminform'].form.errors, {'year': ['This field is required.'], '__all__': ['Year must not be blank']})
 
     def testBlankStateDoesNotShowYearError(self):
         payload = self.validPayload.copy()
@@ -559,7 +559,7 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
         payload['year'] = 2022
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
-        self.assertEqual(response.context['adminform'].form.errors, {'year': [f'2022 is not an available year for {self.state1.country}.']})
+        self.assertEqual(response.context['adminform'].form.errors, {'year': [f'2022 is not an available year for {self.state1.country}']})
 
     def testChangeYear(self):
         url = reverse(f'admin:{self.modelURLName}_change', args=(self.state1_openCompetition.id,))
