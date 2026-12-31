@@ -326,19 +326,22 @@ def cms(request, eventID):
 def loggedInUnderConstruction(request):
     return render(request,'common/loggedInUnderConstruction.html')
 
-def mentorEventAttendanceAccessPermissions(request, eventAttendance):
-    if request.user.missingRequiredQuestionResponses(eventAttendance.event.getCountry()):
+def mentorEventAttendanceAccessPermissions(request, obj, country=None):
+    if country is None:
+        country = obj.event.getCountry()
+
+    if request.user.missingRequiredQuestionResponses(country):
         # Is a bit out of form to raise an error when the rest of the function returns True or False, but want to shortcut the error message which would be misleading
-        raise PermissionDenied(f"{eventAttendance.event.getCountry().organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
+        raise PermissionDenied(f"{country.organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
 
     if request.user.currentlySelectedSchool:
         # If user is a school administrator can only edit the currently selected school
-        if request.user.currentlySelectedSchool != eventAttendance.school:
+        if request.user.currentlySelectedSchool != obj.school:
             return False
 
     else:
         # If not a school administrator allow editing individually entered eventAttendances
-        if eventAttendance.mentorUser != request.user or eventAttendance.school:
+        if obj.mentorUser != request.user or obj.school:
             return False
 
     return True

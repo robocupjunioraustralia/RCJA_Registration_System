@@ -209,7 +209,7 @@ def attach_deed_view(request, eventID, deedID):
     school, mentorUser = _mentor_event_access(request, event)
 
     deed = get_object_or_404(ParticipationDeed, pk=deedID, originalEvent=event)
-    if not mentorEventAttendanceAccessPermissions(request, deed):
+    if not mentorEventAttendanceAccessPermissions(request, deed, country=deed.originalEvent.getCountry()):
         raise PermissionDenied("You do not have permission to view this deed.")
 
     if deed.isAttached():
@@ -238,7 +238,7 @@ def delete_unattached_deed(request, deedID):
     deed = get_object_or_404(ParticipationDeed, pk=deedID)
     _mentor_event_access(request, deed.originalEvent)
 
-    if not mentorEventAttendanceAccessPermissions(request, deed):
+    if not mentorEventAttendanceAccessPermissions(request, deed, country=deed.originalEvent.getCountry()):
         raise PermissionDenied("You do not have permission to delete this deed.")
     if deed.isAttached():
         raise PermissionDenied("Only unattached deeds can be deleted.")
