@@ -181,6 +181,14 @@ class Test_User_SuperUser(User_Base, Base_Test_SuperUser, TestCase):
         ('date_joined', 'Date joined'),
     ]
 
+    def testListShowsPermissionStatus(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+
+        self.assertIn('is_superuser', response.context['cl'].list_display)
+        self.assertIn('is_active', response.context['cl'].list_display)
+        self.assertContains(response, 'By superuser status')
+        self.assertContains(response, 'By active')
+
 class User_Coordinators_Base(User_Base):
     expectedCountry2ListItems = 4
     expectedCountry2Strings = [
@@ -212,6 +220,14 @@ class User_Coordinators_Base(User_Base):
         'nzcountrywidecoordinator@user.com',
         'nzmentor@user.com',
     ]
+
+    def testListHidesPermissionStatus(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+
+        self.assertNotIn('is_superuser', response.context['cl'].list_display)
+        self.assertNotIn('is_active', response.context['cl'].list_display)
+        self.assertNotContains(response, 'By superuser status')
+        self.assertNotContains(response, 'By active')
 
 class Test_User_FullCoordinator(User_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
     deleteLoadsCode = 403

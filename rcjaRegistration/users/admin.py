@@ -133,6 +133,23 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         'is_superuser',
         'is_active',
     ]
+
+    def get_list_display(self, request):
+        list_display = super().get_list_display(request)
+        if request.user.is_superuser:
+            return list_display
+        return [field for field in list_display if field not in ('is_superuser', 'is_active')]
+
+    def get_list_filter(self, request):
+        list_filter = super().get_list_filter(request)
+        if request.user.is_superuser:
+            return list_filter
+        return [
+            filter_spec for filter_spec in list_filter
+            if (filter_spec[0] if isinstance(filter_spec, tuple) else filter_spec)
+            not in ('is_superuser', 'is_active')
+        ]
+
     search_fields = [
         'email',
         'first_name',
