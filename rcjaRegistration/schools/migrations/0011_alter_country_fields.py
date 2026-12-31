@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('regions', '0011_alter_country_fields'),
-        ('schools', '0010_school_country'),
+        ('schools', '0010_add_country_field'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -45,5 +45,21 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='schooladministrator',
             constraint=models.UniqueConstraint(fields=('school', 'user'), name='SchoolAdministrator_school_user'),
+        ),
+        migrations.RemoveConstraint(
+            model_name='school',
+            name='School_name_country',
+        ),
+        migrations.AddConstraint(
+            model_name='school',
+            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('name'), models.F('country'), name='School_name_country', violation_error_message='School with this name exists. Please ask your school administrator to add you. If your school administrator has left, please contact us at entersupport@robocupjunior.org.au.'),
+        ),
+        migrations.RemoveConstraint(
+            model_name='school',
+            name='School_name_country',
+        ),
+        migrations.AddConstraint(
+            model_name='school',
+            constraint=models.UniqueConstraint(django.db.models.functions.text.Lower('name'), models.F('country'), name='School_name_country', violation_error_code='schoolNameExists', violation_error_message='School with this name exists.'),
         ),
     ]

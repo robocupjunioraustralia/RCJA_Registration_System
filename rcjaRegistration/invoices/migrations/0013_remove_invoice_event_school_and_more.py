@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         ('events', '0035_alter_country_fields'),
         ('invoices', '0012_invoice_country_invoiceglobalsettings_country'),
         ('regions', '0011_alter_country_fields'),
-        ('schools', '0011_alter_campus_unique_together_and_more'),
+        ('schools', '0011_alter_country_fields'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

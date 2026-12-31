@@ -46,7 +46,7 @@ class Migration(migrations.Migration):
         ('coordination', '0009_coordinator_country'),
         ('eventfiles', '0002_mentoreventfiletype_country'),
         ('invoices', '0012_invoice_country_invoiceglobalsettings_country'),
-        ('schools', '0010_school_country'),
+        ('schools', '0010_add_country_field'),
         ('teams', '0013_hardwareplatform_country_platformcategory_country_and_more'),
         ('userquestions', '0006_question_country'),
         ('users', '0010_user_currentlyselectedadmincountry_user_homecountry'),
