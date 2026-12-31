@@ -34,7 +34,7 @@ class QuestionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     # Permissions
 
     fkFilterFields = {
-        'ountry': {
+        'country': {
             'fieldAdmin': CountryAdmin,
         },
     }
