@@ -297,7 +297,7 @@ class Year(models.Model):
             original = Year.objects.filter(pk=self.pk).values('country_id', 'year').first()
             if (original and (original['country_id'], original['year']) != (self.country_id, self.year)
                     and Event.objects.filter(state__country_id=original['country_id'], year=original['year']).exists()):
-                raise ValidationError('Cannot change the country or year while events exist for this year.')
+                raise ValidationError('Cannot change the country or year while events exist for this year')
 
     # *****Save & Delete Methods*****
 
@@ -393,7 +393,7 @@ class Event(SaveDeleteMixin, models.Model):
         checkRequiredFieldsNotNone(self, ['state', 'year'])
 
         if not Year.objects.filter(country=self.state.country, year=self.year).exists():
-            errors.append(ValidationError(f'{self.year} is not an available year for {self.state.country}.'))
+            errors.append(ValidationError(f'{self.year} is not an available year for {self.state.country}'))
 
         # Validate status
         if self.pk and self.status != 'published' and (self.baseeventattendance_set.exists() or self.invoice_set.exists()):

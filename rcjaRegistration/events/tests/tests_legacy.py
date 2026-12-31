@@ -940,7 +940,7 @@ class TestEventClean(TestCase):
         self.event.year = 2025
         with self.assertRaises(ValidationError) as error:
             self.event.full_clean()
-        self.assertIn(f'2025 is not an available year for {self.country}.', error.exception.message_dict['__all__'])
+        self.assertIn(f'2025 is not an available year for {self.country}', error.exception.message_dict['__all__'])
 
     def testStatusPublished(self):
         self.event.status = 'published'
