@@ -5,10 +5,10 @@ from django.test import TransactionTestCase
 
 class InvoiceSettingsToCountryMigrationTests(TransactionTestCase):
     migrate_from = [
-        ('invoices', '0014_remove_invoice_invoice_event_school_and_more'),
+        ('invoices', '0013_alter_country_fields'),
         ('regions', '0011_alter_country_fields'),
     ]
-    migrate_to = [('invoices', '0015_move_invoiceglobalsettings_to_country')]
+    migrate_to = [('invoices', '0014_move_invoice_settings')]
 
     def setUp(self):
         super().setUp()
