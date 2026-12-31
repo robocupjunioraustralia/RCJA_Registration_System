@@ -164,7 +164,10 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         readonly_fields = super().get_readonly_fields(request, obj)
 
         # Don't allow creating new country-wide state if one already exists
-        if State.objects.filter(typeCountryWide=True).exclude(id=obj.id if obj is not None else None).exists():
+        try:
+            if State.objects.filter(typeCountryWide=True, country=obj.country).exclude(id=obj.id).exists():
+                readonly_fields = readonly_fields + ['typeCountryWide']
+        except AttributeError:
             readonly_fields = readonly_fields + ['typeCountryWide']
 
         if obj is None:

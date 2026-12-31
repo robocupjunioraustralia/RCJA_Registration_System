@@ -229,10 +229,11 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     expectedAddEditableFields = [
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
-        ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
     ]
-    expectedAddReadonlyFields = []
+    expectedAddReadonlyFields = [
+        ('typeCountryWide', 'Country-wide'),
+    ]
     expectedChangeEditableFields = [
         ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
@@ -308,6 +309,20 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
             ('typeCountryWide', 'Country-wide'),
         ])
         self.checkEditable(response, [
+            ('typeCompetition', 'Competition'),
+            ('typeUserRegistration', 'User registration'),
+            ('typeWebsite', 'Website'),
+        ])
+
+    def testCorrectReadonlyFields_changeOtherCountryState_countryWide(self):
+        self.state3 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), name='State 3', abbreviation='ST3')
+        self.country2_state1.typeCountryWide = True
+        self.country2_state1.save()
+
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state3.id,)))
+
+        self.checkEditable(response, [
+            ('typeCountryWide', 'Country-wide'),
             ('typeCompetition', 'Competition'),
             ('typeUserRegistration', 'User registration'),
             ('typeWebsite', 'Website'),
