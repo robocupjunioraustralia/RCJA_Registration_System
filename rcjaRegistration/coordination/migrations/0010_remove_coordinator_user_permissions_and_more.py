@@ -35,4 +35,12 @@ class Migration(migrations.Migration):
             model_name='coordinator',
             constraint=models.UniqueConstraint(fields=('user', 'state', 'permissionLevel'), name='Coordinator_user_state_permissionLevel'),
         ),
+        migrations.RemoveConstraint(
+            model_name='coordinator',
+            name='Coordinator_user_country_permissionLevel',
+        ),
+        migrations.AddConstraint(
+            model_name='coordinator',
+            constraint=models.UniqueConstraint(condition=models.Q(('state', None)), fields=('user', 'country', 'permissionLevel'), name='Coordinator_user_country_permissionLevel', violation_error_message='Coordinator with this user, country and permission level already exists.'),
+        ),
     ]
