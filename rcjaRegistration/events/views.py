@@ -498,7 +498,7 @@ def getEventsForSummary(state, year):
 
 @login_required
 def summaryReport(request):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     if request.method != 'GET':
@@ -525,7 +525,7 @@ def summaryReport(request):
 
 @login_required
 def singlePageAdminSummary(request, eventID):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     if request.method != 'GET':
@@ -549,7 +549,7 @@ def singlePageAdminSummary(request, eventID):
 
 @login_required
 def eventAdminSummary(request):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     output = ""

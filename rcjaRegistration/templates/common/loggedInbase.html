@@ -149,6 +149,7 @@
         </a>
         {% endif %}
         {% if user.is_staff %}
+            {% if user.is_superuser or user.coordinator_set.exists %}
             <a class="item" href="{% url 'events:summaryReport' %}">
                 <i class="eye icon"></i>
                 Summary Report
@@ -157,6 +158,7 @@
                 <i class="columns icon"></i>
                 Event Attendance Summaries
             </a>
+            {% endif %}
             <a class="item" href="{% url 'admin:index' %}">
                 <i class="id badge icon"></i>
                 Admin
