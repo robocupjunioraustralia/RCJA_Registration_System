@@ -354,7 +354,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
 
         # Users who can only change the event as an event coordinator can't move it to another state or year
         if not (request.user.is_superuser or checkStateAndCountryCoordinatorPermission(request, Event, obj, 'change')):
-            readonly_fields = list(readonly_fields) + ['state', 'year']
+            readonly_fields = list(readonly_fields) + ['state', 'year', 'countryWide']
 
         return readonly_fields
 
