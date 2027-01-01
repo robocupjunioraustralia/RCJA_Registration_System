@@ -169,4 +169,49 @@ class Migration(migrations.Migration):
             name='state',
             field=models.ForeignKey(blank=True, help_text='Leave blank for a country-wide region. Country-wide regions are only editable by country-wide administrators.', limit_choices_to={'typeUserRegistration': True}, null=True, on_delete=django.db.models.deletion.PROTECT, to='regions.state', verbose_name='State'),
         ),
+        migrations.AddField(
+            model_name='country',
+            name='currencyCode',
+            field=models.CharField(default='', help_text='ISO 4217 code, e.g. AUD. Used on invoices and by PayPal. Changes only apply to new events.', max_length=3, validators=[django.core.validators.RegexValidator(message='Enter a three-letter uppercase currency code.', regex='^[A-Z]{3}$')], verbose_name='Currency code'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='currencySymbol',
+            field=models.CharField(default='$', help_text='Displayed before amounts. Changes only apply to new events.', max_length=5, verbose_name='Currency symbol'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='paypalCountryCode',
+            field=models.CharField(blank=True, help_text='Two-letter country code passed to PayPal, e.g. AU.', max_length=2, validators=[django.core.validators.RegexValidator(message='Enter a two-letter uppercase country code.', regex='^[A-Z]{2}$')], verbose_name='PayPal country code'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='paypalFeeConstant',
+            field=models.DecimalField(decimal_places=2, default=0, help_text='Added to PayPal payments after the multiplier. 0 for no fixed fee.', max_digits=6, validators=[django.core.validators.MinValueValidator(0)], verbose_name='PayPal fixed fee'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='paypalFeeMultiplier',
+            field=models.DecimalField(decimal_places=5, default=1, help_text='The amount due is multiplied by this for PayPal payments, e.g. 1.0275 to add 2.75%. 1 for no percentage fee.', max_digits=7, validators=[django.core.validators.MinValueValidator(1)], verbose_name='PayPal fee multiplier'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='taxName',
+            field=models.CharField(default='Tax', help_text='Name of the tax on invoices, e.g. GST or VAT. Changes only apply to new events.', max_length=20, verbose_name='Tax name'),
+        ),
+        migrations.AddField(
+            model_name='country',
+            name='taxPercentage',
+            field=models.DecimalField(decimal_places=3, default=0, help_text='E.g. 10 for 10%. 0 for no tax. Changes only apply to new events.', max_digits=6, validators=[django.core.validators.MinValueValidator(0), django.core.validators.MaxValueValidator(100)], verbose_name='Tax percentage'),
+        ),
+        migrations.AddField(
+            model_name='state',
+            name='bankDetails',
+            field=models.TextField(blank=True, help_text='Shown on invoices. One item per line. Text after the first colon is shown in bold, e.g. BSB: 111222', verbose_name='Bank details'),
+        ),
+        migrations.AlterField(
+            model_name='country',
+            name='surchargeAmount',
+            field=models.FloatField(default=0, help_text='Amount includes tax.', verbose_name='Surcharge amount'),
+        ),
     ]

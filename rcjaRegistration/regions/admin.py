@@ -43,6 +43,12 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         ('Invoices', {
             'fields': ('invoiceFromName', 'invoiceFromDetails', 'invoiceFooterMessage', 'firstInvoiceNumber')
         }),
+        ('Tax and currency', {
+            'fields': ('currencyCode', 'currencySymbol', 'taxPercentage', 'taxName')
+        }),
+        ('PayPal', {
+            'fields': ('paypalCountryCode', 'paypalFeeMultiplier', 'paypalFeeConstant')
+        }),
         ('Surcharge', {
             'fields': ('surchargeAmount', 'surchargeName', 'surchargeInvoiceDescription', 'surchargeEventDescription')
         }),
@@ -99,9 +105,6 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'typeUserRegistration',
         'typeCountryWide',
         'typeWebsite',
-        'bankAccountName',
-        'bankAccountBSB',
-        'bankAccountNumber',
         'paypalEmail'
     ]
     fieldsets = (
@@ -112,7 +115,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
             'fields': ('typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite')
         }),
         ('Bank details', {
-            'fields': ('bankAccountName', 'bankAccountBSB', 'bankAccountNumber', 'paypalEmail')
+            'fields': ('bankDetails', 'paypalEmail')
         }),
         ('Event details', {
             'fields': (
@@ -144,9 +147,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'typeUserRegistration',
         'typeCountryWide',
         'typeWebsite',
-        'bankAccountName',
-        'bankAccountBSB',
-        'bankAccountNumber',
+        'bankDetails',
         'paypalEmail',
         'defaultEventDetails',
         'invoiceMessage'

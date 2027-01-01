@@ -3,7 +3,7 @@ from django.db.models.functions import Lower
 from common.models import SaveDeleteMixin, validateForeignCountryMatches
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import RegexValidator, MinValueValidator, MaxValueValidator
 
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -58,8 +58,17 @@ class Country(models.Model):
     invoiceFromDetails = models.TextField('Invoice from details', default='Enter invoice from details here.')
     invoiceFooterMessage = models.TextField('Invoice footer message', default='Enter invoice footer message here.')
     firstInvoiceNumber = models.PositiveIntegerField('First invoice number', default=1)
+    # Tax and currency, copied to each event when it is created
+    currencyCode = models.CharField('Currency code', max_length=3, default='', validators=[RegexValidator(regex=r'^[A-Z]{3}$', message='Enter a three-letter uppercase currency code.')], help_text='ISO 4217 code, e.g. AUD. Used on invoices and by PayPal. Changes only apply to new events.')
+    currencySymbol = models.CharField('Currency symbol', max_length=5, default='$', help_text='Displayed before amounts. Changes only apply to new events.')
+    taxPercentage = models.DecimalField('Tax percentage', max_digits=6, decimal_places=3, default=0, validators=[MinValueValidator(0), MaxValueValidator(100)], help_text='E.g. 10 for 10%. 0 for no tax. Changes only apply to new events.')
+    taxName = models.CharField('Tax name', max_length=20, default='Tax', help_text='Name of the tax on invoices, e.g. GST or VAT. Changes only apply to new events.')
+    # PayPal
+    paypalCountryCode = models.CharField('PayPal country code', max_length=2, blank=True, validators=[RegexValidator(regex=r'^[A-Z]{2}$', message='Enter a two-letter uppercase country code.')], help_text='Two-letter country code passed to PayPal, e.g. AU.')
+    paypalFeeMultiplier = models.DecimalField('PayPal fee multiplier', max_digits=7, decimal_places=5, default=1, validators=[MinValueValidator(1)], help_text='The amount due is multiplied by this for PayPal payments, e.g. 1.0275 to add 2.75%. 1 for no percentage fee.')
+    paypalFeeConstant = models.DecimalField('PayPal fixed fee', max_digits=6, decimal_places=2, default=0, validators=[MinValueValidator(0)], help_text='Added to PayPal payments after the multiplier. 0 for no fixed fee.')
     # Surcharge
-    surchargeAmount = models.FloatField('Surcharge amount', default=0, help_text="Amount includes GST.")
+    surchargeAmount = models.FloatField('Surcharge amount', default=0, help_text="Amount includes tax.")
     surchargeName = models.CharField('Surcharge name', max_length=30, default='Surcharge', help_text="Name of the surcharge on the invoice.")
     surchargeInvoiceDescription = models.CharField('Surcharge invoice description', max_length=70, blank=True, help_text="Appears in small text below the surcharge name on the invoice.")
     surchargeEventDescription = models.CharField('Surcharge event page description', max_length=200, blank=True, help_text="Appears on the event page below the surcharge amount.")
@@ -155,9 +164,7 @@ class State(SaveDeleteMixin, models.Model):
     typeCountryWide = models.BooleanField('Country-wide', default=False, help_text='Associate this state with country-wide events.')
     typeWebsite = models.BooleanField('Website', default=False, help_text='Display this state on the public website.')
     # Bank details
-    bankAccountName = models.CharField('Bank Account Name', max_length=200, blank=True, null=True)
-    bankAccountBSB = models.CharField('Bank Account BSB', max_length=7, blank=True, null=True)
-    bankAccountNumber = models.CharField('Bank Account Number', max_length=10, blank=True, null=True)
+    bankDetails = models.TextField('Bank details', blank=True, help_text='Shown on invoices. One item per line. Text after the first colon is shown in bold, e.g. BSB: 111222')
     paypalEmail = models.EmailField('PayPal email', blank=True)
     # Defaults
     defaultEventDetails = models.TextField('Default event details', blank=True)

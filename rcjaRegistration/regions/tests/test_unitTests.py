@@ -43,7 +43,7 @@ class TestCountryDomain(TestCase):
                 self.assertEqual(['domain'], list(cm.exception.message_dict))
 
     def testMultipleCountriesWithoutDomain(self):
-        Country(name='New Zealand', alphaCode='NZL').full_clean()
+        Country(name='New Zealand', alphaCode='NZL', currencyCode='NZD').full_clean()
         Country.objects.create(name='New Zealand', alphaCode='NZL')
         self.assertEqual(2, Country.objects.filter(domain=None).count())
 

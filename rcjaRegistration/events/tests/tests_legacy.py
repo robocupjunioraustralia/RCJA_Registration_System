@@ -19,6 +19,7 @@ from workshops.models import WorkshopAttendee
 from events.views import getAdminCompetitionSummary, getAdminWorkshopSummary
 
 import datetime
+from decimal import Decimal
 # Create your tests here.
 
 
@@ -1300,6 +1301,59 @@ class TestEventMethods(TestCase):
 
         self.assertEqual(self.event.workshopTeacherEntryFee, 5)
         self.assertEqual(self.event.workshopStudentEntryFee, 6)
+
+    def testPreSave_snapshotsTaxAndCurrencyOnCreation(self):
+        self.country.taxPercentage = Decimal('12.500')
+        self.country.taxName = 'VAT'
+        self.country.currencyCode = 'NZD'
+        self.country.currencySymbol = 'NZ$'
+        self.country.save()
+
+        event = Event.objects.create(
+            year=self.year.year,
+            state=self.newState,
+            name='New event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        event.refresh_from_db()
+        self.assertEqual(
+            (event.taxPercentage, event.taxName, event.currencyCode, event.currencySymbol),
+            (Decimal('12.500'), 'VAT', 'NZD', 'NZ$'),
+        )
+
+    def testPreSave_preservesTaxAndCurrencyInSameCountry(self):
+        self.country.taxPercentage = Decimal('15.000')
+        self.country.taxName = 'VAT'
+        self.country.currencyCode = 'NZD'
+        self.country.currencySymbol = 'NZ$'
+        self.country.save()
+
+        for state in (self.newState, self.state2):
+            with self.subTest(state=state.name):
+                self.event.state = state
+                self.event.save()
+                self.event.refresh_from_db()
+                self.assertEqual(
+                    (self.event.taxPercentage, self.event.taxName, self.event.currencyCode, self.event.currencySymbol),
+                    (Decimal('10.000'), 'GST', 'AUD', '$'),
+                )
+
+    def testPreSave_snapshotsTaxAndCurrencyWhenMovingCountry(self):
+        country = Country.objects.create(
+            name='New Zealand', alphaCode='NZL', taxPercentage=Decimal('15.500'),
+            taxName='VAT', currencyCode='NZD', currencySymbol='NZ$',
+        )
+        state = State.objects.create(country=country, name='Auckland', abbreviation='AKL')
+
+        self.event.state = state
+        self.event.save()
+        self.event.refresh_from_db()
+
+        self.assertEqual(
+            (self.event.taxPercentage, self.event.taxName, self.event.currencyCode, self.event.currencySymbol),
+            (Decimal('15.500'), 'VAT', 'NZD', 'NZ$'),
+        )
 
     def testStr_state(self):
         self.assertEqual(str(self.event), "Event 1 2019 (VIC)")

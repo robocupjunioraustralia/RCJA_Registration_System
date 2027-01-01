@@ -346,7 +346,12 @@ class Event(SaveDeleteMixin, models.Model):
     event_maxRegistrationsForEvent = models.PositiveIntegerField('Max registrations for event', null=True, blank=True, help_text='Leave blank for no limit. Only enforced on the mentor signup page, can be overridden in the admin portal.')
 
     # Billing details
-    entryFeeIncludesGST = models.BooleanField('Includes GST', default=True, help_text='Whether the prices specified on this page are GST inclusive or exclusive.')
+    entryFeeIncludesGST = models.BooleanField('Includes tax', default=True, help_text='Whether the prices specified on this page are tax inclusive or exclusive.')
+    # Copied from the event's country so later changes don't affect existing events
+    taxPercentage = models.DecimalField('Tax percentage', max_digits=6, decimal_places=3, default=0, editable=False)
+    taxName = models.CharField('Tax name', max_length=20, default='Tax', editable=False)
+    currencyCode = models.CharField('Currency code', max_length=3, default='', editable=False)
+    currencySymbol = models.CharField('Currency symbol', max_length=5, default='$', editable=False)
     paymentDueDate = models.DateField('Payment due date', null=True, blank=True)
 
     # Competition billing settings
@@ -496,6 +501,14 @@ class Event(SaveDeleteMixin, models.Model):
         if self.pk is None:
             self.eventSurchargeAmount = self.state.country.surchargeAmount
 
+        # Snapshot tax and currency, again if the event moves to another country
+        if self.pk is None or Event.objects.filter(pk=self.pk).exclude(state__country=self.state.country).exists():
+            country = self.state.country
+            self.taxPercentage = country.taxPercentage
+            self.taxName = country.taxName
+            self.currencyCode = country.currencyCode
+            self.currencySymbol = country.currencySymbol
+
         self.billingDetailsChanged = self.checkBillingDetailsChanged()
 
         self.eventConvertedToPaid = self.checkEventConvertedToPaid()
@@ -509,6 +522,7 @@ class Event(SaveDeleteMixin, models.Model):
 
         return (
             self.entryFeeIncludesGST != previousEvent.entryFeeIncludesGST or
+            self.taxPercentage != previousEvent.taxPercentage or
             self.competition_defaultEntryFee != previousEvent.competition_defaultEntryFee or
             self.competition_billingType != previousEvent.competition_billingType or
             self.competition_specialRateNumber != previousEvent.competition_specialRateNumber or

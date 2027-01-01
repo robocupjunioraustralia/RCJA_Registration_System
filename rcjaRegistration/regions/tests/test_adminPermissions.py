@@ -28,6 +28,12 @@ class Country_Base:
         'invoiceFromDetails': 'New invoice details',
         'invoiceFooterMessage': 'New invoice footer',
         'firstInvoiceNumber': 100,
+        'currencyCode': 'NZD',
+        'currencySymbol': '$',
+        'taxPercentage': 15,
+        'taxName': 'GST',
+        'paypalFeeMultiplier': 1,
+        'paypalFeeConstant': 0,
         'surchargeAmount': 5,
         'surchargeName': 'New surcharge',
     }
