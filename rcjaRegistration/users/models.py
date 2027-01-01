@@ -255,11 +255,11 @@ class User(SaveDeleteMixin, AbstractUser):
 
         countryFilterLookup = getattr(CountryAdmin, 'countryFilterLookup', False)
 
-        countryPermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(Country, ['view', 'change'])
+        statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(Country, ['view', 'change'])
         eventPermissionLevels = getEventFilteringPermissionLevels(Country, ['view'])
 
         try:
-            return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup, eventPermissionLevels)
+            return coordinatorFilterQueryset(Country.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup, eventPermissionLevels)
         except PermissionDenied:
             return Country.objects.none()
 
@@ -279,18 +279,20 @@ class User(SaveDeleteMixin, AbstractUser):
         return years.values_list('year', flat=True).distinct()
 
     def adminViewableStates(self):
-        from regions.models import State
+        from regions.models import Country, State
         from regions.admin import StateAdmin
-        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels, selectedCountryFilterQueryset
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels, selectedCountryFilterQueryset, getEventFilteringPermissionLevels
 
         statePermissionsFilterLookup = getattr(StateAdmin, 'statePermissionsFilterLookup', False)
         countryWidePermissionsFilterLookup = getattr(StateAdmin, 'countryWidePermissionsFilterLookup', False)
         countryFilterLookup = getattr(StateAdmin, 'countryFilterLookup', False)
+        eventPermissionsFilterLookup = getattr(StateAdmin, 'eventPermissionsFilterLookup', False)
 
         statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(State, ['view', 'change'])
+        eventPermissionLevels = getEventFilteringPermissionLevels(State, ['view'])
 
         try:
-            queryset = coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
+            queryset = coordinatorFilterQueryset(State.objects.all(), self, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup, eventPermissionLevels, eventPermissionsFilterLookup)
             return selectedCountryFilterQueryset(StateAdmin, queryset, self)
         except PermissionDenied:
             return State.objects.none()
