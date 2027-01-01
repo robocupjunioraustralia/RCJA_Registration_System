@@ -329,6 +329,10 @@ class Event_Base:
         'eventavailablefiletype_set-INITIAL_FORMS': 0,
         'eventavailablefiletype_set-MIN_NUM_FORMS': 0,
         'eventavailablefiletype_set-MAX_NUM_FORMS': 1000,
+        'eventcoordinator_set-TOTAL_FORMS': 0,
+        'eventcoordinator_set-INITIAL_FORMS': 0,
+        'eventcoordinator_set-MIN_NUM_FORMS': 0,
+        'eventcoordinator_set-MAX_NUM_FORMS': 1000,
     }
 
     @classmethod
