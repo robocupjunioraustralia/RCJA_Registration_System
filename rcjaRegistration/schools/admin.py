@@ -109,7 +109,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     # Actions
 
     def setForceDetailsUpdate(self, request, queryset):
-        queryset.update(forceSchoolDetailsUpdate=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forceSchoolDetailsUpdate=True)
     setForceDetailsUpdate.short_description = "Require details update"
     setForceDetailsUpdate.allowed_permissions = ('change',)
 

@@ -156,6 +156,16 @@ class AdminPermissions(BaseAdminPermissions):
 
         return super().filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels, includeConnected)
 
+    # Bulk actions only check the permission for the model, so objects have to be checked individually
+
+    def filterBulkChangeQueryset(self, request, queryset):
+        allowed = [obj.pk for obj in queryset if self.has_change_permission(request, obj)]
+
+        if len(allowed) < len(queryset):
+            self.message_user(request, "Skipped some items you don't have permission to change.", messages.WARNING)
+
+        return self.model._default_manager.filter(pk__in=allowed)
+
     def get_form(self, request, obj=None, **kwargs):
         # Store the object so fkObjectFilterFields can filter choices based on it
         self.obj = obj

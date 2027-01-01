@@ -42,6 +42,8 @@ A visitor from another state or country can be entered in an event, so all coord
 
 Because connected objects are view only, they are not included when filtering foreign key choices or autocompletes. Fields which must be able to keep or select them use `fkFilterAllViewableFields` on the admin, which limits a field's choices to objects the user can view, plus the saved value. An event coordinator can therefore only select mentors and schools already entered in their events.
 
+Bulk actions only check permissions for the model, so actions which change objects must pass the queryset through `filterBulkChangeQueryset`.
+
 ## Country scoping
 
 Every model with coordinator permissions belongs to exactly one country:

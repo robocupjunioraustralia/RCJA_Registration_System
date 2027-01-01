@@ -276,11 +276,11 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
     # Actions
 
     def setForcePasswordChange(self, request, queryset):
-        queryset.update(forcePasswordChange=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forcePasswordChange=True)
     setForcePasswordChange.short_description = "Force password change"
     setForcePasswordChange.allowed_permissions = ('change',)
 
     def setForceDetailsUpdate(self, request, queryset):
-        queryset.update(forceDetailsUpdate=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forceDetailsUpdate=True)
     setForceDetailsUpdate.short_description = "Require details update"
     setForceDetailsUpdate.allowed_permissions = ('change',)
