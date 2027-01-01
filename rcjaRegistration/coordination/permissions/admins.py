@@ -93,12 +93,11 @@ class BaseAdminPermissions:
 
             # Get admin and model classes
             objAdmin = filterParams['fieldAdmin']
-            objModel = filterParams.get('fieldModel', getattr(objAdmin, 'fieldFilteringModel', None)) # Use fieldModel attribute in filterParams, if not specified use model specified on the target admin
 
             # Get the base queryset
             # Use the queryset from object filtering if it exists, otherwise start with all objects
             if not objectFiltering:
-                queryset = objModel.objects.all()
+                queryset = db_field.related_model.objects.all()
 
             # Get permission levels to filter queryset
             # Use defined permissions if present, otherwise default to add and change on current model

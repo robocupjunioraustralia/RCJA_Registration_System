@@ -85,7 +85,6 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
 
     fkFilterFields = {
         'eventAttendance': {
-            'fieldModel': BaseEventAttendance, # Not entirely sure why this is the only field using fieldModel or why this option even exists. Might be to manage imports. 
             'fieldAdmin': BaseEventAttendanceAdmin,
         },
     }

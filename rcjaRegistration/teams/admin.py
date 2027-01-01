@@ -202,10 +202,6 @@ class TeamAdmin(BaseEventAttendanceAdmin):
         models.TextField: {'widget': Textarea(attrs={'rows':2, 'cols':40})},
     }
 
-    # State based filtering
-
-    fieldFilteringModel = Team
-
 @admin.register(Student)
 class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [

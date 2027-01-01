@@ -224,7 +224,6 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
     countryFilterLookup = 'homeCountry'
     stateSelectedFilterLookup = 'baseeventattendance__event__state'
     yearSelectedFilterLookup = 'baseeventattendance__event__year'
-    fieldFilteringModel = User
 
     # Only superuser can change permissions on users
     def get_readonly_fields(self, request, obj=None):

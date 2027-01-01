@@ -96,7 +96,6 @@ There are three possible scenarios for country-wide objects:
 | `fkFilterFields` | Admin | Dictionary | If model has foreign key fields that need to be filtered based on coordinator permissions. |  |
 | `fkObjectFilterFields` | Admin | Function returns dictionary | If model has foreign key fields that require custom filtering logic. |  |
 | `autocompleteFilters` | Admin of target field | Dictionary | If autocomplete field references this model and needs to be filtered. | Dictionary of admin url and model defined on the admin of the model that populates the autocomplete dialog. Used to filter the autocomplete results. |
-| `fieldFilteringModel` | Admin of target field | Model | If `fieldModel` not defined in `fkFilterFields`. | |
 | `filteringPermissionLevels` | Admin | List | If queryset filtering should use fixed permission levels rather than those derived from the model permissions. | |
 | `filterQuerysetOnSelected` | Admin | Boolean | If want to filter queryset based on selected state and year. | |
 | `stateSelectedFilterLookup` | Admin | String | If want to filter queryset or filters based on selected state. | |

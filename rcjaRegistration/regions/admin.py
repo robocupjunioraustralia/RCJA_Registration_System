@@ -84,7 +84,6 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     ]
 
     countryFilterLookup = 'pk'
-    fieldFilteringModel = Country
 
     # Name, country code and domain are only editable by superusers
     def get_readonly_fields(self, request, obj):
@@ -217,7 +216,6 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     statePermissionsFilterLookup = 'coordinator'
     countryFilterLookup = 'country'
     eventPermissionsFilterLookup = 'event__eventcoordinator'
-    fieldFilteringModel = State
 
 @admin.register(Region)
 class RegionAdmin(AdminPermissions, admin.ModelAdmin):
@@ -246,4 +244,3 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
     statePermissionsFilterLookup = 'state__coordinator'
     countryFilterLookup = 'country'
     countryWidePermissionsFilterLookup = 'state'
-    fieldFilteringModel = Region

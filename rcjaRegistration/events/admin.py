@@ -541,7 +541,6 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     statePermissionsFilterLookup = 'state__coordinator'
     eventPermissionsFilterLookup = 'eventcoordinator'
     countryFilterLookup = 'state__country'
-    fieldFilteringModel = Event
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'state'
     yearSelectedFilterLookup = 'year'
