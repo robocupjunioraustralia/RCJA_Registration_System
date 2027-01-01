@@ -180,7 +180,7 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
     countryFilterLookup = 'state__country'
 
 @admin.register(Year)
-class YearAdmin(AdminPermissions, admin.ModelAdmin):
+class YearAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     list_display = [
         '__str__',
         'country',
@@ -194,6 +194,13 @@ class YearAdmin(AdminPermissions, admin.ModelAdmin):
     }
 
     countryFilterLookup = 'country'
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj and Event.objects.filter(state__country=obj.country, year=obj.year).exists():
+            form.base_fields['country'].disabled = True
+            form.base_fields['year'].disabled = True
+        return form
 
 class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
     model = AvailableDivision

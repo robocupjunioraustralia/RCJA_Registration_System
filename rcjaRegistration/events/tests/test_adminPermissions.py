@@ -1,5 +1,6 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createStates, createUsers, createSchools, createCountry2, createEvents, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
 
+from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
 from unittest.mock import patch
@@ -153,6 +154,43 @@ class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_
 
 class Test_Division_ViewCoordinator(Division_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass
+
+# Year
+
+class Test_YearAdmin(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        createStates(cls)
+        createUsers(cls)
+        createSchools(cls)
+        createCountry2(cls)
+        createEvents(cls)
+
+    def setUp(self):
+        self.client.login(
+            request=HttpRequest(),
+            username=self.email_user_state1_super1,
+            password=self.password,
+        )
+
+    def testYearCountryAndYearDisabledWhenEventsExist(self):
+        url = reverse('admin:events_year_change', args=(self.year.id,))
+        response = self.client.get(url)
+        form = response.context['adminform'].form
+
+        self.assertIn('country', form.fields)
+        self.assertIn('year', form.fields)
+        self.assertTrue(form.fields['country'].disabled)
+        self.assertTrue(form.fields['year'].disabled)
+
+    def testYearCountryAndYearRemainEnabledWithoutMatchingEvents(self):
+        year = Year.objects.create(country=self.country2, year=2022)
+        url = reverse('admin:events_year_change', args=(year.id,))
+        response = self.client.get(url)
+        form = response.context['adminform'].form
+
+        self.assertFalse(form.fields['country'].disabled)
+        self.assertFalse(form.fields['year'].disabled)
 
 # Venue
 
