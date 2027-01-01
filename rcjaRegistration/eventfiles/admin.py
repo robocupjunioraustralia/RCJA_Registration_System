@@ -7,7 +7,7 @@ from common.filters import FilteredRelatedOnlyFieldListFilter
 from .models import MentorEventFileType, EventAvailableFileType, MentorEventFileUpload
 
 from events.models import BaseEventAttendance
-from events.admin import BaseWorkshopAttendanceAdmin
+from events.admin import BaseEventAttendanceAdmin
 from regions.admin import CountryAdmin
 
 @admin.register(MentorEventFileType)
@@ -86,7 +86,7 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
     fkFilterFields = {
         'eventAttendance': {
             'fieldModel': BaseEventAttendance, # Not entirely sure why this is the only field using fieldModel or why this option even exists. Might be to manage imports. 
-            'fieldAdmin': BaseWorkshopAttendanceAdmin,
+            'fieldAdmin': BaseEventAttendanceAdmin,
         },
     }
 

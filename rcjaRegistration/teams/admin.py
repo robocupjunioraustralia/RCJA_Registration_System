@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from .models import PlatformCategory, HardwarePlatform, SoftwarePlatform, Team, Student
 
-from events.admin import BaseWorkshopAttendanceAdmin
+from events.admin import BaseEventAttendanceAdmin
 from regions.admin import CountryAdmin
 
 # Register your models here.
@@ -84,7 +84,7 @@ class StudentInline(InlineAdminPermissions, admin.TabularInline):
     participationDeedStatus.short_description = 'Participation deed'
 
 @admin.register(Team)
-class TeamAdmin(BaseWorkshopAttendanceAdmin):
+class TeamAdmin(BaseEventAttendanceAdmin):
     list_display = [
         'name',
         'event',
@@ -149,13 +149,13 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
         StudentInline
     ]
 
-    search_fields = BaseWorkshopAttendanceAdmin.search_fields + [
+    search_fields = BaseEventAttendanceAdmin.search_fields + [
         'name',
         'student__firstName',
         'student__lastName',
     ]
 
-    list_filter = BaseWorkshopAttendanceAdmin.list_filter + [
+    list_filter = BaseEventAttendanceAdmin.list_filter + [
         'hardwarePlatform',
         'softwarePlatform',
     ]

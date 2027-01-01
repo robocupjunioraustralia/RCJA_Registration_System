@@ -554,7 +554,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
             },
         }
 
-class BaseWorkshopAttendanceForm(forms.ModelForm):
+class BaseEventAttendanceForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         errors = []
@@ -576,7 +576,7 @@ class BaseWorkshopAttendanceForm(forms.ModelForm):
 
         return cleaned_data
 
-class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAddFieldsMixin, admin.ModelAdmin, ExportCSVMixin):
+class BaseEventAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAddFieldsMixin, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         'event',
         'division',
@@ -623,7 +623,7 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         'schoolPostcode',
     ]
 
-    form = BaseWorkshopAttendanceForm
+    form = BaseEventAttendanceForm
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)

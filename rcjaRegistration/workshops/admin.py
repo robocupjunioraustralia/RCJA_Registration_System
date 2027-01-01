@@ -4,12 +4,12 @@ from django.contrib import messages
 
 from .models import WorkshopAttendee
 
-from events.admin import BaseWorkshopAttendanceAdmin
+from events.admin import BaseEventAttendanceAdmin
 
 # Register your models here.
 
 @admin.register(WorkshopAttendee)
-class WorkshopAttendeeAdmin(BaseWorkshopAttendanceAdmin):
+class WorkshopAttendeeAdmin(BaseEventAttendanceAdmin):
     list_display = [
         'attendeeFullName',
         'attendeeType',
@@ -62,7 +62,7 @@ class WorkshopAttendeeAdmin(BaseWorkshopAttendanceAdmin):
         'participationDeed',
     ]
 
-    search_fields = BaseWorkshopAttendanceAdmin.search_fields + [
+    search_fields = BaseEventAttendanceAdmin.search_fields + [
         'firstName',
         'lastName',
         'email',
