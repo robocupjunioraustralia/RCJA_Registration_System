@@ -126,7 +126,7 @@ class Invoice(SaveDeleteMixin, models.Model):
         return Invoice.objects.filter(Q(invoiceToUser=user) | Q(school__schooladministrator__user=user)).distinct()
 
     def hiddenInvoice(self):
-        return self.invoiceAmountInclGST_unrounded() < 0.05 and not self.invoicepayment_set.exists()
+        return self.invoiceAmountInclTax_unrounded() < 0.05 and not self.invoicepayment_set.exists()
 
     def get_absolute_url(self):
         from django.urls import reverse
@@ -228,19 +228,44 @@ class Invoice(SaveDeleteMixin, models.Model):
         from events.models import Division
         return Division.objects.filter(baseeventattendance__in=self.standardRateTeams()).distinct()
 
+    # Tax as a fraction, e.g. 0.1 for 10%
+    def taxRate(self):
+        return float(self.event.taxPercentage) / 100
+
+    def eventSurchargeAmount(self):
+        return self.event.eventSurchargeAmount
+    eventSurchargeAmount.short_description = 'Surcharge amount for event'
+
+    def currencyCode(self):
+        return self.event.currencyCode
+    currencyCode.short_description = 'Currency'
+
+    def currencySymbol(self):
+        return self.event.currencySymbol
+    currencySymbol.short_description = 'Currency symbol'
+
+    def taxPercentage(self):
+        return self.event.taxPercentage
+    taxPercentage.short_description = 'Tax percentage'
+
+    def taxName(self):
+        return self.event.taxName
+    taxName.short_description = 'Tax name'
+
     def invoiceItem(self, name, description, quantity, rawUnitCost, unit=None, excludeFromSurcharge=False):
         # Calculate totals
+        taxRate = self.taxRate()
         if self.event.entryFeeIncludesGST:
-            unitCost = rawUnitCost / 1.1
-            totalInclGST = quantity * rawUnitCost
-            totalExclGST = totalInclGST / 1.1
-            gst = totalInclGST - totalExclGST
+            unitCost = rawUnitCost / (1 + taxRate)
+            totalInclTax = quantity * rawUnitCost
+            totalExclTax = totalInclTax / (1 + taxRate)
+            tax = totalInclTax - totalExclTax
 
         else:
             unitCost = rawUnitCost
-            totalExclGST = quantity * rawUnitCost
-            gst = 0.1 * totalExclGST
-            totalInclGST = totalExclGST * 1.1
+            totalExclTax = quantity * rawUnitCost
+            tax = taxRate * totalExclTax
+            totalInclTax = totalExclTax * (1 + taxRate)
 
         return {
             'name': name,
@@ -249,17 +274,18 @@ class Invoice(SaveDeleteMixin, models.Model):
             'surchargeQuantity': quantity if unitCost > 0 and not excludeFromSurcharge else 0,
             'unitCost': unitCost,
             'unit': unit,
-            'totalExclGST': totalExclGST,
-            'gst': gst,
-            'totalInclGST': totalInclGST,
+            'totalExclTax': totalExclTax,
+            'tax': tax,
+            'totalInclTax': totalInclTax,
         }
 
     def surchargeInvoiceItem(self, quantity):
         # Get values
-        unitCost = self.event.eventSurchargeAmount / 1.1
-        totalExclGST = quantity * unitCost
-        gst = 0.1 * totalExclGST
-        totalInclGST = quantity * self.event.eventSurchargeAmount
+        taxRate = self.taxRate()
+        unitCost = self.event.eventSurchargeAmount / (1 + taxRate)
+        totalExclTax = quantity * unitCost
+        tax = taxRate * totalExclTax
+        totalInclTax = quantity * self.event.eventSurchargeAmount
 
         return {
             'name': self.country.surchargeName,
@@ -267,9 +293,9 @@ class Invoice(SaveDeleteMixin, models.Model):
             'quantity': quantity,
             'unitCost': unitCost,
             'unit': None,
-            'totalExclGST': totalExclGST,
-            'gst': gst,
-            'totalInclGST': totalInclGST,
+            'totalExclTax': totalExclTax,
+            'tax': tax,
+            'totalInclTax': totalInclTax,
         }
 
     def workshopInvoiceItem(self, attendees, division, nameSuffix, unitCost, override):
@@ -400,10 +426,10 @@ class Invoice(SaveDeleteMixin, models.Model):
 
     # Calculate and save cached totals
     def calculateAndSaveAllTotals(self):
-        self.cache_amountGST_unrounded = self.calculate_amountGST_unrounded()
+        self.cache_amountGST_unrounded = self.calculate_amountTax_unrounded()
         self.cache_totalQuantity = self.calculate_totalQuantity()
-        self.cache_invoiceAmountExclGST_unrounded = self.calculate_invoiceAmountExclGST_unrounded()
-        self.cache_invoiceAmountInclGST_unrounded = self.calculate_invoiceAmountInclGST_unrounded()
+        self.cache_invoiceAmountExclGST_unrounded = self.calculate_invoiceAmountExclTax_unrounded()
+        self.cache_invoiceAmountInclGST_unrounded = self.calculate_invoiceAmountInclTax_unrounded()
 
         self.save(skipPrePostSave=True, update_fields=[
             'cache_amountGST_unrounded',
@@ -425,17 +451,17 @@ class Invoice(SaveDeleteMixin, models.Model):
     amountPaid.short_description = 'Amount paid'
     amountPaid.admin_order_field = '_sumPayments'
 
-    def calculate_amountGST_unrounded(self):
-        return sum([item['gst'] for item in self.invoiceItems()])
+    def calculate_amountTax_unrounded(self):
+        return sum([item['tax'] for item in self.invoiceItems()])
 
-    def amountGST_unrounded(self):
+    def amountTax_unrounded(self):
         if self.cache_amountGST_unrounded is None:
             self.calculateAndSaveAllTotals()
         return self.cache_amountGST_unrounded
 
-    def amountGST(self):
-        return round(self.amountGST_unrounded(), 2)
-    amountGST.short_description = 'GST'
+    def amountTax(self):
+        return round(self.amountTax_unrounded(), 2)
+    amountTax.short_description = 'Tax'
 
     def calculate_totalQuantity(self):
         return sum([item['quantity'] for item in self.invoiceItems()])
@@ -447,54 +473,57 @@ class Invoice(SaveDeleteMixin, models.Model):
 
     # Invoice amount
 
-    def calculate_invoiceAmountExclGST_unrounded(self):
-        return sum([item['totalExclGST'] for item in self.invoiceItems()])
+    def calculate_invoiceAmountExclTax_unrounded(self):
+        return sum([item['totalExclTax'] for item in self.invoiceItems()])
 
-    def invoiceAmountExclGST_unrounded(self):
+    def invoiceAmountExclTax_unrounded(self):
         if self.cache_invoiceAmountExclGST_unrounded is None:
             self.calculateAndSaveAllTotals()
         return self.cache_invoiceAmountExclGST_unrounded
 
-    def invoiceAmountExclGST(self):
-        return round(self.invoiceAmountExclGST_unrounded(), 2)
-    invoiceAmountExclGST.short_description = 'Invoice amount (ex GST)'
+    def invoiceAmountExclTax(self):
+        return round(self.invoiceAmountExclTax_unrounded(), 2)
+    invoiceAmountExclTax.short_description = 'Invoice amount (ex tax)'
 
-    def calculate_invoiceAmountInclGST_unrounded(self):
-        return sum([item['totalInclGST'] for item in self.invoiceItems()])
+    def calculate_invoiceAmountInclTax_unrounded(self):
+        return sum([item['totalInclTax'] for item in self.invoiceItems()])
 
-    def invoiceAmountInclGST_unrounded(self):
+    def invoiceAmountInclTax_unrounded(self):
         if self.cache_invoiceAmountInclGST_unrounded is None:
             self.calculateAndSaveAllTotals()
         return self.cache_invoiceAmountInclGST_unrounded
 
-    def invoiceAmountInclGST(self):
-        return round(self.invoiceAmountInclGST_unrounded(), 2)
-    invoiceAmountInclGST.short_description = 'Invoice amount (incl GST)'
-    invoiceAmountInclGST.admin_order_field = 'cache_invoiceAmountInclGST_unrounded'
+    def invoiceAmountInclTax(self):
+        return round(self.invoiceAmountInclTax_unrounded(), 2)
+    invoiceAmountInclTax.short_description = 'Invoice amount (incl tax)'
+    invoiceAmountInclTax.admin_order_field = 'cache_invoiceAmountInclGST_unrounded'
 
     # Amount due
 
-    def amountDueInclGST_unrounded(self):
-        amountDue = self.invoiceAmountInclGST_unrounded() - self.amountPaid_unrounded()
+    def amountDueInclTax_unrounded(self):
+        amountDue = self.invoiceAmountInclTax_unrounded() - self.amountPaid_unrounded()
         if amountDue < 0:
             return 0
         return amountDue
 
-    def amountDueInclGST(self):
-        return round(self.amountDueInclGST_unrounded(), 2)
-    amountDueInclGST.short_description = 'Amount due (incl GST)'
-    amountDueInclGST.admin_order_field = '_amountDueUnrounded'
+    def amountDueInclTax(self):
+        return round(self.amountDueInclTax_unrounded(), 2)
+    amountDueInclTax.short_description = 'Amount due (incl tax)'
+    amountDueInclTax.admin_order_field = '_amountDueUnrounded'
 
     def amountDuePaypal(self):
-        return self.amountDueInclGST()
-        # Leaving the original function for now because may be resurrected for multi country support where surcharges allowed 
-        if self.amountDueInclGST_unrounded() < 0.05: # 0.05 to avoid tiny sum edge caes
+        if self.amountDueInclTax_unrounded() < 0.05: # 0.05 to avoid tiny sum edge caes
             return 0
-        return round(self.amountDueInclGST_unrounded() * 1.0275 + 0.3, 2)
+        return round(self.amountDueInclTax_unrounded() * float(self.country.paypalFeeMultiplier) + float(self.country.paypalFeeConstant), 2)
     amountDuePaypal.short_description = 'Amount due (PayPal)'
 
     def paypalAvailable(self):
-        return bool(self.event.state.paypalEmail) and self.amountDueInclGST_unrounded() >= 0.05 # 0.05 to avoid tiny sum edge caes
+        return (
+            bool(self.event.state.paypalEmail)
+            and bool(self.event.currencyCode)
+            and bool(self.country.paypalCountryCode)
+            and self.amountDueInclTax_unrounded() >= 0.05
+        )
 
     def __str__(self):
         if self.campus:

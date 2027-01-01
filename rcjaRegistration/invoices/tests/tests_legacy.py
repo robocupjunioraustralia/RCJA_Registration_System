@@ -17,6 +17,7 @@ from workshops.models import WorkshopAttendee
 from association.models import AssociationMember
 
 import datetime
+from decimal import Decimal
 
 def commonSetUp(self):
         self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
@@ -309,13 +310,13 @@ class TestInvoiceDetailView(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 50)
+        self.assertEqual(self.invoice.amountDueInclTax(), 50)
 
         url = reverse('invoices:details', kwargs= {'invoiceID':self.invoice.id})
         response = self.client.get(url)
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 0)
+        self.assertEqual(self.invoice.amountDueInclTax(), 0)
 
     def testDontOverwritePastDate(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
@@ -373,6 +374,27 @@ class TestInvoiceDetailView(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'invoices/details.html')
+
+    def testRendersItemAndSurchargeTaxAmounts(self):
+        self.event.competition_defaultEntryFee = 50
+        self.event.entryFeeIncludesGST = True
+        self.event.taxPercentage = Decimal('25')
+        self.event.eventSurchargeAmount = 5
+        self.event.save()
+        Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
+        invoice = Invoice.objects.get(event=self.event, invoiceToUser=self.user1)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('invoices:details', kwargs={'invoiceID': invoice.id}))
+
+        expectedAmounts = {
+            'team entry': {'excluding tax': '$40.00', 'tax': '$10.00', 'including tax': '$50.00'},
+            'surcharge': {'excluding tax': '$4.00', 'tax': '$1.00', 'including tax': '$5.00'},
+        }
+        for charge, amounts in expectedAmounts.items():
+            for description, amount in amounts.items():
+                with self.subTest(charge=charge, description=description):
+                    self.assertContains(response, f'>{amount}</')
 
 # Need to test invoice content
 
@@ -543,13 +565,13 @@ class TestPaypalView(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 50)
+        self.assertEqual(self.invoice.amountDueInclTax(), 50)
 
         url = reverse('invoices:paypal', kwargs= {'invoiceID':self.invoice.id})
         response = self.client.get(url)
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 0)
+        self.assertEqual(self.invoice.amountDueInclTax(), 0)
 
     def testDontOverwritePastDate(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, invoicedDate=datetime.datetime.now() + datetime.timedelta(days=-10))
@@ -588,6 +610,21 @@ class TestPaypalView(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, "PayPal not enabled for this invoice", status_code=403)
+
+    def testDeniedIfNoPaypalCountryCode(self):
+        self.invoice = Invoice.objects.create(country=self.country, event=self.event, invoiceToUser=self.user1)
+        Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
+        self.invoice.refresh_from_db()
+        self.assertTrue(self.invoice.paypalAvailable())
+
+        self.country.paypalCountryCode = ''
+        self.country.save()
+        self.invoice.refresh_from_db()
+        self.assertFalse(self.invoice.paypalAvailable())
+
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+        response = self.client.get(reverse('invoices:paypal', kwargs={'invoiceID': self.invoice.id}))
+        self.assertContains(response, 'PayPal not enabled for this invoice', status_code=403)
 
 class TestSetInvoiceToPermissions(TestCase):
     email1 = 'user1@user.com'
@@ -859,7 +896,7 @@ class TestSetCampusInvoiceeView(TestCase):
         response = self.client.post(url)
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 0)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 0)
 
 
     def testCampusInvoicingEnabled_schoolAdmin(self):
@@ -1088,12 +1125,12 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
     
     def testDefaultRateTeamInclGST(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((12 * 50)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((12 * 50)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(12 * 50, 2))
 
     def testSurchage(self):
         self.event.eventSurchargeAmount = 11
@@ -1101,15 +1138,15 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.invoice.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 + 12 * 11, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((12 * 50 + 12 * 11)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 + 12 * 11, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((12 * 50 + 12 * 11)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(12 * 50 + 12 * 11, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(12 * 50 + 12 * 11, 2))
 
     def testAddTeam(self):
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
 
         Team.objects.create(
             event=self.event,
@@ -1120,25 +1157,25 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(13 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(13 * 50, 2))
 
     def testDeleteTeam(self):
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
         self.teams[1].delete()
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(11 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(11 * 50, 2))
 
     def testDefaultRateTeamExclGST(self):
         self.event.entryFeeIncludesGST = False
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round(12 * 50, 2))
-        self.assertEqual(self.invoice.amountGST(), round((12 * 50) * 0.1, 2))
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round((12 * 50) * 1.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.amountTax(), round((12 * 50) * 0.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round((12 * 50) * 1.1, 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round((12 * 50) * 1.1, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round((12 * 50) * 1.1, 2))
 
     def testAmountPaid(self):
         InvoicePayment.objects.create(
@@ -1148,12 +1185,12 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((12 * 50)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((12 * 50)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 200)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(12 * 50 - 200))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(12 * 50 - 200))
 
     def testAmountDueNotNegative(self):
         InvoicePayment.objects.create(
@@ -1163,26 +1200,26 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((12 * 50)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((12 * 50)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 20000)
-        self.assertEqual(self.invoice.amountDueInclGST(), 0)
+        self.assertEqual(self.invoice.amountDueInclTax(), 0)
 
     def testDefaultRateStudent(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(36 * 50, 2))
 
     def testAddStudent(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(36 * 50, 2))
 
         self.newStudent = Student.objects.create(
             team=self.teams[0],
@@ -1193,19 +1230,19 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(37 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(37 * 50, 2))
 
     def testDeleteStudent(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(36 * 50, 2))
 
         self.students[0].delete()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(35 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(35 * 50, 2))
 
     def testSpecialRateInclGST(self):
         self.event.competition_specialRateNumber = 4
@@ -1213,7 +1250,7 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 - 80, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 - 80, 2))
 
     def testSpecialRateExclGST(self):
         self.event.entryFeeIncludesGST = False
@@ -1223,9 +1260,9 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round(12 * 50 - 80, 2))
-        self.assertEqual(self.invoice.amountGST(), round((12 * 50 - 80)*0.1, 2))
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round((12 * 50 - 80)*1.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round(12 * 50 - 80, 2))
+        self.assertEqual(self.invoice.amountTax(), round((12 * 50 - 80)*0.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round((12 * 50 - 80)*1.1, 2))
 
     def testAvailableDivisionRateTeam(self):
         AvailableDivision.objects.create(
@@ -1236,7 +1273,7 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 + 120, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 + 120, 2))
 
     def testDeleteAvailableDivision(self):
         self.availableDivision = AvailableDivision.objects.create(
@@ -1247,12 +1284,12 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 + 120, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 + 120, 2))
 
         self.availableDivision.delete()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
 
     def testAvailableDivisionRateStudent(self):
         AvailableDivision.objects.create(
@@ -1263,52 +1300,52 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 1360)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 1360)
 
     def testChangeTeamSchool(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 50, 2))
 
         self.teams[0].school = self.school2
         self.teams[0].save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(11 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(11 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 50, 2))
 
     def testAddInvoiceOverride(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 50, 2))
 
         self.teams[0].invoiceOverride = self.invoice2
         self.teams[0].save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(11 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(11 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 50, 2))
 
     def testChangeInvoiceOverride(self):
         self.teams[0].invoiceOverride = self.invoice2
         self.teams[0].save()
 
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 50, 2))
         self.invoice3.refresh_from_db()
-        self.assertEqual(self.invoice3.invoiceAmountInclGST(), round(0 * 50, 2))
+        self.assertEqual(self.invoice3.invoiceAmountInclTax(), round(0 * 50, 2))
 
         self.teams[0].invoiceOverride = self.invoice3
         self.teams[0].save()
 
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 50, 2))
         self.invoice3.refresh_from_db()
-        self.assertEqual(self.invoice3.invoiceAmountInclGST(), round(1 * 50, 2))
+        self.assertEqual(self.invoice3.invoiceAmountInclTax(), round(1 * 50, 2))
 
 
     def testRemoveInvoiceOverride(self):
@@ -1316,17 +1353,17 @@ class TestInvoiceCalculations_NoCampuses(TestCase):
         self.teams[0].save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(11 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(11 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 50, 2))
 
         self.teams[0].invoiceOverride = None
         self.teams[0].save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 50, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 50, 2))
 
 class TestInvoiceCalculations_Campuses(TestCase):
     email1 = 'user1@user.com'
@@ -1346,7 +1383,7 @@ class TestInvoiceCalculations_Campuses(TestCase):
     
     def testDefaultRateTeam(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(6 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(6 * 50, 2))
 
     def testSurchage(self):
         self.event.eventSurchargeAmount = 11
@@ -1354,27 +1391,27 @@ class TestInvoiceCalculations_Campuses(TestCase):
         self.invoice.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(6 * 50 + 6 * 11, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(6 * 50 + 6 * 11, 2))
 
     def testDefaultRateStudent(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(18 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(18 * 50, 2))
 
     def testChangeStudentTeam(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(18 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(18 * 50, 2))
 
         self.students[0].team = self.teams[1]
         self.students[0].save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(17 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(17 * 50, 2))
 
     def testSpecialRate(self):
         self.event.competition_specialRateNumber = 4
@@ -1382,7 +1419,7 @@ class TestInvoiceCalculations_Campuses(TestCase):
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(6 * 50 - 40, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(6 * 50 - 40, 2))
 
     def testAvailableDivisionRateTeam(self):
         AvailableDivision.objects.create(
@@ -1393,7 +1430,7 @@ class TestInvoiceCalculations_Campuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(6 * 50 + 60, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(6 * 50 + 60, 2))
 
     def testAvailableDivisionRateStudent(self):
         AvailableDivision.objects.create(
@@ -1404,16 +1441,16 @@ class TestInvoiceCalculations_Campuses(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 680)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 680)
 
     def testChangeTeamCampus(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(6 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(6 * 50, 2))
 
         self.teams[0].campus = self.campuses[1]
         self.teams[0].save()
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(5 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(5 * 50, 2))
 
 class TestInvoiceCalculations_Independent(TestCase):
     email1 = 'user1@user.com'
@@ -1431,7 +1468,7 @@ class TestInvoiceCalculations_Independent(TestCase):
     
     def testDefaultRateTeam(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
 
     def testSurchage(self):
         self.event.eventSurchargeAmount = 11
@@ -1439,14 +1476,14 @@ class TestInvoiceCalculations_Independent(TestCase):
         self.invoice.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 + 12 * 11, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 + 12 * 11, 2))
 
     def testDefaultRateStudent(self):
         self.event.competition_billingType = 'student'
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(36 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(36 * 50, 2))
 
     def testSpecialRate(self):
         self.event.competition_specialRateNumber = 4
@@ -1454,7 +1491,7 @@ class TestInvoiceCalculations_Independent(TestCase):
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 - 80, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 - 80, 2))
 
     def testAvailableDivisionRateTeam(self):
         AvailableDivision.objects.create(
@@ -1465,7 +1502,7 @@ class TestInvoiceCalculations_Independent(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50 + 120, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50 + 120, 2))
 
     def testAvailableDivisionRateStudent(self):
         AvailableDivision.objects.create(
@@ -1476,16 +1513,16 @@ class TestInvoiceCalculations_Independent(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 1360)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 1360)
 
     def testChangeTeamMentor(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(12 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(12 * 50, 2))
 
         self.teams[0].mentorUser = self.user2
         self.teams[0].save()
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(11 * 50, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(11 * 50, 2))
 
 class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
     email1 = 'user1@user.com'
@@ -1543,12 +1580,12 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
 
     def testDefaultRateAttendeeInclGST(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((2 * 35)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((2 * 35)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(2 * 35, 2))
 
     def testSurchage(self):
         self.event.eventSurchargeAmount = 11
@@ -1556,10 +1593,10 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
         self.invoice.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35 + 2 * 11, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35 + 2 * 11, 2))
 
     def testAddAttendee(self):
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
 
         WorkshopAttendee.objects.create(
             event=self.event,
@@ -1575,25 +1612,25 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
         )
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(3 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(3 * 35, 2))
 
     def testDeleteAttendee(self):
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
         self.attendee1.delete()
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(1 * 35, 2))
 
     def testDefaultRateTeamExclGST(self):
         self.event.entryFeeIncludesGST = False
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round(2 * 35, 2))
-        self.assertEqual(self.invoice.amountGST(), round((2 * 35) * 0.1, 2))
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round((2 * 35) * 1.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.amountTax(), round((2 * 35) * 0.1, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round((2 * 35) * 1.1, 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round((2 * 35) * 1.1, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round((2 * 35) * 1.1, 2))
 
     def testDifferentRates(self):
         self.event.workshopTeacherEntryFee = 2
@@ -1601,12 +1638,12 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
         self.event.save()
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(17, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((17)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(17, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((17)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 0)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(17, 2))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(17, 2))
 
     def testAmountPaid(self):
         InvoicePayment.objects.create(
@@ -1616,57 +1653,57 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
         )
         self.invoice.refresh_from_db()
 
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
-        self.assertEqual(self.invoice.invoiceAmountExclGST(), round((2 * 35)/1.1, 2))
-        self.assertEqual(self.invoice.amountGST(), round(self.invoice.invoiceAmountInclGST() - self.invoice.invoiceAmountExclGST(), 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountExclTax(), round((2 * 35)/1.1, 2))
+        self.assertEqual(self.invoice.amountTax(), round(self.invoice.invoiceAmountInclTax() - self.invoice.invoiceAmountExclTax(), 2))
 
         self.assertEqual(self.invoice.amountPaid(), 50)
-        self.assertEqual(self.invoice.amountDueInclGST(), round(2 * 35 - 50))
+        self.assertEqual(self.invoice.amountDueInclTax(), round(2 * 35 - 50))
 
     def testChangeWorkshopSchool(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 35, 2))
 
         self.attendee1.school = self.school2
         self.attendee1.save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(1 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 35, 2))
 
     def testAddInvoiceOverride(self):
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 35, 2))
 
         self.attendee1.invoiceOverride = self.invoice2
         self.attendee1.save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(1 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 35, 2))
 
     def testChangeInvoiceOverride(self):
         self.attendee1.invoiceOverride = self.invoice2
         self.attendee1.save()
 
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 35, 2))
         self.invoice3.refresh_from_db()
-        self.assertEqual(self.invoice3.invoiceAmountInclGST(), round(0 * 35, 2))
+        self.assertEqual(self.invoice3.invoiceAmountInclTax(), round(0 * 35, 2))
 
         self.attendee1.invoiceOverride = self.invoice3
         self.attendee1.save()
 
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 35, 2))
         self.invoice3.refresh_from_db()
-        self.assertEqual(self.invoice3.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice3.invoiceAmountInclTax(), round(1 * 35, 2))
 
 
     def testRemoveInvoiceOverride(self):
@@ -1674,17 +1711,17 @@ class TestInvoiceCalculations_NoCampuses_Workshop(TestCase):
         self.attendee1.save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(1 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(1 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(1 * 35, 2))
 
         self.attendee1.invoiceOverride = None
         self.attendee1.save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), round(2 * 35, 2))
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), round(2 * 35, 2))
         self.invoice2.refresh_from_db()
-        self.assertEqual(self.invoice2.invoiceAmountInclGST(), round(0 * 35, 2))
+        self.assertEqual(self.invoice2.invoiceAmountInclTax(), round(0 * 35, 2))
 
 class TestInvoiceMethods(TestCase):
     email1 = 'user1@user.com'
@@ -1707,6 +1744,57 @@ class TestInvoiceMethods(TestCase):
     def testGetCountry(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1)
         self.assertEqual(self.invoice.getCountry(), self.invoice.country)
+
+    def testEventBillingSettings(self):
+        self.event.eventSurchargeAmount = 7.25
+        self.event.currencyCode = 'NZD'
+        self.event.currencySymbol = 'NZ$'
+        self.event.taxPercentage = Decimal('12.500')
+        self.event.taxName = 'VAT'
+        invoice = Invoice(country=self.country, event=self.event, invoiceToUser=self.user1)
+
+        for method, expected in (
+            ('eventSurchargeAmount', 7.25),
+            ('currencyCode', 'NZD'),
+            ('currencySymbol', 'NZ$'),
+            ('taxPercentage', Decimal('12.500')),
+            ('taxName', 'VAT'),
+        ):
+            with self.subTest(method=method):
+                self.assertEqual(getattr(invoice, method)(), expected)
+
+    def testTaxRate(self):
+        invoice = Invoice(country=self.country, event=self.event, invoiceToUser=self.user1)
+        for percentage, expected in (
+            (Decimal('0'), 0),
+            (Decimal('12.500'), 0.125),
+            (Decimal('100'), 1),
+        ):
+            with self.subTest(percentage=percentage):
+                self.event.taxPercentage = percentage
+                self.assertEqual(invoice.taxRate(), expected)
+
+    def testInvoiceItemTaxKeys(self):
+        self.event.taxPercentage = Decimal('25')
+        self.event.eventSurchargeAmount = 5
+        invoice = Invoice(country=self.country, event=self.event, invoiceToUser=self.user1)
+
+        self.event.entryFeeIncludesGST = True
+        inclusiveItem = invoice.invoiceItem('Item', '', quantity=1, rawUnitCost=50)
+        self.assertEqual(inclusiveItem['totalExclTax'], 40)
+        self.assertEqual(inclusiveItem['tax'], 10)
+        self.assertEqual(inclusiveItem['totalInclTax'], 50)
+
+        self.event.entryFeeIncludesGST = False
+        exclusiveItem = invoice.invoiceItem('Item', '', quantity=1, rawUnitCost=40)
+        self.assertEqual(exclusiveItem['totalExclTax'], 40)
+        self.assertEqual(exclusiveItem['tax'], 10)
+        self.assertEqual(exclusiveItem['totalInclTax'], 50)
+
+        surcharge = invoice.surchargeInvoiceItem(quantity=1)
+        self.assertEqual(surcharge['totalExclTax'], 4)
+        self.assertEqual(surcharge['tax'], 1)
+        self.assertEqual(surcharge['totalInclTax'], 5)
 
     def testStr_campus(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[0])
@@ -1734,12 +1822,12 @@ class TestInvoiceMethods(TestCase):
         self.invoice.save(skipPrePostSave=True)
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 50)
+        self.assertEqual(self.invoice.amountDueInclTax(), 50)
 
         self.invoice.save()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.amountDueInclGST(), 0)
+        self.assertEqual(self.invoice.amountDueInclTax(), 0)
 
     def testDeleteUpdatesOtherInvoices(self):
         self.invoice = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
@@ -1751,13 +1839,13 @@ class TestInvoiceMethods(TestCase):
         self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campuses[1])
 
         self.invoice.calculateAndSaveAllTotals()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 0)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 0)
 
         self.invoice1.delete()
         self.invoice2.delete()
 
         self.invoice.refresh_from_db()
-        self.assertEqual(self.invoice.invoiceAmountInclGST(), 100)
+        self.assertEqual(self.invoice.invoiceAmountInclTax(), 100)
 
     def baseTestTotalsNone(self, field, value):
         self.team1 = Team.objects.create(event=self.event, school=self.school1, mentorUser=self.user3, name='Team 1', division=self.division1)
@@ -1785,16 +1873,16 @@ class TestInvoiceMethods(TestCase):
         self.assertNotEqual(self.invoice.cache_invoiceAmountInclGST_unrounded, None)
 
     def testNone_amountGST(self):
-        self.baseTestTotalsNone('amountGST', round(50/11,2))
+        self.baseTestTotalsNone('amountTax', round(50/11,2))
 
     def testNone_totalQuantity(self):
         self.baseTestTotalsNone('totalQuantity', 1)
 
     def testNone_invoiceAmountExclGST(self):
-        self.baseTestTotalsNone('invoiceAmountExclGST', round(50/1.1, 2))
+        self.baseTestTotalsNone('invoiceAmountExclTax', round(50/1.1, 2))
 
     def testNone_invoiceAmountInclGST(self):
-        self.baseTestTotalsNone('invoiceAmountInclGST', 50)
+        self.baseTestTotalsNone('invoiceAmountInclTax', 50)
 
     def test_preSave_setsInvoicedDate_noDate(self):
         self.event.paymentDueDate = (datetime.datetime.now() + datetime.timedelta(days=5)).date()

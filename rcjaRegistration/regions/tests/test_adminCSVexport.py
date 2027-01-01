@@ -21,7 +21,7 @@ class TestAdminCSVExport_State(TestCase):
         self.assertContains(response, 'Name')
         self.assertContains(response, 'Abbreviation')
         self.assertContains(response, 'User registration')
-        self.assertContains(response, 'Bank Account Name')
+        self.assertContains(response, 'Bank details')
 
     def test_export_as_csv_correctValues(self):
         response = self.client.post(reverse('admin:regions_state_changelist'), {'action': 'export_as_csv', '_selected_action': [self.state1.pk]})

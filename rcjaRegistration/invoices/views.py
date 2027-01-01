@@ -15,7 +15,7 @@ from schools.models import Campus
 
 @login_required
 def summary(request):
-    invoices = Invoice.invoicesForUser(request.user).prefetch_related('invoicepayment_set', 'school', 'campus', 'invoiceToUser', 'event__state')
+    invoices = Invoice.invoicesForUser(request.user).prefetch_related('invoicepayment_set', 'school', 'campus', 'invoiceToUser', 'event__state', 'country')
 
     context = {
         'invoices': invoices,
@@ -69,7 +69,7 @@ def paypal(request, invoiceID):
     if not mentor:
         raise PermissionDenied("You do not have permission to view this invoice")
 
-    # Check paypal email is set for this state
+    # Check PayPal is available for this invoice
     if not invoice.paypalAvailable():
         return HttpResponseForbidden('PayPal not enabled for this invoice')
 

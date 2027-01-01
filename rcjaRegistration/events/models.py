@@ -553,6 +553,12 @@ class Event(SaveDeleteMixin, models.Model):
 
     # *****Get Methods*****
 
+    def taxInclusiveString(self):
+        if not self.taxPercentage:
+            return ''
+        inclusion = 'including' if self.entryFeeIncludesGST else 'excluding'
+        return f' ({inclusion} {self.taxName})'
+
     def surchargeName(self):
         # For serializer
         return self.state.country.surchargeName

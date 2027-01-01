@@ -108,7 +108,7 @@ def dashboardBase(request, dashboardCountry):
     from invoices.models import Invoice
     invoices = Invoice.invoicesForUser(request.user)
 
-    outstandingInvoices = sum([1 for invoice in invoices if invoice.amountDueInclGST() > 0.05]) # Rounded because consistent with what user sees and not used in subsequent calculations
+    outstandingInvoices = sum([1 for invoice in invoices if invoice.amountDueInclTax() > 0.05]) # Rounded because consistent with what user sees and not used in subsequent calculations
 
     # Association join prompt
     showAssociationPrompt = request.user.homeCountry.associationMembershipEnabled and not request.user.associationPromptShown

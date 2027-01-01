@@ -213,7 +213,7 @@ def adminMergeSchools(request, school1ID, school2ID):
                         invoice.oldSchool = invoice.school
                         invoice.oldCampus = invoice.campus
 
-                        if invoice.invoiceAmountInclGST_unrounded() < 0.05 and not invoice.invoicepayment_set.exists():
+                        if invoice.invoiceAmountInclTax_unrounded() < 0.05 and not invoice.invoicepayment_set.exists():
                             invoice.school = None
                             invoice.campus = None
                         else:
@@ -286,7 +286,7 @@ def adminMergeSchools(request, school1ID, school2ID):
                             invoice.oldSchool = invoice.school
                             invoice.oldCampus = invoice.campus
 
-                            if invoice.invoiceAmountInclGST_unrounded() < 0.05 and not invoice.invoicepayment_set.exists():
+                            if invoice.invoiceAmountInclTax_unrounded() < 0.05 and not invoice.invoicepayment_set.exists():
                                 invoice.school = None
                                 invoice.campus = None
                             else:

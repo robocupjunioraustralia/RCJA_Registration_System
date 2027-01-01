@@ -94,7 +94,7 @@
             {% if event.eventType == 'competition' %}
                 <div class="item">
                     {% if event.competition_defaultEntryFee is not None %}
-                        This event costs ${{event.competition_defaultEntryFee}} {% if event.entryFeeIncludesGST %}(including GST){% else %}(excluding GST){% endif %} per {{ billingTypeLabel }}.
+                        This event costs {{ event.currencySymbol }}{{event.competition_defaultEntryFee}}{{ event.taxInclusiveString }} per {{ billingTypeLabel }}.
                     {% else %}
                         The event's cost is TBC.
                     {% endif %}
@@ -102,18 +102,18 @@
             {% endif %}
             {% if event.eventType == 'workshop' %}
                 <div class="item">
-                    This workshop costs ${{ event.workshopTeacherEntryFee }} per teacher attendee and ${{ event.workshopStudentEntryFee }} per student attendee {% if event.entryFeeIncludesGST %}(including GST){% else %}(excluding GST){% endif %}.
+                    This workshop costs {{ event.currencySymbol }}{{ event.workshopTeacherEntryFee }} per teacher attendee and {{ event.currencySymbol }}{{ event.workshopStudentEntryFee }} per student attendee{{ event.taxInclusiveString }}.
                 </div>
             {% endif %}
             {% if event.eventSurchargeAmount %}
                 <div class="item">
-                    <strong>{{ event.surchargeName }}:</strong> ${{ event.eventSurchargeAmount }}
+                    <strong>{{ event.surchargeName }}:</strong> {{ event.currencySymbol }}{{ event.eventSurchargeAmount }}
                     {% if event.surchargeEventDescription %}<br>{{ event.surchargeEventDescription }}{% endif %}
                 </div>
             {% endif %}
             {% if event.competition_specialRateNumber %}
                 <div class="item">
-                    A special price of ${{ event.competition_specialRateFee }} {% if event.entryFeeIncludesGST %}(including GST){% else %}(excluding GST){% endif %} applies to the first {{ event.competition_specialRateNumber }} {{ billingTypeLabel }}s that your school enters, measured across all campuses.
+                    A special price of {{ event.currencySymbol }}{{ event.competition_specialRateFee }}{{ event.taxInclusiveString }} applies to the first {{ event.competition_specialRateNumber }} {{ billingTypeLabel }}s that your school enters, measured across all campuses.
                 </div>
             {% endif %}
             {% if divisionPricing %}
@@ -335,7 +335,7 @@
                             <span class="division-detail">{{ availableDivision.division.description }}</span>
                         {% endif %}
                         {% if availableDivision.division_billingType != 'event' %}
-                            <span class="division-detail">This division costs ${{ availableDivision.division_entryFee }} {% if event.entryFeeIncludesGST %}(including GST){% else %}(excluding GST){% endif %} per {{ availableDivision.division_billingType }}.</span>
+                            <span class="division-detail">This division costs {{ event.currencySymbol }}{{ availableDivision.division_entryFee }}{{ event.taxInclusiveString }} per {{ availableDivision.division_billingType }}.</span>
                         {% endif %}
                         {% if availableDivision.division_maxRegistrationsPerSchool %}
                             <span class="division-detail">{{ availableDivision.division_maxRegistrationsPerSchool }} team per school limit.</span>

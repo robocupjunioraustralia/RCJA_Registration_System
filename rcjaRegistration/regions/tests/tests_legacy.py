@@ -104,6 +104,26 @@ class TestStateMethods(TestCase):
     def testGetCountry(self):
         self.assertEqual(self.state1.getCountry(), self.state1.country)
 
+    def testBankDetailsLines_singleColon(self):
+        self.state1.bankDetails = 'BSB: 111222\r\nAccount: 333444'
+        self.assertEqual(self.state1.bankDetailsLines(), [('BSB:', '111222'), ('Account:', '333444')])
+
+    def testBankDetailsLines_noColon(self):
+        self.state1.bankDetails = 'Bank details\n  Pay online  '
+        self.assertEqual(self.state1.bankDetailsLines(), [('Bank details', ''), ('Pay online', '')])
+
+    def testBankDetailsLines_multipleColons(self):
+        self.state1.bankDetails = 'Reference: payment: 123'
+        self.assertEqual(self.state1.bankDetailsLines(), [('Reference:', 'payment: 123')])
+
+    def testBankDetailsLines_blank(self):
+        for details in ('', '\n  \n\t'):
+            with self.subTest(details=details):
+                self.state1.bankDetails = details
+                self.assertEqual(self.state1.bankDetailsLines(), [])
+        self.state1.bankDetails = 'BSB: 111222\n\n  \nAccount: 333444'
+        self.assertEqual(self.state1.bankDetailsLines(), [('BSB:', '111222'), ('Account:', '333444')])
+
     def testStr(self):
         self.assertEqual('Victoria', str(self.state1))
 

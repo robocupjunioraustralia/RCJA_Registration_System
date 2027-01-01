@@ -239,6 +239,16 @@ class State(SaveDeleteMixin, models.Model):
 
     # *****Get Methods*****
 
+    # (label, value) for each line of the bank details, split on the first colon
+    def bankDetailsLines(self):
+        lines = []
+        for line in self.bankDetails.splitlines():
+            if not line.strip():
+                continue
+            label, colon, value = line.partition(':')
+            lines.append(((label + colon).strip(), value.strip()))
+        return lines
+
     # Image methods
 
     def defaultEventImageFilesize(self):

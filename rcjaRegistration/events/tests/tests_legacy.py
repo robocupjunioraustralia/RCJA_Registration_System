@@ -798,6 +798,26 @@ class TestEventDetailsPage_Competition_superuser(TestCase):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
 
+    def testTaxDescriptionInCompetitionPrices(self):
+        self.newEvent.taxPercentage = Decimal('15')
+        self.newEvent.taxName = 'VAT'
+        self.newEvent.entryFeeIncludesGST = False
+        self.newEvent.competition_specialRateNumber = 2
+        self.newEvent.competition_specialRateFee = 3
+        self.newEvent.save()
+        availableDivision = self.newEvent.availabledivision_set.get(division=self.division)
+        availableDivision.division_billingType = 'team'
+        availableDivision.division_entryFee = 5
+        availableDivision.save()
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertContains(response, ' (excluding VAT)', count=3)
+
+        self.newEvent.taxPercentage = 0
+        self.newEvent.save()
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertNotContains(response, '(excluding VAT)')
+
     def testUsesCorrectTemplate(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
@@ -836,6 +856,21 @@ class TestEventDetailsPage_Workshop_superuser(TestCase):
     def testPageLoad(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
+
+    def testTaxDescriptionInWorkshopPrice(self):
+        self.newEvent.taxPercentage = Decimal('10')
+        self.newEvent.taxName = 'VAT <test>'
+        self.newEvent.entryFeeIncludesGST = True
+        self.newEvent.save()
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertContains(response, ' (including VAT &lt;test&gt;)')
+
+        self.newEvent.taxPercentage = 0
+        self.newEvent.save()
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertNotContains(response, 'including VAT')
+        self.assertContains(response, 'per student attendee.')
 
     def testUsesCorrectTemplate(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
@@ -1261,6 +1296,18 @@ class TestEventMethods(TestCase):
 
     def testGetCountry(self):
         self.assertEqual(self.event.getCountry(), self.event.state.country)
+
+    def testTaxInclusiveString(self):
+        self.event.taxName = 'VAT'
+        self.event.taxPercentage = Decimal('15')
+        self.event.entryFeeIncludesGST = True
+        self.assertEqual(self.event.taxInclusiveString(), ' (including VAT)')
+        self.event.entryFeeIncludesGST = False
+        self.assertEqual(self.event.taxInclusiveString(), ' (excluding VAT)')
+        self.event.taxPercentage = Decimal('0')
+        self.assertEqual(self.event.taxInclusiveString(), '')
+        self.event.entryFeeIncludesGST = True
+        self.assertEqual(self.event.taxInclusiveString(), '')
 
     def testBoolWorkshop_notWorkshop(self):
         self.event.eventType = 'competition'
