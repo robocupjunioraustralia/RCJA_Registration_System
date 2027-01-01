@@ -120,7 +120,9 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
     def testCountryChangeRemovesAdminCountryFilterAndKeepsStaff(self):
         country1 = Country.objects.get(alphaCode='AUS')
         country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        country3 = Country.objects.create(name='Singapore', alphaCode='SGP')
         coordinator = Coordinator.objects.create(country=country1, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        coordinator3 = Coordinator.objects.create(country=country3, user=self.user1, state=None, permissionLevel='full', position='Thing')
         self.user1.currentlySelectedAdminCountry = country1
         self.user1.save()
         self.user1.refresh_from_db()
@@ -136,19 +138,42 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
     def testDeleteKeepsAdminCountryFilterIfStillViewable(self):
         # Setup
+        country1 = Country.objects.get(alphaCode='AUS')
         country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
-        self.coordinator1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        country3 = Country.objects.create(name='Singapore', alphaCode='SGP')
+        self.coordinator1 = Coordinator.objects.create(country=country1, user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
         self.coordinator2 = Coordinator.objects.create(country=country2, user=self.user1, state=None, permissionLevel='full', position='Thing')
-        self.user1.currentlySelectedAdminCountry = Country.objects.get(alphaCode='AUS')
+        self.coordinator3 = Coordinator.objects.create(country=country3, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminCountry = country1
         self.user1.save()
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, country1)
 
         # Delete
         self.coordinator2.delete()
         self.user1.refresh_from_db()
 
         # Check country filter kept
-        self.assertEqual(self.user1.currentlySelectedAdminCountry, Country.objects.get(alphaCode='AUS'))
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, country1)
 
+    def testDeleteRemovesAdminCountryFilterIfStillViewableButLastCountry(self):
+        # Setup
+        country1 = Country.objects.get(alphaCode='AUS')
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.coordinator1 = Coordinator.objects.create(country=country1, user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coordinator2 = Coordinator.objects.create(country=country2, user=self.user1, state=None, permissionLevel='full', position='Thing')
+        self.user1.currentlySelectedAdminCountry = country1
+        self.user1.save()
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminCountry, country1)
+
+        # Delete
+        self.coordinator2.delete()
+        self.user1.refresh_from_db()
+
+        # Check country filter kept
+        self.assertIsNone(self.user1.currentlySelectedAdminCountry)
+    
     def testDeleteRemovesAdminYearFilter(self):
         # Setup
         Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2024, displayEventsOnWebsite=True)
@@ -184,6 +209,7 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
 
     def testRemoveSuperuserRemovesAdminCountryFilter(self):
         # Setup
+        country2 = Country.objects.create(name='New Zealand', alphaCode='NZL')
         self.user1.is_superuser = True
         self.user1.currentlySelectedAdminCountry = Country.objects.get(alphaCode='AUS')
         self.user1.save()

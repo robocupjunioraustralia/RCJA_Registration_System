@@ -1,5 +1,3 @@
-import unittest
-
 from regions.models import Country, State
 from common.baseTests import createStates, createUsers, createCountry2
 from django.core import mail
@@ -258,6 +256,7 @@ class Test_response_setCurrentAdminCountry(TestCase):
         createUsers(cls)
         createCountry2(cls)
         cls.country1 = cls.state1.country
+        cls.country3 = Country.objects.create(name='Singapore', alphaCode='SGP')
 
         # Country-wide coordinators can view their country
         cls.coord_state1_fullcoordinator.state = None
@@ -267,6 +266,7 @@ class Test_response_setCurrentAdminCountry(TestCase):
         self.login = self.client.login(request=HttpRequest(), username=self.email_user_state1_fullcoordinator, password=self.password)
 
     def testSuccess(self):
+        Coordinator.objects.create(country=self.country3, user=self.user_state1_fullcoordinator, state=None, permissionLevel='full', position='Thing')
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminCountry, None)
 
         response = self.client.post(reverse('users:setCurrentAdminCountry', kwargs= {'countryID':self.country1.id}))
@@ -287,6 +287,7 @@ class Test_response_setCurrentAdminCountry(TestCase):
         self.assertEqual(self.user_state1_super1.currentlySelectedAdminCountry, self.country2)
 
     def testSuccessStateCoordinator(self):
+        Coordinator.objects.create(country=self.country3, user=self.user_state1_viewcoordinator, state=None, permissionLevel='full', position='Thing')
         # State coordinators can view (and therefore select) the country of their state
         self.assertIsNotNone(self.coord_state1_viewcoordinator.state)
         self.client.login(request=HttpRequest(), username=self.email_user_state1_viewcoordinator, password=self.password)
@@ -327,8 +328,10 @@ class Test_response_setCurrentAdminCountry(TestCase):
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminCountry, None)
 
     def testNoneSuccess(self):
+        Coordinator.objects.create(country=self.country3, user=self.user_state1_fullcoordinator, state=None, permissionLevel='full', position='Thing')
         self.user_state1_fullcoordinator.currentlySelectedAdminCountry = self.country1
         self.user_state1_fullcoordinator.save()
+        self.user_state1_fullcoordinator.refresh_from_db()
         self.assertEqual(self.user_state1_fullcoordinator.currentlySelectedAdminCountry, self.country1)
 
         response = self.client.post(reverse('users:setCurrentAdminCountry', kwargs= {'countryID':0}))
