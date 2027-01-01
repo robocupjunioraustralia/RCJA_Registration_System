@@ -2,7 +2,7 @@
 
 {% block head %}
 
-<title> RCJA Home </title>
+<title> {{ siteDetails.organisationShortTitle }} Home </title>
 
 <style>
     .dashboard-shell {
@@ -152,7 +152,7 @@
 {% block content %}
 <main class="ui aligned container dashboard-shell">
     <header class="dashboard-hero">
-        <h1>{{ siteDetails.organisationName }}</h1>
+        <h1>{{ dashboardCountry.organisationNameOrCountryName }}</h1>
         <!-- <div class="dashboard-hero-kicker">Event and Workshop Registration System</div> -->
         <p>You are currently interacting as {{ request.user.currentlySelectedSchool.name|default:"independent" }}.</p>
     </header>

@@ -72,7 +72,7 @@ class TestGetCountryForRequest(TestCase):
 class TestGetSiteDetails(TestCase):
     countryDetails = {
         'organisationName': 'Test Organisation',
-        'adminSiteTitle': 'Test Admin',
+        'organisationShortTitle': 'Test',
         'supportEmail': 'support@example.com',
         'supportEmailSubject': 'Test Subject',
     }

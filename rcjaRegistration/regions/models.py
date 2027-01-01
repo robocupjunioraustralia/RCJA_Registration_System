@@ -37,7 +37,7 @@ class Country(models.Model):
     )
     # Organisation details, defaults for blank fields are in regions.utils.getSiteDetails
     organisationName = models.CharField('Organisation name', max_length=100, blank=True, help_text='Displayed on the login page, emails and other pages. If blank the default is used.')
-    adminSiteTitle = models.CharField('Admin site title', max_length=100, blank=True, help_text='Displayed in the header and browser tab of the admin site. If blank the default is used.')
+    organisationShortTitle = models.CharField('Organisation short title', max_length=100, blank=True, help_text='Displayed where not enough space for full organisation name. If blank the default is used.')
     supportEmail = models.EmailField('Support email', blank=True, help_text='If blank the default is used.')
     supportEmailSubject = models.CharField('Support email subject', max_length=100, blank=True, help_text='Subject of emails created from the support link on the login page. If blank the default is used.')
     termsAndConditions = models.TextField(

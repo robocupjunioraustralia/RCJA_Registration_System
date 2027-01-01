@@ -66,8 +66,8 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='country',
-            name='adminSiteTitle',
-            field=models.CharField(blank=True, help_text='Displayed in the header and browser tab of the admin site. If blank the default is used.', max_length=100, verbose_name='Admin site title'),
+            name='organisationShortTitle',
+            field=models.CharField(blank=True, help_text='Displayed where not enough space for full organisation name. If blank the default is used.', max_length=100, verbose_name='Organisation short title'),
         ),
         migrations.AddField(
             model_name='country',

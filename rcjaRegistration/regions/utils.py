@@ -6,7 +6,7 @@ from regions.models import Country, State, Region
 # Used if no country matches the domain or the field is blank on the country
 SITE_DETAILS_DEFAULTS = {
     'organisationName': 'RoboCup Junior Australia',
-    'adminSiteTitle': 'RCJA Admin',
+    'organisationShortTitle': 'RCJA',
     'supportEmail': 'entersupport@robocupjunior.org.au',
     'supportEmailSubject': 'RCJA Registration System',
 }

@@ -2,7 +2,7 @@
 
 {% load static %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ siteDetails.adminSiteTitle }}{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ siteDetails.organisationShortTitle }} Admin{% endblock %}
 
 {% block extrahead %}
     {% if domainCountry.squareLogo %}
@@ -17,7 +17,7 @@
         <h1 id="site-name" style="margin: 0; display: flex; align-items: center; flex-wrap: wrap; text-wrap: nowrap">
             <a href="{% url 'admin:index' %}">
                 <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'favicon-32x32.png' %}{% endif %}" style="height: 32px; width: auto; max-width: 200px; object-fit: contain">
-                {{ siteDetails.adminSiteTitle }}
+                {{ siteDetails.organisationShortTitle }} Admin
             </a>
         </h1>
 

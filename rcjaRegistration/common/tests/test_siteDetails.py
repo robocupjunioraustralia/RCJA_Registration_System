@@ -70,6 +70,23 @@ class Test_SiteDetails(TestCase):
         self.assertAdminSiteTitle('RCJA Admin')
 
     def testAdminSiteTitleCountry(self):
-        self.country.adminSiteTitle = 'Test Admin'
+        self.country.organisationShortTitle = 'Test & Organisation'
         self.country.save()
-        self.assertAdminSiteTitle('Test Admin')
+        self.assertAdminSiteTitle('Test &amp; Organisation Admin')
+
+    def testDashboardTitleDefault(self):
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        self.assertContains(self.client.get(reverse('events:dashboard')), '<title> RCJA Home </title>')
+
+    def testDashboardTitleCountry(self):
+        self.country.organisationShortTitle = 'Test & Organisation'
+        self.country.save()
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        self.assertContains(self.client.get(reverse('events:dashboard')), '<title> Test &amp; Organisation Home </title>')
+
+    def testDashboardTitleNoMatchingCountry(self):
+        self.country.organisationShortTitle = 'Test Organisation'
+        self.country.domain = None
+        self.country.save()
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        self.assertContains(self.client.get(reverse('events:dashboard')), '<title> RCJA Home </title>')

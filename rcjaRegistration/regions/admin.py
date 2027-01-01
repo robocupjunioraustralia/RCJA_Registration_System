@@ -31,7 +31,7 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
             'fields': ('name', 'alphaCode', 'domain', 'associationMembershipEnabled')
         }),
         ('Organisation details', {
-            'fields': ('organisationName', 'adminSiteTitle', 'supportEmail', 'supportEmailSubject', 'termsAndConditions')
+            'fields': ('organisationName', 'organisationShortTitle', 'supportEmail', 'supportEmailSubject', 'termsAndConditions')
         }),
         ('Images', {
             'fields': (
@@ -67,7 +67,7 @@ class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'alphaCode',
         'domain',
         'organisationName',
-        'adminSiteTitle',
+        'organisationShortTitle',
         'supportEmail',
         'supportEmailSubject',
     ]
