@@ -1,8 +1,65 @@
+import datetime
+
 from django.db.models import Q
 from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 from django.contrib.auth import get_permission_codename
 
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
+
+# What a model's eventCoordinatorPermissions apply to:
+# event - objects belonging to the coordinator's event, model objects must define getEvent
+# connected - objects entered in the event, model must define connectedEventLookup
+# state - objects in the event's state, and country-wide objects in the event's country if the model sets
+#         stateCoordinatorViewCountryWide. Models without getState only have country-wide objects
+EVENT_COORDINATOR_SCOPES = ('event', 'connected', 'state')
+
+# **********Event coordinator model declarations**********
+
+def getEventCoordinatorScope(model):
+    # Returns None or a valid scope, so misconfigured models fail loudly rather than granting the wrong access
+    # Models without eventCoordinatorPermissions grant event coordinators nothing
+    if not hasattr(model, 'eventCoordinatorPermissions'):
+        return None
+
+    scope = getattr(model, 'eventCoordinatorScope', None)
+    if scope not in EVENT_COORDINATOR_SCOPES:
+        raise ImproperlyConfigured(f'{model.__name__} must define eventCoordinatorScope as one of {EVENT_COORDINATOR_SCOPES}')
+
+    if scope == 'connected' and not getattr(model, 'connectedEventLookup', None):
+        raise ImproperlyConfigured(f'{model.__name__} must define connectedEventLookup to use the connected scope')
+
+    return scope
+
+def getEventCoordinatorPermissions(model, level):
+    # The model's declared permissions for the level, limited to what its scope allows
+    # Use this rather than calling eventCoordinatorPermissions directly
+    scope = getEventCoordinatorScope(model)
+    if scope is None:
+        return []
+
+    permissions = model.eventCoordinatorPermissions(level)
+
+    # Only objects belonging to the event can be more than viewed
+    if scope != 'event':
+        return [permission for permission in permissions if permission == 'view']
+
+    return permissions
+
+def getConnectedFilter(connectedEventLookup, **eventConditions):
+    """
+    Q object matching objects entered in a recent event meeting all of eventConditions.
+    Must be used in a single filter() call so the conditions apply to the same registration.
+    """
+    conditions = {f'{connectedEventLookup}__{key}': value for key, value in eventConditions.items()}
+    # Access to connected objects only lasts for events from last year onwards
+    conditions[f'{connectedEventLookup}__year__gte'] = datetime.date.today().year - 1
+    return Q(**conditions)
+
+def filterByPK(queryset, condition):
+    # Filter using a subquery, so joins to multiple registrations or coordinators don't duplicate rows
+    return queryset.filter(pk__in=queryset.model._default_manager.filter(condition).values('pk'))
+
+# **********Queryset filtering**********
 
 def getObjectCountry(obj):
     # Fail closed: every object used in coordinator permission checking must define getCountry
@@ -10,7 +67,7 @@ def getObjectCountry(obj):
         raise ImproperlyConfigured(f'{obj.__class__.__name__} must define getCountry to be used in coordinator permission checking')
     return obj.getCountry()
 
-def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup):
+def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup, eventPermissionLevels=(), eventPermissionsFilterLookup=False, includeConnected=False):
     """
     Filters a queryset to the objects the user can access through their coordinator grants.
 
@@ -23,7 +80,10 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
         2. Objects in states where the user is a state coordinator with a level in statePermissionLevels.
         3. Country-wide objects (no state, or models with no relationship to state) in countries where the user
            is a coordinator with a level in statePermissionLevels. Object level checks restrict these to view only.
-    Country is always required when filtering, so no grant gives access to another country's objects.
+        4. If includeConnected, objects entered in events the user coordinates (models with connectedEventLookup).
+        5. Objects the user's event coordinator grants with a level in eventPermissionLevels apply to, see EVENT_COORDINATOR_SCOPES.
+    Country is always required when filtering. The only access to another country's objects is to those
+    entered in an event the user coordinates, so includeConnected must only be used for viewing.
     """
 
     # Check user and is authenticated
@@ -73,7 +133,43 @@ def coordinatorFilterQueryset(queryset, user, statePermissionLevels, countryWide
             countryWideFilter[countryWidePermissionsFilterLookup] = None
         countryWideObjectQueryset = queryset.filter(**countryWideFilter)
 
-    return (countryWideCoordinatorQueryset | stateQueryset | countryWideObjectQueryset).distinct()
+    # Each source of access only ever adds to the results
+    filteredQueryset = countryWideCoordinatorQueryset | stateQueryset | countryWideObjectQueryset
+
+    # Connected object filtering, for state and country-wide coordinators
+    # Objects entered in an event in the coordinator's state or country, wherever the object itself is from
+    connectedEventLookup = getattr(queryset.model, 'connectedEventLookup', None)
+    if includeConnected and connectedEventLookup:
+        stateCoordinators = coordinators.exclude(state=None).filter(permissionLevel__in=statePermissionLevels)
+        countryWideCountries = coordinators.filter(state=None, permissionLevel__in=countryWideCoordinatorPermissionLevels).values_list('country', flat=True)
+        filteredQueryset |= filterByPK(queryset,
+            getConnectedFilter(connectedEventLookup, state__coordinator__in=stateCoordinators) |
+            getConnectedFilter(connectedEventLookup, state__country__in=countryWideCountries)
+        )
+
+    # Event coordinator filtering, which depends on the model's scope
+    if eventPermissionLevels:
+        scope = getEventCoordinatorScope(queryset.model)
+        eventCoordinators = user.eventcoordinator_set.filter(permissionLevel__in=eventPermissionLevels)
+
+        # Objects linked to the coordinator's event: entered in it (connected), or matched by the admin's lookup
+        if scope == 'connected':
+            if includeConnected:
+                filteredQueryset |= filterByPK(queryset, getConnectedFilter(connectedEventLookup, eventcoordinator__in=eventCoordinators))
+
+        elif eventPermissionsFilterLookup:
+            filteredQueryset |= filterByPK(queryset, Q(**{f'{eventPermissionsFilterLookup}__in': eventCoordinators}))
+
+        # Country-wide objects, following the same rules as for state coordinators above
+        if scope == 'state' and getattr(queryset.model, 'stateCoordinatorViewCountryWide', False) and (countryWidePermissionsFilterLookup or not statePermissionsFilterLookup):
+            countryWideFilter = {
+                f'{countryFilterLookup}__in': eventCoordinators.values_list('event__state__country', flat=True),
+            }
+            if countryWidePermissionsFilterLookup:
+                countryWideFilter[countryWidePermissionsFilterLookup] = None
+            filteredQueryset |= queryset.filter(**countryWideFilter)
+
+    return filteredQueryset.distinct()
 
 def selectedCountryFilterQueryset(cls, queryset, user):
     countryFilterLookup = getattr(cls, 'countryFilterLookup', None)
@@ -95,6 +191,8 @@ def selectedFilterQueryset(cls, queryset, user):
         selectedFilterDict[yearSelectedFilterLookup] = user.currentlySelectedAdminYear
 
     return queryset.filter(**selectedFilterDict)
+
+# **********Object level permission checks**********
 
 def isCountryWideObject(model, obj):
     # Country-wide objects belong to a country but not to a state within it
@@ -119,12 +217,8 @@ def checkCoordinatorPermission(request, model, obj, permission):
     Flow:
     - Deny unauthenticated, inactive and non-staff users; allow superusers.
     - Require the Django model permission, which is derived from all of the user's coordinator grants.
-    - Allow country-wide coordinators of the object's country (any country-wide coordinator if obj is None)
-      using countryWideCoordinatorPermissions, falling back to stateCoordinatorPermissions.
-    - Country-wide objects: other coordinators may only view, if the model sets stateCoordinatorViewCountryWide
-      and they have a coordinator in the object's country whose level grants view.
-    - If obj is None nothing further can be checked, so allow.
-    - Otherwise allow state coordinators of the object's state using stateCoordinatorPermissions.
+    - Allow if any one of the user's grants gives the permission for this object:
+      a state or country-wide coordinator, view of an object entered in their events, or an event coordinator.
     """
     # Check user exists and is authenticated
     # Should probably never be passed request.user = None but better to check
@@ -144,6 +238,96 @@ def checkCoordinatorPermission(request, model, obj, permission):
     if not request.user.has_perm(f'{model._meta.app_label}.{codename}'):
         return False
 
+    return (
+        checkStateAndCountryCoordinatorPermission(request, model, obj, permission)
+        or checkStateAndCountryConnectedViewPermission(request, model, obj, permission)
+        or checkEventCoordinatorPermission(request, model, obj, permission)
+    )
+
+def isConnected(obj, **eventConditions):
+    # Whether obj is entered in a recent event meeting eventConditions
+    connectedEventLookup = getattr(obj, 'connectedEventLookup', None)
+    if not connectedEventLookup or obj.pk is None:
+        return False
+
+    return type(obj)._default_manager.filter(getConnectedFilter(connectedEventLookup, **eventConditions), pk=obj.pk).exists()
+
+def checkStateAndCountryConnectedViewPermission(request, model, obj, permission):
+    # State and country-wide coordinators can view objects entered in their events, wherever the object is from
+    if permission != 'view' or obj is None or not getattr(model, 'connectedEventLookup', None):
+        return False
+
+    # Find which of the user's coordinator grants have a level that can view this model
+    stateCoordinators = []
+    countryWideCountries = []
+    for coordinator in request.user.coordinator_set.all():
+        permissions = model.stateCoordinatorPermissions
+        if coordinator.state_id is None:
+            permissions = getattr(model, 'countryWideCoordinatorPermissions', permissions)
+
+        if permission not in permissions(coordinator.permissionLevel):
+            continue
+
+        if coordinator.state_id is None:
+            countryWideCountries.append(coordinator.country_id)
+        else:
+            stateCoordinators.append(coordinator.pk)
+
+    # Then check whether the object is entered in an event covered by one of those grants
+    return (
+        (bool(stateCoordinators) and isConnected(obj, state__coordinator__in=stateCoordinators))
+        or (bool(countryWideCountries) and isConnected(obj, state__country__in=countryWideCountries))
+    )
+
+def checkEventCoordinatorPermission(request, model, obj, permission):
+    """
+    Whether one of the user's EventCoordinator grants gives the permission for obj. Callers must check the user first.
+    Object level equivalent of the event coordinator filtering in coordinatorFilterQueryset.
+    """
+    scope = getEventCoordinatorScope(model)
+    if scope is None:
+        return False
+
+    # Only grants with a level giving this permission are considered further
+    eventCoordinators = [
+        coordinator for coordinator in request.user.eventcoordinator_set.select_related('event__state__country')
+        if permission in getEventCoordinatorPermissions(model, coordinator.permissionLevel)
+    ]
+    if not eventCoordinators:
+        return False
+
+    if obj is None:
+        return True
+
+    if scope == 'event':
+        # obj may be an inline parent, which must itself belong to the event
+        event = obj.getEvent() if hasattr(obj, 'getEvent') else None
+        return event is not None and any(coordinator.event_id == event.pk for coordinator in eventCoordinators)
+
+    if scope == 'connected':
+        return isConnected(obj, eventcoordinator__in=[coordinator.pk for coordinator in eventCoordinators])
+
+    # State scope: the event must be in the object's country, and in its state unless the object is country-wide
+    objCountry = getObjectCountry(obj)
+    eventCoordinators = [coordinator for coordinator in eventCoordinators if coordinator.event.state.country == objCountry]
+
+    if isCountryWideObject(model, obj):
+        return bool(eventCoordinators) and getattr(model, 'stateCoordinatorViewCountryWide', False)
+
+    return any(coordinator.event.state == obj.getState() for coordinator in eventCoordinators)
+
+def checkStateAndCountryCoordinatorPermission(request, model, obj, permission):
+    """
+    Whether one of the user's Coordinator grants gives the permission for obj. Callers must check the user first.
+
+    Flow:
+    - Allow country-wide coordinators of the object's country (any country-wide coordinator if obj is None)
+      using countryWideCoordinatorPermissions, falling back to stateCoordinatorPermissions.
+    - Country-wide objects: other coordinators may only view, if the model sets stateCoordinatorViewCountryWide
+      and they have a coordinator in the object's country whose level grants view.
+    - If obj is None nothing further can be checked, so allow.
+    - Otherwise allow state coordinators of the object's state using stateCoordinatorPermissions.
+    """
     # For an admin inline, obj is the parent so country and state are checked against the parent
     objCountry = getObjectCountry(obj) if obj is not None else None
 
@@ -219,6 +403,8 @@ def checkCoordinatorPermissionLevel(request, obj, permisisonLevels):
     # Check for both country-wide coordinator (state=None) and state coordinator (state=obj.getState())
     return request.user.coordinator_set.filter(Q(state=None) | Q(state=obj.getState()), country=getObjectCountry(obj), permissionLevel__in=permisisonLevels).exists()
 
+# **********Permission level lookup**********
+
 def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverride=None):
     def reversePermissionsBase(permissionModel, objectModel, permissionsLookupName, permissions):
         levels = []
@@ -242,3 +428,9 @@ def getFilteringPermissionLevels(objectModel, permissions, permissionLevelOverri
     countryWideCoordinatorPermissionLevels = permissionLevelOverride if permissionLevelOverride is not None else reverseCountryWidePermissions(objectModel, permissions)
 
     return statePermissionLevels, countryWideCoordinatorPermissionLevels
+
+def getEventFilteringPermissionLevels(model, permissions):
+    return [
+        level for level, _ in EventCoordinator.permissionLevelOptions
+        if set(permissions) & set(getEventCoordinatorPermissions(model, level))
+    ]

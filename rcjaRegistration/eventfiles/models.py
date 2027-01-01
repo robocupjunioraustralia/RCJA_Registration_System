@@ -1,5 +1,5 @@
 from django.db import models
-from common.models import checkRequiredFieldsNotNone, validateForeignCountryMatches
+from common.models import checkRequiredFieldsNotNone, validateForeignCountryMatches, eventScopeViewPermissions, eventScopeEditPermissions
 from django.core.exceptions import ValidationError
 from django.conf import settings
 
@@ -75,6 +75,12 @@ class MentorEventFileType(models.Model):
     def getCountry(self):
         return self.country
 
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -148,6 +154,16 @@ class EventAvailableFileType(models.Model):
     def getCountry(self):
         return self.event.state.country
 
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.event
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -218,6 +234,16 @@ class MentorEventFileUpload(models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.eventAttendance.event.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.eventAttendance.event
 
 
     # *****Save & Delete Methods*****

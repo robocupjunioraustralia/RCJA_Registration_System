@@ -1,17 +1,22 @@
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ImproperlyConfigured
+from django.contrib import messages
+from django.contrib.admin.options import InlineModelAdmin
+from django.db.models import Q
+from django.forms.models import _get_foreign_key
 
-from .utils import coordinatorFilterQueryset, selectedFilterQueryset, selectedCountryFilterQueryset, getFilteringPermissionLevels, checkCoordinatorPermission
+from .utils import coordinatorFilterQueryset, selectedFilterQueryset, selectedCountryFilterQueryset, getFilteringPermissionLevels, getEventFilteringPermissionLevels, checkCoordinatorPermission
 
 class BaseAdminPermissions:
     @classmethod
-    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels):
+    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels=(), includeConnected=False):
         # Determine which filters to apply
         statePermissionsFilterLookup = getattr(cls, 'statePermissionsFilterLookup', False)
         countryWidePermissionsFilterLookup = getattr(cls, 'countryWidePermissionsFilterLookup', False)
         countryFilterLookup = getattr(cls, 'countryFilterLookup', False)
+        eventPermissionsFilterLookup = getattr(cls, 'eventPermissionsFilterLookup', False)
     
-        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup)
+        return coordinatorFilterQueryset(queryset, request.user, statePermissionLevels, countryWideCoordinatorPermissionLevels, statePermissionsFilterLookup, countryWidePermissionsFilterLookup, countryFilterLookup, eventPermissionLevels, eventPermissionsFilterLookup, includeConnected)
 
     def get_queryset(self, request):
         # Get base queryset
@@ -24,19 +29,47 @@ class BaseAdminPermissions:
 
         permissionLevelOverride = getattr(self, 'filteringPermissionLevels', None)
         statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.model, ['view', 'change'], permissionLevelOverride)
+        # If permissionLevelOverride is set it means no event coordinator permissions should be granted
+        eventPermissionLevels = [] if permissionLevelOverride is not None else getEventFilteringPermissionLevels(self.model, ['view', 'change'])
 
-        return self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+        return self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels, includeConnected=True)
 
     # Foreign key filtering
 
     fkFilterFields = {}
 
+    # Foreign keys that can only be set to objects the user can view in the admin
+    # Used where selecting an object gives the user access to it, so the autocomplete filtering alone is not enough
+    fkFilterAllViewableFields = []
+
     @classmethod
     def fkObjectFilterFields(cls, request, obj):
         return {}
 
+    def filterViewableField(self, field, db_field, request):
+        """Limit the field's choices to objects in the related admin's queryset for this user"""
+        viewable = self.admin_site._registry[db_field.related_model].get_queryset(request)
+        condition = Q(pk__in=viewable.values('pk'))
+
+        # Always allow the values already saved
+        # self.obj is the object being edited, or the parent for an inline, where values from all rows are allowed
+        if self.obj is not None and self.obj.pk:
+            if isinstance(self, InlineModelAdmin):
+                parentObj = self.obj # Set by get_formset
+                parentForeignKey = _get_foreign_key(self.parent_model, self.model, fk_name=self.fk_name)
+                existing = self.model._default_manager.filter(**{parentForeignKey.name: parentObj})
+            else:
+                existing = self.model._default_manager.filter(pk=self.obj.pk)
+            condition |= Q(pk__in=existing.values(db_field.name))
+
+        field.queryset = field.queryset.filter(condition)
+
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+        # Filter to viewable objects
+        if db_field.name in self.fkFilterAllViewableFields and not request.user.is_superuser:
+            self.filterViewableField(field, db_field, request)
 
         # Filter by object
         objectFiltering = False # Need to track if object filtering applied for this field to use in coordinator permissions filtering
@@ -50,7 +83,7 @@ class BaseAdminPermissions:
             objectFiltering = True
 
         except KeyError:
-            # Catch cases where field not in fkFilterFields and ignore - no filtering required
+            # Catch cases where field not in fkObjectFilterFields and ignore - no filtering required
             pass
 
         # Filter by coordinator permissions
@@ -71,9 +104,11 @@ class BaseAdminPermissions:
             # Use defined permissions if present, otherwise default to add and change on current model
             permissionLevelOverride = filterParams.get('permissionLevels', None)
             statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.model, ['add', 'change'], permissionLevelOverride)
+            # If permissionLevelOverride is set it means no event coordinator permissions should be granted
+            eventPermissionLevels = [] if permissionLevelOverride is not None else getEventFilteringPermissionLevels(self.model, ['add', 'change'])
 
             # Filter queryset
-            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+            queryset = objAdmin.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels)
             queryset = selectedCountryFilterQueryset(objAdmin, queryset, request.user)
             field.queryset = queryset
 
@@ -114,13 +149,13 @@ class BaseAdminPermissions:
 
 class AdminPermissions(BaseAdminPermissions):
     @classmethod
-    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels):
+    def filterQueryset(cls, queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels=(), includeConnected=False):
         # Every model admin must be scoped to country, even if it has no state based filtering
         # Checked before any filtering so a missing lookup fails for all users, including superusers
         if not getattr(cls, 'countryFilterLookup', None):
             raise ImproperlyConfigured(f'{cls.__name__} must define countryFilterLookup')
 
-        return super().filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+        return super().filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels, includeConnected)
 
     def get_form(self, request, obj=None, **kwargs):
         # Store the object so fkObjectFilterFields can filter choices based on it
@@ -195,8 +230,10 @@ class AdminPermissions(BaseAdminPermissions):
                 if url in request.META.get('HTTP_REFERER', ''):
 
                     # Get permission levels that assign add or change permisisons for the target object, then get filter queryset of this admin to those permission levels
+                    # Connected objects are not included, as they can only be viewed
                     statePermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
-                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels)
+                    eventPermissionLevels = getEventFilteringPermissionLevels(self.autocompleteFilters[url], ['add', 'change'])
+                    queryset = self.filterQueryset(queryset, request, statePermissionLevels, countryWideCoordinatorPermissionLevels, eventPermissionLevels)
 
         return super().get_search_results(request, queryset, search_term)
 

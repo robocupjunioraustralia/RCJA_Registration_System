@@ -3,7 +3,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 import django.apps as djangoApps
-from common.models import SaveDeleteMixin, validateForeignCountryMatches
+from common.models import SaveDeleteMixin, validateForeignCountryMatches, eventScopeViewPermissions
 from django.core.exceptions import PermissionDenied
 from django.core.validators import RegexValidator
 
@@ -152,6 +152,14 @@ class User(SaveDeleteMixin, AbstractUser):
     def getCountry(self):
         return self.homeCountry
 
+    # Coordinators can view users entered in events they coordinate, even if from another state or country
+    eventCoordinatorScope = 'connected'
+    connectedEventLookup = 'baseeventattendance__event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     # *****Save & Delete Methods*****
 
     def postSave(self):
@@ -161,15 +169,19 @@ class User(SaveDeleteMixin, AbstractUser):
     # *****Methods*****
 
     def updateUserPermissions(self):
+        from coordination.permissions import getEventCoordinatorPermissions
+
         # Get coordinator objects for this user
         coordinators = self.coordinator_set.all()
+        eventCoordinators = self.eventcoordinator_set.all()
 
         # Staff flag
-        self.is_staff = self.is_superuser or coordinators.exists()
+        self.is_staff = self.is_superuser or coordinators.exists() or eventCoordinators.exists()
         self.save(update_fields=['is_staff'], skipPrePostSave=True)
 
         # Set country filtering to None if no longer able to view that country
-        if self.currentlySelectedAdminCountry and not self.adminViewableCountries().filter(pk=self.currentlySelectedAdminCountry.pk).exists():
+        viewableCountries = self.adminViewableCountries()
+        if self.currentlySelectedAdminCountry and (viewableCountries.count() <= 1 or not viewableCountries.filter(pk=self.currentlySelectedAdminCountry.pk).exists()):
             self.currentlySelectedAdminCountry = None
             self.save(update_fields=['currentlySelectedAdminCountry'], skipPrePostSave=True)
 
@@ -186,6 +198,7 @@ class User(SaveDeleteMixin, AbstractUser):
         # Filter coordinator to currently selected country
         if self.currentlySelectedAdminCountry:
             coordinators = coordinators.filter(country=self.currentlySelectedAdminCountry)
+            eventCoordinators = eventCoordinators.filter(event__state__country=self.currentlySelectedAdminCountry)
 
         # Permissions
 
@@ -207,6 +220,10 @@ class User(SaveDeleteMixin, AbstractUser):
 
                 else:
                     addPermissions(permissionsToAdd, model, coordinator, 'stateCoordinatorPermissions')
+
+        for eventCoordinator in eventCoordinators:
+            for model in djangoApps.apps.get_models():
+                permissionsToAdd += [f'{x}_{model._meta.object_name.lower()}' for x in getEventCoordinatorPermissions(model, eventCoordinator.permissionLevel)]
 
         # Add permissions to user
         permissionObjects = Permission.objects.filter(codename__in=permissionsToAdd)
@@ -234,14 +251,15 @@ class User(SaveDeleteMixin, AbstractUser):
     def adminViewableCountries(self):
         from regions.models import Country
         from regions.admin import CountryAdmin
-        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels
+        from coordination.permissions import coordinatorFilterQueryset, getFilteringPermissionLevels, getEventFilteringPermissionLevels
 
         countryFilterLookup = getattr(CountryAdmin, 'countryFilterLookup', False)
 
         countryPermissionLevels, countryWideCoordinatorPermissionLevels = getFilteringPermissionLevels(Country, ['view', 'change'])
+        eventPermissionLevels = getEventFilteringPermissionLevels(Country, ['view'])
 
         try:
-            return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup)
+            return coordinatorFilterQueryset(Country.objects.all(), self, countryPermissionLevels, countryWideCoordinatorPermissionLevels, False, False, countryFilterLookup, eventPermissionLevels)
         except PermissionDenied:
             return Country.objects.none()
 

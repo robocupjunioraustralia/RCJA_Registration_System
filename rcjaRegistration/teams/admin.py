@@ -262,6 +262,7 @@ class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCS
     }
 
     statePermissionsFilterLookup = 'team__event__state__coordinator'
+    eventPermissionsFilterLookup = 'team__event__eventcoordinator'
     countryFilterLookup = 'team__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'team__event__state'

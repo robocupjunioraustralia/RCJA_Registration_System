@@ -200,6 +200,7 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     markPaidToday.allowed_permissions = ('change',)
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    eventPermissionsFilterLookup = 'event__eventcoordinator'
     countryFilterLookup = 'country'
 
     def detailURL(self, instance):

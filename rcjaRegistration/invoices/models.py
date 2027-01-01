@@ -75,6 +75,19 @@ class Invoice(SaveDeleteMixin, models.Model):
     def getCountry(self):
         return self.country
 
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return ['view', 'change']
+
+        return []
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.event
+
     # *****Save & Delete Methods*****
 
     def clean(self):
@@ -564,6 +577,19 @@ class InvoicePayment(models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.invoice.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return ['add', 'view', 'change', 'delete']
+
+        return []
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.invoice.event
 
     # *****Save & Delete Methods*****
 

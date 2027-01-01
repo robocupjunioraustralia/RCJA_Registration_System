@@ -99,3 +99,71 @@ class Coordinator(SaveDeleteMixin, models.Model):
     # *****CSV export methods*****
 
     # *****Email methods*****
+
+class EventCoordinator(SaveDeleteMixin, models.Model):
+    # Foreign keys
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.CASCADE)
+    event = models.ForeignKey('events.Event', verbose_name='Event', on_delete=models.CASCADE)
+    # Creation and update time
+    creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
+    updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
+    # Fields
+    permissionLevelOptions = (
+        ('viewall', 'View all'),
+        ('full','Full'))
+    permissionLevel = models.CharField('Permission level', max_length=20, choices=permissionLevelOptions)
+    position = models.CharField('Position', max_length=50)
+
+    # *****Meta and clean*****
+    class Meta:
+        verbose_name = 'Event coordinator'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'event'], name='EventCoordinator_user_event', violation_error_message='This user is already a coordinator of this event.'),
+        ]
+        ordering = ['event', 'user']
+
+    def clean(self):
+        super().clean()
+        checkRequiredFieldsNotNone(self, ['user', 'permissionLevel', 'position'])
+
+    # *****Permissions*****
+    # Who can appoint event coordinators. Deliberately no eventCoordinatorPermissions, so event coordinators can't
+    @classmethod
+    def stateCoordinatorPermissions(cls, level):
+        if level in ['full', 'eventmanager']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete'
+            ]
+        elif level in ['viewall']:
+            return [
+                'view',
+            ]
+
+        return []
+
+    # Used in state coordinator permission checking
+    def getState(self):
+        return self.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.event.state.country
+
+    # *****Save & Delete Methods*****
+    def preSave(self):
+        if self.pk:
+            self.previousUser = EventCoordinator.objects.get(pk=self.pk).user
+
+    def postSave(self):
+        self.user.updateUserPermissions()
+
+        if hasattr(self, 'previousUser') and self.user != self.previousUser:
+            self.previousUser.updateUserPermissions()
+
+    # *****Get Methods*****
+
+    def __str__(self):
+        return f'{self.user.fullname_or_email()}: {self.event} - {self.get_permissionLevel_display()}'

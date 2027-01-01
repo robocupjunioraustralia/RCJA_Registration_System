@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models.functions import Lower
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches, eventScopeViewPermissions
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import RegexValidator, MinLengthValidator
@@ -98,6 +98,14 @@ class School(SaveDeleteMixin, models.Model):
     def getCountry(self):
         return self.country
 
+    # Coordinators can view objects entered in events they coordinate, even if from another state or country
+    eventCoordinatorScope = 'connected'
+    connectedEventLookup = 'baseeventattendance__event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     # *****Save & Delete Methods*****
 
     # *****Methods*****
@@ -138,6 +146,12 @@ class Campus(models.Model):
         constraints = [models.UniqueConstraint(fields=['school', 'name'], name='Campus_school_name')]
 
     # *****Permissions*****
+    eventCoordinatorScope = 'connected'
+    connectedEventLookup = 'baseeventattendance__event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return School.stateCoordinatorPermissions(level)

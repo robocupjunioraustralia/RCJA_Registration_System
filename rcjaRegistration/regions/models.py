@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models.functions import Lower
-from common.models import SaveDeleteMixin, validateForeignCountryMatches
+from common.models import SaveDeleteMixin, validateForeignCountryMatches, eventScopeViewPermissions
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator, MinValueValidator, MaxValueValidator
@@ -100,6 +100,12 @@ class Country(models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self
+
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
 
     # *****Save & Delete Methods*****
 
@@ -229,6 +235,12 @@ class State(SaveDeleteMixin, models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.country
+
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
 
     # *****Save & Delete Methods*****
 

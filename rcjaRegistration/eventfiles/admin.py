@@ -91,6 +91,7 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
     }
 
     statePermissionsFilterLookup = 'eventAttendance__event__state__coordinator'
+    eventPermissionsFilterLookup = 'eventAttendance__event__eventcoordinator'
     countryFilterLookup = 'eventAttendance__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'eventAttendance__event__state'

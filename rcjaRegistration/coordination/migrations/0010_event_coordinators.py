@@ -10,6 +10,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('coordination', '0009_coordinator_country'),
         ('regions', '0011_alter_country_fields'),
+        ('events', '0036_event_currencycode_event_currencysymbol_and_more'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
@@ -42,5 +43,23 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='coordinator',
             constraint=models.UniqueConstraint(condition=models.Q(('state', None)), fields=('user', 'country', 'permissionLevel'), name='Coordinator_user_country_permissionLevel', violation_error_message='Coordinator with this user, country and permission level already exists.'),
+        ),
+        migrations.CreateModel(
+            name='EventCoordinator',
+            fields=[
+                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('creationDateTime', models.DateTimeField(auto_now_add=True, verbose_name='Creation date')),
+                ('updatedDateTime', models.DateTimeField(auto_now=True, verbose_name='Last modified date')),
+                ('permissionLevel', models.CharField(choices=[('viewall', 'View all'), ('full', 'Full')], max_length=20, verbose_name='Permission level')),
+                ('position', models.CharField(max_length=50, verbose_name='Position')),
+                ('event', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='events.event', verbose_name='Event')),
+                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL, verbose_name='User')),
+            ],
+            options={
+                'verbose_name': 'Event coordinator',
+                'ordering': ['event', 'user'],
+                'constraints': [models.UniqueConstraint(fields=('user', 'event'), name='EventCoordinator_user_event', violation_error_message='This user is already a coordinator of this event.')],
+            },
+            bases=(common.models.SaveDeleteMixin, models.Model),
         ),
     ]

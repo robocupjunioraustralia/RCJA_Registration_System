@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from common.models import eventScopeViewPermissions
 
 # **********MODELS**********
 
@@ -87,6 +88,13 @@ class QuestionResponse(models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.user.homeCountry
+
+    eventCoordinatorScope = 'connected'
+    connectedEventLookup = 'user__baseeventattendance__event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
 
     # *****Save & Delete Methods*****
 

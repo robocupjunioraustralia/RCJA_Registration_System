@@ -1,6 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
-from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches
+from common.models import SaveDeleteMixin, checkRequiredFieldsNotNone, validateForeignCountryMatches, eventScopeViewPermissions, eventScopeEditPermissions
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -81,6 +81,12 @@ class DivisionCategory(models.Model):
     def getCountry(self):
         return self.country
 
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     def clean(self):
         super().clean()
         errors = validateForeignCountryMatches(
@@ -159,6 +165,12 @@ class Division(models.Model):
 
     stateCoordinatorViewCountryWide = True
 
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     # Used in state coordinator permission checking
     def getState(self):
         return self.state
@@ -227,6 +239,12 @@ class Venue(models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.state.country
+
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
 
     # *****Save & Delete Methods*****
 
@@ -476,6 +494,20 @@ class Event(SaveDeleteMixin, models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        # Events are added and deleted by state and country coordinators
+        if level in ['full']:
+            return ['view', 'change']
+
+        return eventScopeViewPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self if self.pk else None
 
     # *****Save & Delete Methods*****
 
@@ -761,6 +793,16 @@ class AvailableDivision(SaveDeleteMixin, models.Model):
     def getCountry(self):
         return self.event.state.country
 
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.event
+
     # *****Save & Delete Methods*****
 
     def postSave(self):
@@ -863,6 +905,16 @@ class BaseEventAttendance(SaveDeleteMixin, models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.event.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.event
 
     # *****Save & Delete Methods*****
 

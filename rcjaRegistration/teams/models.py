@@ -1,7 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from common.models import SaveDeleteMixin, validateForeignCountryMatches
+from common.models import SaveDeleteMixin, validateForeignCountryMatches, eventScopeViewPermissions, eventScopeEditPermissions
 
 from events.models import BaseEventAttendance, eventCoordinatorEditPermissions, eventCoordinatorViewPermissions
 
@@ -38,6 +38,12 @@ class PlatformCategory(models.Model):
             raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
@@ -102,6 +108,12 @@ class HardwarePlatform(models.Model):
             raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
@@ -166,6 +178,12 @@ class SoftwarePlatform(models.Model):
             raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
@@ -298,6 +316,16 @@ class Student(SaveDeleteMixin, models.Model):
     # Used in coordinator country permission checking
     def getCountry(self):
         return self.team.event.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.team.event
 
     # *****Save & Delete Methods*****
 

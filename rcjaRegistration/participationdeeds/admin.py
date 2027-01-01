@@ -61,6 +61,7 @@ class ParticipationDeedAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin
     ]
 
     statePermissionsFilterLookup = 'originalEvent__state__coordinator'
+    eventPermissionsFilterLookup = 'originalEvent__eventcoordinator'
     countryFilterLookup = 'originalEvent__state__country'
     fieldFilteringModel = ParticipationDeed
     filterQuerysetOnSelected = True

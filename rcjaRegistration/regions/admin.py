@@ -216,6 +216,7 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
 
     statePermissionsFilterLookup = 'coordinator'
     countryFilterLookup = 'country'
+    eventPermissionsFilterLookup = 'state__event__eventcoordinator'
     fieldFilteringModel = State
 
 @admin.register(Region)

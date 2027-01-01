@@ -4,11 +4,43 @@ The coordination app builds on the built-in Django permissions to provide a powe
 - Granting them superuser status - this is a very powerful role that should be only given to a small number of system administrators. Superusers have unrestricted access across all countries.
 - Creating a Coordinator object for the user, which is assigned a country, optionally a state within that country, and a permissions level. Assigning a Coordinator Full permissions is preferred to giving them superuser status, as it provides all of the same business permissions but without some potentially destructive admin powers.
 
-A coordinator can be either a country-wide coordinator (state = None) or a state level coordinator. A country-wide coordinator can manage all states in their country as well as perform some country-wide actions, such as editing some country-wide objects. A coordinator never has access to objects in another country. A user may have multiple coordinator objects, including in different countries, and their access is the union of those grants.
+A coordinator can be either a country-wide coordinator (state = None) or a state level coordinator. A country-wide coordinator can manage all states in their country as well as perform some country-wide actions, such as editing some country-wide objects. A coordinator can only view objects in another country where they are users or schools entered in their events (see [Users and schools entered in events](#users-and-schools-entered-in-events)). A user may have multiple coordinator objects, including in different countries, and their access is the union of those grants.
 
 The setting of Django permissions is handled by the Coordinator app and is disabled in the frontend. Django permissions are derived from all of a user's coordinator objects, so they are an additional check and not a substitute for the country and state checks below.
 
 Selected state and year in the admin are presentation filters only and never grant access.
+
+## Event coordinators
+
+An `EventCoordinator` gives a user access to a single event, with a permission level of Full or View all. They are added through the inline on the event admin by superusers and by state and country-wide coordinators with the Full or Event manager level. Only users the person appointing can view in the admin can be selected. A user can be both a coordinator and an event coordinator, and their access is the union of the grants.
+
+Access is defined per model by `eventCoordinatorPermissions`, which takes the event coordinator's permission level. Models without it grant event coordinators nothing. Change the levels by editing these methods; `eventScopeViewPermissions` and `eventScopeEditPermissions` in `common/models.py` cover the usual cases.
+
+Every model that defines `eventCoordinatorPermissions` must also define `eventCoordinatorScope`:
+
+| Scope | Objects granted | Requirements | Maximum permission |
+| ------------- | ------------- | ------------- | ------------- |
+| `event` | Objects belonging to the event | `getEvent` on the model, `eventPermissionsFilterLookup` on the admin | Any |
+| `connected` | Objects entered in the event | `connectedEventLookup` on the model | View |
+| `state` | Objects in the event's state, and country-wide objects in the event's country if the model sets `stateCoordinatorViewCountryWide`. Models with no relationship to state only have country-wide objects | `getState` on the model and `eventPermissionsFilterLookup` on the admin if the model has a relationship to state | View |
+
+Permissions other than view are ignored for all scopes except `event`.
+
+- `eventPermissionsFilterLookup` is defined on the admin and is the relationship to the event coordinator using double underscore notation.
+- Users who can only change an event as an event coordinator can't change its state or year. This is handled in `EventAdmin.get_readonly_fields`.
+- A `filteringPermissionLevels` or `permissionLevels` override refers to coordinator levels, so event coordinators are granted nothing where one is used.
+
+## Users and schools entered in events
+
+A visitor from another state or country can be entered in an event, so all coordinators (state, country-wide and event) can view the users, schools, campuses and question responses of those entered in their events. This is the only access to another country's objects.
+
+- The access is view only.
+- It only applies to events from last year onwards.
+- It applies to coordinator levels which grant view on the model.
+- `connectedEventLookup` on the model is the relationship to the event, for example `baseeventattendance__event`.
+- Selecting a country in the admin hides visitors from other countries, the same as other objects from those countries.
+
+Because connected objects are view only, they are not included when filtering foreign key choices or autocompletes. Fields which must be able to keep or select them use `fkFilterAllViewableFields` on the admin, which limits a field's choices to objects the user can view, plus the saved value. An event coordinator can therefore only select mentors and schools already entered in their events.
 
 ## Country scoping
 
@@ -112,3 +144,7 @@ A dictionary of dictionaries that defines foreign key fields that should have th
 ### `fkObjectFilterFields`
 Defined on the admin class.
 Returns a dictionary of dictionaries that specifies the filtering of foreign key querysets based only on the current object and the request. Useful where custom field filtering logic is required. Must handle cases where obj=None.
+
+## Testing
+
+`common/baseTests` has base classes for testing admin permissions with each type of user, including `Base_Test_EventFullCoordinator` and `Base_Test_EventViewCoordinator`. Set `coordinatedEvent` and `country2CoordinatedEvent` where the objects under test don't belong to the default events.

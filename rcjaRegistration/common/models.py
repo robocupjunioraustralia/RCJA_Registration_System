@@ -1,5 +1,20 @@
 from django.core.exceptions import ValidationError
 
+# **********EVENT COORDINATOR PERMISSIONS**********
+# Common sets of EventCoordinator permissions, used by eventCoordinatorPermissions on models
+
+def eventScopeViewPermissions(level):
+    if level in ['full', 'viewall']:
+        return ['view']
+
+    return []
+
+def eventScopeEditPermissions(level):
+    if level in ['full']:
+        return ['add', 'view', 'change', 'delete']
+
+    return eventScopeViewPermissions(level)
+
 # **********CUSTOM CLASSES**********
 
 class SaveDeleteMixin:

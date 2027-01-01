@@ -1,8 +1,8 @@
 from django.contrib import admin
 from django.db.models import F, Q
 from common.adminMixins import ExportCSVMixin, DifferentAddFieldsMixin, FKActionsRemove
-from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermission
-from coordination.models import Coordinator
+from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermission, checkStateAndCountryCoordinatorPermission
+from coordination.models import Coordinator, EventCoordinator
 from django.contrib import messages
 from django import forms
 from django.forms import TextInput, Textarea
@@ -125,6 +125,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    eventPermissionsFilterLookup = 'state__event__eventcoordinator'
     countryFilterLookup = 'country'
     countryWidePermissionsFilterLookup = 'state'
 
@@ -177,6 +178,7 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    eventPermissionsFilterLookup = 'state__event__eventcoordinator'
     countryFilterLookup = 'state__country'
 
 @admin.register(Year)
@@ -222,6 +224,19 @@ class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.Tab
                 'queryset': Division.objects.filter(Q(state=obj.state) | Q(state=None), country=obj.state.country) if obj is not None else Division.objects.none(), # Inline not displayed on create so user will never see fallback to None
             },
         }
+
+class EventCoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
+    model = EventCoordinator
+    extra = 0
+    verbose_name = "Event coordinator"
+    verbose_name_plural = "Event coordinators"
+    autocomplete_fields = [
+        'user',
+    ]
+    # Selecting a user gives them access to the event, so limit to users the coordinator can view
+    fkFilterAllViewableFields = [
+        'user',
+    ]
 
 @admin.register(Event)
 class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -337,6 +352,10 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         if obj.status == 'published' and (obj.baseeventattendance_set.exists() or obj.invoice_set.exists()):
             readonly_fields = readonly_fields + ['status']
 
+        # Users who can only change the event as an event coordinator can't move it to another state or year
+        if not (request.user.is_superuser or checkStateAndCountryCoordinatorPermission(request, Event, obj, 'change')):
+            readonly_fields = list(readonly_fields) + ['state', 'year']
+
         return readonly_fields
 
     def registrationsLink(self, obj):
@@ -366,9 +385,11 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     competition_inlines = [
         AvailableDivisionInline,
         EventAvailableFileTypeInline,
+        EventCoordinatorInline,
     ]
     workshop_inlines = [
         AvailableDivisionInline,
+        EventCoordinatorInline,
     ]
     add_inlines = [ # Don't include available divisions here so the divisions will be filtered when shown
     ]
@@ -518,6 +539,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    eventPermissionsFilterLookup = 'eventcoordinator'
     countryFilterLookup = 'state__country'
     fieldFilteringModel = Event
     filterQuerysetOnSelected = True
@@ -626,6 +648,13 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         },
     }
 
+    # Selecting a mentor or school gives the coordinator view access to it
+    fkFilterAllViewableFields = [
+        'mentorUser',
+        'school',
+    ]
+
+
     @classmethod
     def fkObjectFilterFields(cls, request, obj):
         return {
@@ -644,6 +673,7 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         }
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    eventPermissionsFilterLookup = 'event__eventcoordinator'
     countryFilterLookup = 'event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'event__state'
