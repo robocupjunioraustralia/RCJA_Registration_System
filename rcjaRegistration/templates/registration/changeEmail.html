@@ -18,6 +18,9 @@
     </header>
 
     <div class="details-content left-aligned-text">
+        {% for message in messages %}
+            <div class="ui {% if message.tags == 'error' %}negative{% elif message.tags == 'warning' %}warning{% else %}positive{% endif %} message">{{ message }}</div>
+        {% endfor %}
         {% if form.errors %}
             <div class="ui negative message">
                 <p class="header">There were some errors in the information you entered. Please correct the following:</p>

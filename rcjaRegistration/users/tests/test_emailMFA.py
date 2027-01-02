@@ -5,11 +5,13 @@ from unittest.mock import patch
 
 from django.conf import settings
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.db import IntegrityError
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from common.baseTests import createStates
+from rcjaRegistration.sentryScrubber import SensitiveEventScrubber
 from regions.models import Country
 from regions.utils import SITE_DETAILS_DEFAULTS
 from users import mfa
@@ -58,11 +60,14 @@ class Base_Test_EmailMFA:
     def wrongCode(self):
         return '000000' if self.sentCode() != '000000' else '111111'
 
-    def verify(self, token=None, trustDevice=True):
+    def verify(self, token=None, trustDevice=True, **extra):
         data = {'token': token or self.sentCode()}
         if trustDevice:
             data['trustDevice'] = 'on'
-        return self.client.post(reverse('users:verifyLogin'), data)
+        return self.client.post(reverse('users:verifyLogin'), data, **extra)
+
+    def deviceCookie(self, response):
+        return next((name, value) for name, value in response.cookies.items() if name.startswith(mfa.DEVICE_COOKIE_PREFIX))
 
     def resend(self):
         return self.client.post(reverse('users:verifyLogin'), {'resend': ''}, follow=True)
@@ -102,11 +107,37 @@ class Test_Login(Base_Test_EmailMFA, TestCase):
         self.assertLoggedIn()
         self.user.refresh_from_db()
         self.assertTrue(self.user.emailVerified)
-        self.assertFalse(EmailVerificationCode.objects.exists())
+        # The record is kept for the send limit
+        self.assertEqual(EmailVerificationCode.objects.get().codeHash, '')
 
     def testExternalNextIgnored(self):
         self.login(next='https://evil.example.com/')
         self.assertEqual(self.verify().url, settings.LOGIN_REDIRECT_URL)
+
+    def testNextNotTreatedAsURLName(self):
+        for nextURL in ['foo', 'logout']:
+            with self.subTest(nextURL=nextURL):
+                self.login(next=nextURL)
+                self.assertEqual(self.verify().url, nextURL)
+                self.assertLoggedIn()
+                self.client.logout()
+
+    def testSessionKeyCycled(self):
+        session = self.client.session
+        session['existing'] = True
+        session.save()
+        keys = [self.client.session.session_key]
+
+        self.login()
+        keys.append(self.client.session.session_key)
+        self.verify()
+        keys.append(self.client.session.session_key)
+        self.assertEqual(len(set(keys)), 3)
+
+    def testVerifyWhenLoggedIn(self):
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        response = self.client.get(reverse('users:verifyLogin'))
+        self.assertRedirects(response, settings.LOGIN_REDIRECT_URL, fetch_redirect_response=False)
 
     def testWrongPasswordSendsNothing(self):
         self.assertEqual(self.login(password='wrong').status_code, 200)
@@ -132,6 +163,14 @@ class Test_Login(Base_Test_EmailMFA, TestCase):
         self.assertEqual(self.verify().status_code, 200)
         self.assertNotLoggedIn()
 
+    def testLastAttempt(self):
+        self.login()
+        for _ in range(settings.EMAIL_MFA_CODE_ATTEMPTS - 1):
+            self.verify(self.wrongCode())
+
+        self.verify()
+        self.assertLoggedIn()
+
     def testExpiredCode(self):
         self.login()
         EmailVerificationCode.objects.update(expires=timezone.now() - timedelta(seconds=1))
@@ -150,6 +189,14 @@ class Test_Login(Base_Test_EmailMFA, TestCase):
         other = self.createUser('other@user.com')
         self.assertFalse(mfa.checkCode(other, EmailVerificationCode.LOGIN, self.email, code))
         self.assertFalse(mfa.checkCode(self.user, EmailVerificationCode.EMAIL_CHANGE, self.email, code))
+
+    def testCodeOnlyValidForItsAddress(self):
+        self.login()
+        code = self.sentCode()
+        User.objects.filter(pk=self.user.pk).update(email='changed@user.com')
+
+        self.assertEqual(self.verify(code).status_code, 200)
+        self.assertNotLoggedIn()
 
     def testVerifyWithoutPendingLogin(self):
         response = self.client.get(reverse('users:verifyLogin'))
@@ -191,6 +238,12 @@ class Test_Login(Base_Test_EmailMFA, TestCase):
         self.assertEqual(response.url, settings.LOGIN_REDIRECT_URL)
         self.assertLoggedIn()
         self.assertEqual(len(mail.outbox), 0)
+
+    def testDisabledWhilePending(self):
+        self.login()
+        with self.settings(EMAIL_MFA_ENABLED=False):
+            self.assertRedirects(self.verify(), reverse('login'))
+        self.assertNotLoggedIn()
 
 class Test_SendLimits(Base_Test_EmailMFA, TestCase):
     def testCooldown(self):
@@ -235,6 +288,27 @@ class Test_SendLimits(Base_Test_EmailMFA, TestCase):
         self.resend()
         self.assertEqual(len(mail.outbox), settings.EMAIL_MFA_MAX_CODES_PER_DAY + 1)
 
+    def testLimitNotResetByLoggingIn(self):
+        self.login()
+        EmailVerificationCode.objects.update(sendCount=settings.EMAIL_MFA_MAX_CODES_PER_DAY)
+        self.verify()
+        self.assertLoggedIn()
+
+        self.client.logout()
+        self.assertCodeRequired(self.login())
+        self.assertContains(self.client.get(reverse('users:verifyLogin')), 'Too many codes have been requested')
+        self.assertEqual(len(mail.outbox), 1)
+
+    def testNoCooldownAfterCodeUsed(self):
+        self.login()
+        self.verify()
+        self.client.logout()
+
+        self.login()
+        self.assertEqual(len(mail.outbox), 2)
+        self.verify()
+        self.assertLoggedIn()
+
     def testSendFailureCanBeRetried(self):
         with patch('users.mfa.sendBrandedEmail', side_effect=OSError), self.assertLogs('users.mfa', 'ERROR'):
             response = self.login()
@@ -262,12 +336,26 @@ class Test_TrustedDevice(Base_Test_EmailMFA, TestCase):
         self.assertEqual(len(mail.outbox), 0)
 
     def testCookieAttributes(self):
-        self.login()
-        response = self.verify()
-        cookie = next(value for name, value in response.cookies.items() if name.startswith('trustedDevice_'))
+        self.login(secure=True)
+        _, cookie = self.deviceCookie(self.verify(secure=True))
         self.assertTrue(cookie['httponly'])
+        self.assertTrue(cookie['secure'])
         self.assertEqual(cookie['samesite'], 'Lax')
         self.assertEqual(cookie['max-age'], settings.EMAIL_MFA_TRUSTED_DEVICE_AGE)
+
+    def testCookieNotValidForOtherUser(self):
+        other = self.createUser('other@user.com', emailVerified=True)
+        self.login()
+        _, cookie = self.deviceCookie(self.verify())
+        self.logout()
+
+        self.client.cookies[mfa._deviceCookieName(other)] = cookie.value
+        self.assertCodeRequired(self.login('other@user.com'))
+
+    @override_settings(EMAIL_MFA_TRUSTED_DEVICE_AGE=7 * 86400)
+    def testLabelUsesSetting(self):
+        self.login()
+        self.assertContains(self.client.get(reverse('users:verifyLogin')), 'Trust this device for 7 days')
 
     def testNotTrustedByChoice(self):
         self.trustThisDevice(trustDevice=False)
@@ -301,8 +389,8 @@ class Test_TrustedDevice(Base_Test_EmailMFA, TestCase):
             self.assertCodeRequired(self.login())
 
 class Test_Signup(Base_Test_EmailMFA, TestCase):
-    def testSignupNeedsCode(self):
-        response = self.client.post(reverse('users:signup'), {
+    def signup(self):
+        return self.client.post(reverse('users:signup'), {
             'email': 'new@user.com',
             'password': PASSWORD,
             'passwordConfirm': PASSWORD,
@@ -312,6 +400,9 @@ class Test_Signup(Base_Test_EmailMFA, TestCase):
             'homeState': self.state1.id,
             'homeRegion': self.region2_state1.id,
         })
+
+    def testSignupNeedsCode(self):
+        response = self.signup()
         self.assertCodeRequired(response)
         user = User.objects.get(email='new@user.com')
         self.assertFalse(user.emailVerified)
@@ -319,6 +410,18 @@ class Test_Signup(Base_Test_EmailMFA, TestCase):
 
         self.assertRedirects(self.verify(), reverse('users:details'))
         self.assertLoggedIn(user)
+
+    def testSignupLogsOutCurrentUser(self):
+        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        self.assertCodeRequired(self.signup())
+        self.verify()
+        self.assertLoggedIn(User.objects.get(email='new@user.com'))
+
+    @override_settings(EMAIL_MFA_ENABLED=False)
+    def testDisabled(self):
+        self.assertRedirects(self.signup(), reverse('users:details'))
+        self.assertLoggedIn(User.objects.get(email='new@user.com'))
+        self.assertEqual(len(mail.outbox), 0)
 
 class Test_AdminLogin(Base_Test_EmailMFA, TestCase):
     url = '/admin/login/'
@@ -345,6 +448,14 @@ class Test_AdminLogin(Base_Test_EmailMFA, TestCase):
         self.client.force_login(self.superuser, backend='django.contrib.auth.backends.ModelBackend')
         response = self.client.get(f'{self.url}?next={self.url}')
         self.assertRedirects(response, '/admin/', fetch_redirect_response=False)
+
+    def testNextNotTreatedAsURLName(self):
+        self.client.force_login(self.superuser, backend='django.contrib.auth.backends.ModelBackend')
+        for nextURL in ['foo', 'logout']:
+            with self.subTest(nextURL=nextURL):
+                response = self.client.get(f'{self.url}?next={nextURL}')
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, nextURL)
 
     def testLoggedInNotStaffDenied(self):
         self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
@@ -390,6 +501,11 @@ class Test_PasswordReset(Base_Test_EmailMFA, TestCase):
         self.assertLoggedIn()
         self.user.refresh_from_db()
         self.assertTrue(self.user.emailVerified)
+
+    def testSendFailureNotRevealed(self):
+        with patch('users.forms.sendBrandedEmail', side_effect=OSError), self.assertLogs('users.forms', 'ERROR'):
+            response = self.client.post(reverse('password_reset'), {'email': self.email})
+        self.assertRedirects(response, reverse('password_reset_done'))
 
     @override_settings(ALLOWED_HOSTS=['*'])
     def testLinkUsesHomeCountryDomain(self):
@@ -549,14 +665,135 @@ class Test_ChangeEmail(Base_Test_EmailMFA, TestCase):
         self.assertRedirects(self.confirm(cancel=''), reverse('users:details'))
         self.assertRedirects(self.confirm(token=code), reverse('users:details'))
         self.assertEmail(self.email)
-        self.assertEqual(EmailVerificationCode.objects.get().sendCount, 1)
+        self.assertEqual(EmailVerificationCode.objects.get(purpose=EmailVerificationCode.EMAIL_CHANGE).sendCount, 1)
 
     def testDailyLimit(self):
         self.changeEmail()
         EmailVerificationCode.objects.update(sendCount=settings.EMAIL_MFA_MAX_CODES_PER_DAY)
+        self.endCooldown()
         response = self.changeEmail('another@user.com')
         self.assertContains(response, 'Too many verification codes')
         self.assertEmail(self.email)
+
+    def testLimitNotResetByConfirming(self):
+        self.changeEmail()
+        EmailVerificationCode.objects.update(sendCount=settings.EMAIL_MFA_MAX_CODES_PER_DAY)
+        self.confirm()
+        self.assertEmail(self.newEmail)
+
+        response = self.changeEmail('another@user.com')
+        self.assertContains(response, 'Too many verification codes')
+        self.assertEqual([message.to for message in mail.outbox], [[self.newEmail], [self.email]])
+
+    def testCooldownAppliesToOtherAddress(self):
+        self.changeEmail()
+        response = self.changeEmail('another@user.com')
+        self.assertContains(response, 'A verification code was sent recently')
+        self.assertEqual(len(mail.outbox), 1)
+
+        # The first request is unaffected
+        self.confirm()
+        self.assertEmail(self.newEmail)
+
+    def testCooldownAppliesAfterCancel(self):
+        self.changeEmail()
+        self.confirm(cancel='')
+        response = self.changeEmail()
+        self.assertContains(response, 'A verification code was sent recently')
+        self.assertEqual(len(mail.outbox), 1)
+
+    def testSameAddressWithinCooldownKeepsCode(self):
+        self.changeEmail()
+        self.assertRedirects(self.changeEmail(), reverse('users:confirmEmailChange'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.confirm()
+        self.assertEmail(self.newEmail)
+
+    def testResend(self):
+        self.changeEmail()
+        oldCode = self.sentCode()
+        response = self.client.post(reverse('users:confirmEmailChange'), {'resend': ''}, follow=True)
+        self.assertContains(response, 'A code was sent recently')
+        self.assertEqual(len(mail.outbox), 1)
+
+        self.endCooldown()
+        response = self.client.post(reverse('users:confirmEmailChange'), {'resend': ''}, follow=True)
+        self.assertContains(response, 'A new code has been sent')
+        self.assertEqual(mail.outbox[-1].to, [self.newEmail])
+
+        if oldCode != self.sentCode():
+            self.assertEqual(self.confirm(token=oldCode).status_code, 200)
+        self.confirm()
+        self.assertEmail(self.newEmail)
+
+    def testCodeForReplacedAddressRejected(self):
+        self.changeEmail('first@user.com')
+        firstCode = self.sentCode()
+        self.endCooldown()
+        self.changeEmail()
+
+        if firstCode != self.sentCode():
+            self.assertEqual(self.confirm(token=firstCode).status_code, 200)
+            self.assertEmail(self.email)
+        self.confirm()
+        self.assertEmail(self.newEmail)
+
+    def testRequestExpires(self):
+        self.changeEmail()
+        code = self.sentCode()
+        session = self.client.session
+        session[mfa.PENDING_EMAIL_CHANGE_SESSION_KEY]['created'] -= mfa.PENDING_EMAIL_CHANGE_LIFETIME.total_seconds() + 1
+        session.save()
+
+        response = self.client.post(reverse('users:confirmEmailChange'), {'token': code}, follow=True)
+        self.assertRedirects(response, reverse('users:changeEmail'))
+        self.assertContains(response, 'Your request to change your email has expired')
+        self.assertEmail(self.email)
+
+        # Can't be continued without entering the password again
+        self.assertRedirects(self.confirm(resend=''), reverse('users:details'))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def testOtherSessionCannotConfirm(self):
+        self.changeEmail()
+        otherClient = Client()
+        otherClient.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+
+        response = otherClient.post(reverse('users:confirmEmailChange'), {'token': self.sentCode()})
+        self.assertRedirects(response, reverse('users:details'))
+        self.assertEmail(self.email)
+
+    def testAddressTakenWhileSaving(self):
+        self.changeEmail()
+        with patch.object(User, 'save', side_effect=IntegrityError):
+            response = self.confirm()
+        self.assertContains(response, 'now used by another account')
+        self.assertEmail(self.email)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def testNoticeFailureDoesNotBlockChange(self):
+        self.changeEmail()
+        with patch('users.views.sendBrandedEmail', side_effect=OSError), self.assertLogs('users.views', 'ERROR'):
+            response = self.confirm()
+        self.assertRedirects(response, reverse('users:details'))
+        self.assertEmail(self.newEmail)
+
+    def testWrongPasswordsLockOut(self):
+        for _ in range(settings.AXES_FAILURE_LIMIT):
+            self.changeEmail(password='wrong')
+
+        self.assertEqual(self.changeEmail().status_code, 429)
+        self.assertEmail(self.email)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def testLoginRequired(self):
+        self.client.logout()
+        for name in ['users:changeEmail', 'users:confirmEmailChange']:
+            with self.subTest(name=name):
+                response = self.client.post(reverse(name), {'email': self.newEmail, 'currentPassword': PASSWORD, 'token': '123456'})
+                self.assertRedirects(response, f"{reverse('login')}?next={reverse(name)}", fetch_redirect_response=False)
+        self.assertEmail(self.email)
+        self.assertEqual(len(mail.outbox), 0)
 
     def testCaseOnlyChange(self):
         response = self.changeEmail('USER@user.com')
@@ -571,3 +808,25 @@ class Test_ChangeEmail(Base_Test_EmailMFA, TestCase):
         self.assertEmail(self.newEmail)
         self.assertFalse(self.user.emailVerified)
         self.assertEqual(len(mail.outbox), 0)
+
+    def testDisabledWhilePending(self):
+        self.changeEmail()
+        with self.settings(EMAIL_MFA_ENABLED=False):
+            self.assertRedirects(self.confirm(), reverse('users:details'))
+        self.assertEmail(self.email)
+
+class Test_ErrorReportScrubbing(Base_Test_EmailMFA, TestCase):
+    def testSensitiveValuesScrubbed(self):
+        cookieName = mfa._deviceCookieName(self.user)
+        event = {'request': {
+            'cookies': {cookieName: 'sensitive', 'sessionid': 'sensitive', 'other': 'kept'},
+            'data': {'currentPassword': 'sensitive', 'token': 'sensitive', 'email': 'kept'},
+        }}
+        SensitiveEventScrubber().scrub_event(event)
+
+        for section, names in [('cookies', [cookieName, 'sessionid']), ('data', ['currentPassword', 'token'])]:
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertNotEqual(event['request'][section][name], 'sensitive')
+        self.assertEqual(event['request']['cookies']['other'], 'kept')
+        self.assertEqual(event['request']['data']['email'], 'kept')

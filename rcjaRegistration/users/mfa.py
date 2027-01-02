@@ -23,7 +23,10 @@ logger = logging.getLogger(__name__)
 CODE_LENGTH = 6
 PENDING_LOGIN_SESSION_KEY = 'emailMFAPendingLogin'
 PENDING_LOGIN_LIFETIME = timedelta(minutes=30)
+PENDING_EMAIL_CHANGE_SESSION_KEY = 'emailMFAPendingEmailChange'
+PENDING_EMAIL_CHANGE_LIFETIME = timedelta(minutes=30)
 DEVICE_COOKIE_SALT = 'users.mfa.trustedDeviceCookie'
+DEVICE_COOKIE_PREFIX = 'trustedDevice_' # Scrubbed from error reports by rcjaRegistration/sentryScrubber.py
 
 # sendCode results
 SENT = 'sent'
@@ -59,8 +62,9 @@ def sendCode(user, purpose, email):
             record.windowStart = now
             record.sendCount = 0
 
+        # Applies to any address and to cancelled requests, so that neither can be used to send codes faster
         cooldown = timedelta(seconds=settings.EMAIL_MFA_RESEND_COOLDOWN)
-        if record.codeHash and record.email == email and record.sentAt and now - record.sentAt < cooldown:
+        if record.sentAt and now - record.sentAt < cooldown:
             return COOLDOWN
 
         if record.sendCount >= settings.EMAIL_MFA_MAX_CODES_PER_DAY:
@@ -107,8 +111,15 @@ def checkCode(user, purpose, email, token):
     if record is None or not constant_time_compare(record.codeHash, _hashCode(user, purpose, email, token)):
         return False
 
-    deleted, _ = codes.filter(codeHash=record.codeHash).delete()
-    return bool(deleted)
+    # The record is kept so that using a code doesn't reset the send limit. Clearing sentAt ends the cooldown
+    used = codes.filter(codeHash=record.codeHash).update(codeHash='', sentAt=None)
+    return bool(used)
+
+def hasOutstandingCode(user, purpose, email):
+    """
+    Returns True if a code has been sent to the address that hasn't been used or cancelled. It may have expired.
+    """
+    return EmailVerificationCode.objects.filter(user=user, purpose=purpose, email=email).exclude(codeHash='').exists()
 
 # *****Pending login*****
 
@@ -157,11 +168,43 @@ def completeLogin(request, user, pending):
     user.save(update_fields=['emailVerified'])
     login(request, user, backend=pending['backend'])
 
+# *****Pending email change*****
+
+def startPendingEmailChange(request, email):
+    """
+    Records that the user has passed the password check to change their email to the address.
+    Held in the session so that only the session that entered the password can confirm the change.
+    """
+    request.session[PENDING_EMAIL_CHANGE_SESSION_KEY] = {
+        'email': email,
+        'created': timezone.now().timestamp(),
+    }
+
+def getPendingEmailChange(request):
+    """
+    Returns the address the user is changing their email to, or None if there is no valid pending change.
+    """
+    pending = request.session.get(PENDING_EMAIL_CHANGE_SESSION_KEY)
+    if pending is None:
+        return None
+
+    expired = timezone.now().timestamp() - pending['created'] > PENDING_EMAIL_CHANGE_LIFETIME.total_seconds()
+
+    # The code is no longer outstanding if the change was cancelled or replaced by a request for another address
+    if expired or not hasOutstandingCode(request.user, EmailVerificationCode.EMAIL_CHANGE, pending['email']):
+        cancelPendingEmailChange(request)
+        return None
+
+    return pending['email']
+
+def cancelPendingEmailChange(request):
+    request.session.pop(PENDING_EMAIL_CHANGE_SESSION_KEY, None)
+
 # *****Trusted devices*****
 
 def _deviceCookieName(user):
     # A cookie per user so that more than one user can trust a shared computer
-    return f"trustedDevice_{_hash('trustedDeviceName', str(user.pk))[:16]}"
+    return f"{DEVICE_COOKIE_PREFIX}{_hash('trustedDeviceName', str(user.pk))[:16]}"
 
 def _deviceValue(user):
     # Includes the password hash and email so that changing either revokes trust

@@ -15,6 +15,7 @@ import environ
 import sys
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
+from rcjaRegistration.sentryScrubber import SensitiveEventScrubber
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -359,6 +360,7 @@ if SENTRY_DSN != 'SENTRY_DSN':
         enable_tracing=False,
         sample_rate=1.0,
         send_default_pii=True,
+        event_scrubber=SensitiveEventScrubber(),
         integrations=[
             DjangoIntegration(
                 transaction_style='url',

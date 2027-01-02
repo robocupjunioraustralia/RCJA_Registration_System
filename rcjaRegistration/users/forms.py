@@ -1,6 +1,7 @@
 from django.db import models
 from django.forms import ModelForm
 from django import forms
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.password_validation import validate_password
@@ -90,7 +91,12 @@ class VerifyCodeForm(forms.Form):
         max_length=20,
         widget=forms.TextInput(attrs={'placeholder': '6 digit code', 'autocomplete': 'one-time-code', 'inputmode': 'numeric', 'autofocus': True}),
     )
-    trustDevice = forms.BooleanField(label="Trust this device for 30 days (don't use on a shared computer)", required=False, initial=True)
+    trustDevice = forms.BooleanField(required=False, initial=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        days = settings.EMAIL_MFA_TRUSTED_DEVICE_AGE // 86400
+        self.fields['trustDevice'].label = f"Trust this device for {days} days (don't use on a shared computer)"
 
     def clean_token(self):
         return self.cleaned_data['token'].replace(' ', '')

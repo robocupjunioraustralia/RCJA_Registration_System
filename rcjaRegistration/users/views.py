@@ -2,7 +2,7 @@ from django.shortcuts import render, get_object_or_404,redirect
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponseRedirect
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView, PasswordResetView, PasswordResetConfirmView, redirect_to_login
 from .forms import ProfileForm, ChangeEmailForm, UserSignupForm, VerifyCodeForm, BrandedPasswordResetForm
@@ -225,7 +225,8 @@ def verifyLogin(request):
         if form.is_valid():
             if mfa.checkCode(user, EmailVerificationCode.LOGIN, user.email, form.cleaned_data['token']):
                 mfa.completeLogin(request, user, pending)
-                response = redirect(pending['next'])
+                # Not redirect(), which would treat a next value that isn't a path as the name of a url
+                response = HttpResponseRedirect(pending['next'])
                 if form.cleaned_data['trustDevice']:
                     mfa.setTrustedDevice(request, response, user)
                 return response
@@ -255,10 +256,15 @@ def changeEmail(request):
 
             # The email is not changed until the new address is verified
             result = mfa.sendCode(request.user, EmailVerificationCode.EMAIL_CHANGE, email)
-            if result != mfa.LIMIT_REACHED:
+            if result == mfa.LIMIT_REACHED:
+                form.add_error(None, 'Too many verification codes have been requested to change your email. Please try again tomorrow.')
+            elif result == mfa.COOLDOWN and not mfa.hasOutstandingCode(request.user, EmailVerificationCode.EMAIL_CHANGE, email):
+                # The recent code was for another address or was cancelled, so there is no code to enter
+                form.add_error(None, 'A verification code was sent recently. Please wait a minute before trying again.')
+            else:
+                mfa.startPendingEmailChange(request, email)
                 showSendResult(request, result)
                 return redirect('users:confirmEmailChange')
-            form.add_error(None, 'Too many verification codes have been requested to change your email. Please try again tomorrow.')
 
     return render(request, 'registration/changeEmail.html', {'form': form})
 
@@ -267,9 +273,16 @@ def changeEmail(request):
 @sensitive_post_parameters('token')
 @sensitive_variables('form')
 def confirmEmailChange(request):
-    codes = EmailVerificationCode.objects.filter(user=request.user, purpose=EmailVerificationCode.EMAIL_CHANGE)
-    pending = codes.exclude(codeHash='').first()
-    if pending is None or not settings.EMAIL_MFA_ENABLED:
+    if not settings.EMAIL_MFA_ENABLED:
+        return redirect('users:details')
+
+    # The change must be confirmed by the session that entered the password, within a limited time
+    requested = mfa.PENDING_EMAIL_CHANGE_SESSION_KEY in request.session
+    email = mfa.getPendingEmailChange(request)
+    if email is None:
+        if requested:
+            messages.error(request, 'Your request to change your email has expired. Please start again.')
+            return redirect('users:changeEmail')
         return redirect('users:details')
 
     form = VerifyCodeForm()
@@ -278,27 +291,29 @@ def confirmEmailChange(request):
     if request.method == 'POST':
         if 'cancel' in request.POST:
             # Keep the record so that cancelling doesn't reset the send limit
-            codes.update(codeHash='')
+            EmailVerificationCode.objects.filter(user=request.user, purpose=EmailVerificationCode.EMAIL_CHANGE).update(codeHash='')
+            mfa.cancelPendingEmailChange(request)
             return redirect('users:details')
 
         if 'resend' in request.POST:
-            showSendResult(request, mfa.sendCode(request.user, EmailVerificationCode.EMAIL_CHANGE, pending.email), resend=True)
+            showSendResult(request, mfa.sendCode(request.user, EmailVerificationCode.EMAIL_CHANGE, email), resend=True)
             return redirect('users:confirmEmailChange')
 
         form = VerifyCodeForm(request.POST)
         del form.fields['trustDevice']
         if form.is_valid():
-            if mfa.checkCode(request.user, EmailVerificationCode.EMAIL_CHANGE, pending.email, form.cleaned_data['token']):
-                return switchEmail(request, pending.email)
+            if mfa.checkCode(request.user, EmailVerificationCode.EMAIL_CHANGE, email, form.cleaned_data['token']):
+                return switchEmail(request, email)
 
             form.add_error('token', 'That code is incorrect or has expired. You can request a new code.')
 
-    return render(request, 'registration/verifyCode.html', {'form': form, 'email': pending.email, 'isEmailChange': True})
+    return render(request, 'registration/verifyCode.html', {'form': form, 'email': email, 'isEmailChange': True})
 
 def switchEmail(request, newEmail):
     user = request.user
     oldEmail = user.email
     trustedDevice = mfa.isTrustedDevice(request, user)
+    mfa.cancelPendingEmailChange(request)
 
     # Another account could have taken the address since the change was requested
     taken = User.objects.filter(email__iexact=newEmail).exclude(pk=user.pk).exists()
@@ -344,7 +359,8 @@ def adminLogin(request):
 
     if request.user.is_authenticated:
         if admin.site.has_permission(request):
-            return redirect(nextURL)
+            # Not redirect(), which would treat a next value that isn't a path as the name of a url
+            return HttpResponseRedirect(nextURL)
         # Redirecting to the main login would loop because it redirects logged in users
         raise PermissionDenied("You do not have permission to access the admin site")
 
