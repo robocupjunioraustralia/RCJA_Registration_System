@@ -1,15 +1,19 @@
-from regions.models import Country
+from regions.models import Country, State
+from django.db.models import Q
 from django.test import TestCase
 from unittest.mock import patch
-from common.baseTests import createStates, createUsers, createEvents, createCountry2
-from coordination.permissions import coordinatorFilterQueryset, selectedCountryFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels
-from coordination.permissions.utils import getObjectCountry
+from common.baseTests import createStates, createUsers, createSchools, createEvents, createCountry2
+from coordination.permissions import coordinatorFilterQueryset, selectedCountryFilterQueryset, selectedFilterQueryset, checkCoordinatorPermission, checkCoordinatorPermissionLevel, getFilteringPermissionLevels, getEventFilteringPermissionLevels, getEventCoordinatorPermissions, checkStateAndCountryCoordinatorPermission
+from coordination.permissions.utils import getObjectCountry, getEventCoordinatorScope, getConnectedFilter, filterByPK, isCountryWideObject, isConnected, checkStateAndCountryConnectedViewPermission, checkEventCoordinatorPermission
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ImproperlyConfigured
 
+import datetime
+
 from users.models import User
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
 from events.models import Division, Event, Year
+from teams.models import Team
 
 class RequestObj:
     def __init__(self):
@@ -74,6 +78,394 @@ class ModelTestLevelPermissionsNoViewCountryWide(ModelTestLevelPermissions):
 
 class ModelTestLevelPermissionsStateNoViewCountryWide(ModelTestLevelPermissionsState):
     stateCoordinatorViewCountryWide = False
+
+class ModelTestEventPermissions(BaseModelTest):
+    """The same permissions for state and event coordinators"""
+    @classmethod
+    def stateCoordinatorPermissions(cls, level):
+        return {'full': ['add', 'view', 'change', 'delete'], 'viewall': ['view']}.get(level, [])
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return cls.stateCoordinatorPermissions(level)
+
+class ModelTestEventScope(ModelTestEventPermissions):
+    eventCoordinatorScope = 'event'
+
+    def __init__(self, event):
+        super().__init__(event.state.country)
+        self.event = event
+
+    def getEvent(self):
+        return self.event
+
+    def getState(self):
+        return self.event.state
+
+class ModelTestStateScope(ModelTestEventPermissions):
+    eventCoordinatorScope = 'state'
+    stateCoordinatorViewCountryWide = True
+
+    def __init__(self, country, state):
+        super().__init__(country)
+        self.state = state
+
+    def getState(self):
+        return self.state
+
+class ModelTestStateScopeNoViewCountryWide(ModelTestStateScope):
+    stateCoordinatorViewCountryWide = False
+
+class ModelTestConnectedScope(ModelTestEventPermissions):
+    eventCoordinatorScope = 'connected'
+    connectedEventLookup = 'baseeventattendance__event'
+
+class ModelTestNoEventPermissions(BaseModelTest):
+    pass
+
+def connectedSetUp(self):
+    """mentor4 from state 2 is the object under test, enterEvent connects them to an event"""
+    createStates(self)
+    createUsers(self)
+    createSchools(self)
+    createEvents(self)
+    self.visitor = self.user_state2_school3_mentor4
+
+def enterEvent(self, event, year=None):
+    event.year = year or datetime.date.today().year
+    Event.objects.filter(pk=event.pk).update(year=event.year)
+    Team.objects.create(event=event, division=self.division3, mentorUser=self.visitor, school=self.school3_state2, name=f'Team {event.pk}')
+
+def appointEventCoordinator(user, event, permissionLevel='full'):
+    return EventCoordinator.objects.create(user=user, event=event, permissionLevel=permissionLevel, position='Text')
+
+class Test_getEventCoordinatorScope(TestCase):
+    def testNoDeclaration(self):
+        self.assertIsNone(getEventCoordinatorScope(ModelTestNoEventPermissions))
+
+    def testValidScopes(self):
+        for model, scope in [(ModelTestEventScope, 'event'), (ModelTestStateScope, 'state'), (ModelTestConnectedScope, 'connected')]:
+            with self.subTest(scope=scope):
+                self.assertEqual(getEventCoordinatorScope(model), scope)
+
+    def testMissingScope(self):
+        self.assertRaises(ImproperlyConfigured, getEventCoordinatorScope, ModelTestEventPermissions)
+
+    def testInvalidScope(self):
+        with patch.object(ModelTestEventScope, 'eventCoordinatorScope', 'other'):
+            self.assertRaises(ImproperlyConfigured, getEventCoordinatorScope, ModelTestEventScope)
+
+    def testConnectedScopeWithoutLookup(self):
+        with patch.object(ModelTestStateScope, 'eventCoordinatorScope', 'connected'):
+            self.assertRaises(ImproperlyConfigured, getEventCoordinatorScope, ModelTestStateScope)
+
+class Test_getEventCoordinatorPermissions(TestCase):
+    def testNoDeclaration(self):
+        self.assertEqual(getEventCoordinatorPermissions(ModelTestNoEventPermissions, 'full'), [])
+
+    def testEventScopeAllPermissions(self):
+        self.assertEqual(getEventCoordinatorPermissions(ModelTestEventScope, 'full'), ['add', 'view', 'change', 'delete'])
+
+    def testOtherScopesViewOnly(self):
+        for model in [ModelTestStateScope, ModelTestConnectedScope]:
+            with self.subTest(model=model.__name__):
+                self.assertEqual(getEventCoordinatorPermissions(model, 'full'), ['view'])
+
+    def testLevelWithoutPermissions(self):
+        self.assertEqual(getEventCoordinatorPermissions(ModelTestEventScope, 'other'), [])
+
+class Test_getEventFilteringPermissionLevels(TestCase):
+    def testLevelsWithAnyPermission(self):
+        self.assertEqual(getEventFilteringPermissionLevels(ModelTestEventScope, ['view']), ['viewall', 'full'])
+        self.assertEqual(getEventFilteringPermissionLevels(ModelTestEventScope, ['add', 'change']), ['full'])
+
+    def testLimitedByScope(self):
+        self.assertEqual(getEventFilteringPermissionLevels(ModelTestStateScope, ['change']), [])
+
+    def testNoDeclaration(self):
+        self.assertEqual(getEventFilteringPermissionLevels(ModelTestNoEventPermissions, ['view']), [])
+
+class Test_getConnectedFilter(TestCase):
+    def testConditionsUseLookupAndOnlyRecentEvents(self):
+        expected = Q(lookup__state=1, lookup__year__gte=datetime.date.today().year - 1)
+
+        self.assertEqual(getConnectedFilter('lookup', state=1), expected)
+
+class Test_filterByPK(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        createStates(cls)
+        createUsers(cls)
+
+    # State 1 and state 2 both have two coordinators
+    condition = Q(coordinator__permissionLevel__in=['full', 'viewall'])
+
+    def testNoDuplicates(self):
+        qs = filterByPK(State.objects.all(), self.condition)
+
+        self.assertQuerySetEqual(qs, [self.state1, self.state2], ordered=False)
+
+    def testExistingFiltersKept(self):
+        qs = filterByPK(State.objects.filter(pk=self.state1.pk), self.condition)
+
+        self.assertQuerySetEqual(qs, [self.state1])
+
+class Test_isCountryWideObject(TestCase):
+    def testModelWithoutState(self):
+        self.assertTrue(isCountryWideObject(ModelTestCountryWide, ModelTestCountryWide(None)))
+        self.assertTrue(isCountryWideObject(ModelTestCountryWide, None))
+
+    def testBlankState(self):
+        self.assertTrue(isCountryWideObject(ModelTestStateScope, ModelTestStateScope(None, None)))
+
+    def testHasState(self):
+        self.assertFalse(isCountryWideObject(ModelTestStateScope, ModelTestStateScope(None, 'state')))
+        self.assertFalse(isCountryWideObject(ModelTestStateScope, None))
+
+class Test_isConnected(TestCase):
+    def setUp(self):
+        connectedSetUp(self)
+
+    def testNoLookup(self):
+        self.assertFalse(isConnected(ModelTestCountryWide(None)))
+
+    def testUnsavedObject(self):
+        self.assertFalse(isConnected(User()))
+
+    def testRecentEvents(self):
+        for yearsAgo, expected in [(0, True), (1, True), (2, False)]:
+            with self.subTest(yearsAgo=yearsAgo):
+                Team.objects.all().delete()
+                enterEvent(self, self.state1_openCompetition, datetime.date.today().year - yearsAgo)
+
+                self.assertEqual(isConnected(self.visitor, pk=self.state1_openCompetition.pk), expected)
+
+    def testConditionsApplyToSameRegistration(self):
+        enterEvent(self, self.state1_openCompetition, datetime.date.today().year - 2)
+        enterEvent(self, self.state2_openCompetition)
+
+        # The state 1 event is too old, and the recent event isn't in state 1
+        self.assertFalse(isConnected(self.visitor, state=self.state1))
+        self.assertTrue(isConnected(self.visitor, state=self.state2))
+
+class Test_checkStateAndCountryConnectedViewPermission(TestCase):
+    def setUp(self):
+        connectedSetUp(self)
+        enterEvent(self, self.state1_openCompetition)
+        self.request = RequestObj()
+        self.request.user = self.user_state1_fullcoordinator
+
+    def check(self, permission='view', model=ModelTestConnectedScope, obj=None):
+        return checkStateAndCountryConnectedViewPermission(self.request, model, obj or self.visitor, permission)
+
+    def testStateCoordinatorOfEventState(self):
+        self.assertTrue(self.check())
+
+    def testStateCoordinatorOfOtherState(self):
+        self.request.user = self.user_state2_fullcoordinator
+
+        self.assertFalse(self.check())
+
+    def testOnlyView(self):
+        self.assertFalse(self.check('change'))
+
+    def testNoneObj(self):
+        self.assertFalse(checkStateAndCountryConnectedViewPermission(self.request, ModelTestConnectedScope, None, 'view'))
+
+    def testModelWithoutLookup(self):
+        self.assertFalse(self.check(model=ModelTestStateScope))
+
+    def testLevelWithoutView(self):
+        self.coord_state1_fullcoordinator.permissionLevel = 'schoolmanager'
+        self.coord_state1_fullcoordinator.save()
+
+        self.assertFalse(self.check())
+
+    def testCountryWideCoordinator(self):
+        self.coord_state2_fullcoordinator.state = None
+        self.coord_state2_fullcoordinator.save()
+        self.request.user = self.user_state2_fullcoordinator
+
+        self.assertTrue(self.check())
+
+        # countryWideCoordinatorPermissions is used instead of stateCoordinatorPermissions if defined
+        with patch.object(ModelTestConnectedScope, 'countryWideCoordinatorPermissions', lambda level: [], create=True):
+            self.assertFalse(self.check())
+
+class Test_checkEventCoordinatorPermission(TestCase):
+    def setUp(self):
+        connectedSetUp(self)
+        createCountry2(self)
+        self.country1 = self.state1.country
+        self.request = RequestObj()
+        self.request.user = self.user_notstaff
+        appointEventCoordinator(self.user_notstaff, self.state1_openCompetition)
+
+    def check(self, obj, permission='view', model=None):
+        return checkEventCoordinatorPermission(self.request, model or type(obj), obj, permission)
+
+    def testNoDeclaration(self):
+        self.assertFalse(self.check(ModelTestNoEventPermissions(self.country1)))
+
+    def testNotEventCoordinator(self):
+        self.request.user = self.user_state1_fullcoordinator
+
+        self.assertFalse(self.check(None, model=ModelTestEventScope))
+
+    def testLevelWithoutPermission(self):
+        EventCoordinator.objects.update(permissionLevel='viewall')
+
+        self.assertFalse(self.check(None, 'change', ModelTestEventScope))
+        self.assertTrue(self.check(None, 'view', ModelTestEventScope))
+
+    def testEventScope(self):
+        self.assertTrue(self.check(ModelTestEventScope(self.state1_openCompetition), 'change'))
+        self.assertFalse(self.check(ModelTestEventScope(self.state1_openWorkshop)))
+
+    def testEventScopeObjWithoutEvent(self):
+        self.assertFalse(self.check(ModelTestStateScope(self.country1, self.state1), model=ModelTestEventScope))
+
+    def testStateScope(self):
+        self.assertTrue(self.check(ModelTestStateScope(self.country1, self.state1)))
+        self.assertFalse(self.check(ModelTestStateScope(self.country1, self.state1), 'change'))
+        self.assertFalse(self.check(ModelTestStateScope(self.country1, self.state2)))
+        self.assertFalse(self.check(ModelTestStateScope(self.country2, self.country2_state1)))
+
+    def testStateScopeCountryWideObj(self):
+        self.assertTrue(self.check(ModelTestStateScope(self.country1, None)))
+        self.assertFalse(self.check(ModelTestStateScope(self.country2, None)))
+        self.assertFalse(self.check(ModelTestStateScopeNoViewCountryWide(self.country1, None)))
+
+    def testConnectedScope(self):
+        self.assertFalse(self.check(self.visitor, model=ModelTestConnectedScope))
+
+        enterEvent(self, self.state1_openCompetition)
+
+        self.assertTrue(self.check(self.visitor, model=ModelTestConnectedScope))
+        self.assertFalse(self.check(self.visitor, 'change', ModelTestConnectedScope))
+
+class Test_checkStateAndCountryCoordinatorPermission(TestCase):
+    def setUp(self):
+        multiCountrySetUp(self)
+        self.request.user = self.user_state1_fullcoordinator
+
+    def check(self, obj, permission, model=ModelTestStateScope):
+        return checkStateAndCountryCoordinatorPermission(self.request, model, obj, permission)
+
+    def testStateCoordinator(self):
+        self.assertTrue(self.check(ModelTestStateScope(self.country1, self.state1), 'change'))
+        self.assertFalse(self.check(ModelTestStateScope(self.country1, self.state2), 'view'))
+        self.assertTrue(self.check(None, 'change'))
+
+    def testStateCoordinatorCountryWideObj(self):
+        self.assertTrue(self.check(ModelTestStateScope(self.country1, None), 'view'))
+        self.assertFalse(self.check(ModelTestStateScope(self.country1, None), 'change'))
+        self.assertFalse(self.check(ModelTestStateScope(self.country2, None), 'view'))
+        self.assertFalse(self.check(ModelTestStateScopeNoViewCountryWide(self.country1, None), 'view', ModelTestStateScopeNoViewCountryWide))
+
+    def testCountryWideCoordinator(self):
+        self.request.user = self.user_countryWideCoordinator
+
+        self.assertTrue(self.check(ModelTestStateScope(self.country1, None), 'change'))
+        self.assertFalse(self.check(ModelTestStateScope(self.country2, None), 'change'))
+
+        with patch.object(ModelTestStateScope, 'countryWideCoordinatorPermissions', lambda level: ['view'], create=True):
+            self.assertFalse(self.check(ModelTestStateScope(self.country1, self.state1), 'change'))
+
+class Test_checkCoordinatorPermission_eventCoordinator(TestCase):
+    """How the grants from each type of coordinator combine"""
+    def setUp(self):
+        connectedSetUp(self)
+        self.request = RequestObj()
+
+        # Test models don't have Django permissions
+        patcher = patch('django.contrib.auth.models.PermissionsMixin.has_perm', return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def check(self, obj, permission, model=None):
+        return checkCoordinatorPermission(self.request, model or type(obj), obj, permission)
+
+    def testStateAndEventCoordinatorGrantsCombine(self):
+        appointEventCoordinator(self.user_state1_viewcoordinator, self.state2_openCompetition)
+        self.request.user = self.user_state1_viewcoordinator
+
+        self.assertTrue(self.check(ModelTestEventScope(self.state2_openCompetition), 'change'))
+        # Event coordinator access doesn't extend the state view coordinator's access to state 1
+        self.assertFalse(self.check(ModelTestEventScope(self.state1_openCompetition), 'change'))
+        self.assertTrue(self.check(ModelTestEventScope(self.state1_openCompetition), 'view'))
+
+    def testConnectedObjectViewOnly(self):
+        enterEvent(self, self.state1_openCompetition)
+        self.request.user = self.user_state1_fullcoordinator
+
+        self.assertTrue(self.check(self.visitor, 'view', ModelTestConnectedScope))
+        # ModelTestConnectedScope has no getState so the visitor is treated as country-wide, which is view only
+        self.assertFalse(self.check(self.visitor, 'change', ModelTestConnectedScope))
+
+class Test_coordinatorFilterQueryset_eventCoordinator(TestCase):
+    def setUp(self):
+        connectedSetUp(self)
+        appointEventCoordinator(self.user_notstaff, self.state1_openCompetition)
+
+    def filterEvents(self, eventPermissionLevels):
+        return coordinatorFilterQueryset(Event.objects.all(), self.user_notstaff, [], [], 'state__coordinator', False, 'state__country', eventPermissionLevels, 'eventcoordinator')
+
+    def filterDivisions(self):
+        return coordinatorFilterQueryset(Division.objects.all(), self.user_notstaff, [], [], 'state__coordinator', 'state', 'country', ['full'], 'state__event__eventcoordinator')
+
+    def filterUsers(self, includeConnected):
+        return coordinatorFilterQueryset(User.objects.all(), self.user_notstaff, [], [], 'homeState__coordinator', False, 'homeCountry', ['full'], False, includeConnected)
+
+    def testEventScope(self):
+        self.assertQuerySetEqual(self.filterEvents(['full']), [self.state1_openCompetition])
+
+    def testEventScopeLevelNotIncluded(self):
+        self.assertFalse(self.filterEvents(['viewall']).exists())
+
+    def testStateScope(self):
+        # Two events in the same state, which must not duplicate results
+        appointEventCoordinator(self.user_notstaff, self.state1_openWorkshop)
+
+        self.assertQuerySetEqual(self.filterDivisions(), [self.division1_state1, self.division3, self.division4, self.division5], ordered=False)
+
+    def testStateScopeNoViewCountryWide(self):
+        with patch.object(Division, 'stateCoordinatorViewCountryWide', False):
+            self.assertQuerySetEqual(self.filterDivisions(), [self.division1_state1])
+
+    def testConnectedScope(self):
+        enterEvent(self, self.state1_openCompetition)
+
+        self.assertQuerySetEqual(self.filterUsers(includeConnected=True), [self.visitor])
+        self.assertFalse(self.filterUsers(includeConnected=False).exists())
+
+class Test_coordinatorFilterQueryset_connected(TestCase):
+    def setUp(self):
+        connectedSetUp(self)
+
+    def visitorIncluded(self, user, includeConnected=True):
+        qs = coordinatorFilterQueryset(User.objects.all(), user, ['full'], ['full'], 'homeState__coordinator', False, 'homeCountry', includeConnected=includeConnected)
+        return self.visitor in qs
+
+    def testStateCoordinator(self):
+        enterEvent(self, self.state1_openCompetition)
+
+        self.assertTrue(self.visitorIncluded(self.user_state1_fullcoordinator))
+        self.assertFalse(self.visitorIncluded(self.user_state1_fullcoordinator, includeConnected=False))
+
+    def testStateCoordinatorEventInOtherState(self):
+        enterEvent(self, self.state2_openCompetition)
+
+        self.assertFalse(self.visitorIncluded(self.user_state1_fullcoordinator))
+
+    def testCountryWideCoordinatorOtherCountry(self):
+        createCountry2(self)
+
+        self.assertFalse(self.visitorIncluded(self.user_country2_countrywidecoordinator))
+
+        enterEvent(self, self.country2_state1_openCompetition)
+
+        self.assertTrue(self.visitorIncluded(self.user_country2_countrywidecoordinator))
 
 class Test_getObjectCountry(TestCase):
     def testRaisesImproperlyConfiguredWhenObjectHasNoGetCountry(self):
