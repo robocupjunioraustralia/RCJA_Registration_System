@@ -1,11 +1,11 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, Base_Admin_Test, POST_VALIDATION_FAILURE, GET_DENIED_ALL, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, Base_Admin_Test, createEvents, POST_VALIDATION_FAILURE, GET_DENIED_ALL, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
 
 from regions.models import State
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
 
 # Coordinator
 
@@ -150,3 +150,169 @@ class Test_Coordinator_ViewCoordinator(Coordinator_Base, Base_Admin_Test, TestCa
     def setUp(self):
         super().setUp()
         self.client.login(request=HttpRequest(), username=self.email_user_state1_viewcoordinator, password=self.password)
+
+# EventCoordinator
+
+class EventCoordinator_Base:
+    modelName = 'Event coordinator'
+    modelURLName = 'coordination_eventcoordinator'
+    state1Obj = 'eventcoordinator_state1'
+    state2Obj = 'eventcoordinator_state2'
+    country2Obj = 'eventcoordinator_country2'
+    country2AddPayload = {
+        'event': 'country2_state1_openCompetition',
+    }
+    validPayload = {
+        'user': 0,
+        'event': 0,
+        'permissionLevel': 'full',
+        'position': 'Position',
+    }
+
+    @classmethod
+    def additionalSetup(cls):
+        createEvents(cls)
+        cls.eventcoordinator_state1 = EventCoordinator.objects.create(
+            user=cls.user_state1_school1_mentor1,
+            event=cls.state1_openCompetition,
+            permissionLevel='full',
+            position='Position',
+        )
+        cls.eventcoordinator_state2 = EventCoordinator.objects.create(
+            user=cls.user_state2_school3_mentor4,
+            event=cls.state2_openCompetition,
+            permissionLevel='full',
+            position='Position',
+        )
+        cls.eventcoordinator_country2 = EventCoordinator.objects.create(
+            user=cls.user_country2_state1_school1_mentor1,
+            event=cls.country2_state1_openCompetition,
+            permissionLevel='full',
+            position='Position',
+        )
+
+    @classmethod
+    def updatePayload(cls):
+        cls.validPayload['user'] = cls.user_state1_school1_mentor2.id
+        cls.validPayload['event'] = cls.state1_openCompetition.id
+
+class EventCoordinator_Coordinators_Base(EventCoordinator_Base):
+    expectedListItems = 1
+    expectedStrings = [
+        'State 1 Open Competition',
+    ]
+    expectedMissingStrings = [
+        'State 2 Open Competition',
+        'NZ Open Competition',
+    ]
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+    ]
+
+class Test_EventCoordinator_NotStaff(EventCoordinator_Base, Base_Test_NotStaff, TestCase):
+    pass
+
+class Test_EventCoordinator_SuperUser(EventCoordinator_Base, Base_Test_SuperUser, TestCase):
+    expectedListItems = 3
+    expectedStrings = [
+        'State 1 Open Competition',
+        'State 2 Open Competition',
+    ]
+    expectedMissingStrings = []
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+    ]
+
+class Test_EventCoordinator_FullCoordinator(EventCoordinator_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
+    def postEventCoordinator(self, user, existing=None, permissionLevel='full'):
+        if existing:
+            url = reverse(f'admin:{self.modelURLName}_change', args=(existing.pk,))
+        else:
+            url = reverse(f'admin:{self.modelURLName}_add')
+        payload = dict(self.validPayload, user=user.pk, permissionLevel=permissionLevel)
+        return self.client.post(url, data=payload)
+
+    def assertEventCoordinatorSaved(self, response, user, existing=None, permissionLevel='full'):
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        coordinator = EventCoordinator.objects.get(pk=existing.pk) if existing else EventCoordinator.objects.latest('pk')
+        self.assertEqual(
+            (coordinator.event, coordinator.user, coordinator.permissionLevel),
+            (self.state1_openCompetition, user, permissionLevel),
+        )
+
+    def assertEventCoordinatorUserRejected(self, response):
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertEqual(response.context['adminform'].form.errors['user'], ['Select a valid choice. That choice is not one of the available choices.'])
+
+    def testPostAddEventCoordinatorOwnStateUser(self):
+        response = self.postEventCoordinator(self.user_state1_school1_mentor2)
+
+        self.assertEventCoordinatorSaved(response, self.user_state1_school1_mentor2)
+
+    def testPostAddEventCoordinatorOtherStateUser(self):
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4)
+
+        self.assertEventCoordinatorUserRejected(response)
+        self.assertFalse(EventCoordinator.objects.filter(event=self.state1_openCompetition, user=self.user_state2_school3_mentor4).exists())
+
+    def testPostChangeEventCoordinatorOwnStateUser(self):
+        existing = self.eventcoordinator_state1
+
+        response = self.postEventCoordinator(self.user_state1_school1_mentor2, existing)
+
+        self.assertEventCoordinatorSaved(response, self.user_state1_school1_mentor2, existing)
+
+    def testPostChangeEventCoordinatorOtherStateUser(self):
+        existing = self.eventcoordinator_state1
+
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4, existing)
+
+        self.assertEventCoordinatorUserRejected(response)
+        existing.refresh_from_db()
+        self.assertEqual(existing.user, self.user_state1_school1_mentor1)
+
+    def testPostChangeEventCoordinatorKeepsExistingOtherStateUser(self):
+        existing = self.eventcoordinator_state1
+        existing.user = self.user_state2_school3_mentor4
+        existing.save()
+
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4, existing, permissionLevel='viewall')
+
+        self.assertEventCoordinatorSaved(response, self.user_state2_school3_mentor4, existing, permissionLevel='viewall')
+
+    def testPostAddUnviewableEvent(self):
+        payload = dict(self.validPayload, event=self.state2_openCompetition.id)
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        self.assertIn('Select a valid choice. That choice is not one of the available choices.', response.context['adminform'].form.errors.get('event', []))
+
+class Test_EventCoordinator_EventManager(Test_EventCoordinator_FullCoordinator):
+    permissionLevel = 'eventmanager'
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.coord_state1_fullcoordinator.permissionLevel = cls.permissionLevel
+        cls.coord_state1_fullcoordinator.save()
+
+class Test_EventCoordinator_CountryWideFullCoordinator(EventCoordinator_Coordinators_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    expectedListItems = 2
+    expectedStrings = [
+        'State 1 Open Competition',
+        'State 2 Open Competition',
+    ]
+    expectedMissingStrings = [
+        'NZ Open Competition',
+    ]
+
+class Test_EventCoordinator_EventFullCoordinator(EventCoordinatorNoAccessMixin, EventCoordinator_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_EventCoordinator_EventViewCoordinator(EventCoordinatorNoAccessMixin, EventCoordinator_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
+
+class Test_EventCoordinator_ViewCoordinator(EventCoordinator_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
+    pass

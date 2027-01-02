@@ -6,7 +6,8 @@ from django.test import Client
 from django.http import HttpRequest
 from django.core.exceptions import ValidationError
 
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
+from events.models import Event, Year
 from users.models import User
 from regions.models import State, Region
 
@@ -81,3 +82,34 @@ class TestCoordinatorClean(TestCase):
         otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
         coordinator = Coordinator(country=self.state1.country, state=otherState, user=self.user1, permissionLevel='viewall', position='Test')
         self.assertRaises(ValidationError, coordinator.full_clean)
+
+class TestEventCoordinatorMethods(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    emailsuper = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+        Year.objects.create(country=self.state1.country, year=2024, displayEventsOnWebsite=True)
+        self.event1 = Event.objects.create(year=2024, state=self.state1, name='Victoria Competition', eventType='competition', status='published', directEnquiriesTo=self.usersuper)
+        self.coord1 = EventCoordinator.objects.create(user=self.user1, event=self.event1, permissionLevel='full', position='Thing')
+        self.user1.first_name = 'First'
+        self.user1.last_name = 'Last'
+        self.user1.save()
+
+    def testGetState(self):
+        self.assertEqual(self.coord1.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.coord1.getCountry(), self.state1.country)
+
+    def testUserName(self):
+        self.assertEqual(self.coord1.userName(), 'First Last')
+
+    def testUserEmail(self):
+        self.assertEqual(self.coord1.userEmail(), self.email1)
+
+    def testString(self):
+        self.assertEqual(str(self.coord1), f'First Last: Victoria Competition 2024 (VIC) - Full')
