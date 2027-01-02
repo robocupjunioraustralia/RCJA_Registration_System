@@ -5,7 +5,7 @@ from django.utils.safestring import mark_safe
 
 import bleach
 
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, eventScopeEditPermissions
 from events.models import eventCoordinatorEditPermissions
 from regions.models import PARTICIPANT_DEED_BLEACH_TAGS
 
@@ -94,6 +94,20 @@ class ParticipationDeed(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.originalEvent.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.originalEvent.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.originalEvent
 
     # *****Save & Delete Methods*****
 

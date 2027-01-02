@@ -1,13 +1,14 @@
 from django.contrib import admin
 from django.db.models import F, Q
 from common.adminMixins import ExportCSVMixin, DifferentAddFieldsMixin, FKActionsRemove
-from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermission
-from coordination.models import Coordinator
+from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermission, checkStateAndCountryCoordinatorPermission
+from coordination.models import Coordinator, EventCoordinator
 from django.contrib import messages
 from django import forms
 from django.forms import TextInput, Textarea
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.fields import BLANK_CHOICE_DASH
 from common.filters import FilteredRelatedOnlyFieldListFilter
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -20,13 +21,24 @@ from teams.models import Team
 from workshops.models import WorkshopAttendee
 from invoices.models import Invoice
 
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, StateAdmin
 
 # Register your models here.
 
 @admin.register(DivisionCategory)
 class DivisionCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    list_display = [
+        '__str__',
+        'country',
+    ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 class DivisionActiveFilter(admin.SimpleListFilter):
     title = _('Active')
@@ -60,6 +72,7 @@ class DivisionActiveFilter(admin.SimpleListFilter):
 class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         'name',
+        'country',
         'state',
         'category',
         'description',
@@ -92,6 +105,7 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
     ]
     fields = [
         'name',
+        'country',
         'category',
         'state',
         'description',
@@ -105,10 +119,15 @@ class DivisionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportC
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    eventPermissionsFilterLookup = 'state__event__eventcoordinator'
+    countryFilterLookup = 'country'
+    countryWidePermissionsFilterLookup = 'state'
 
 @admin.register(Venue)
 class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -159,13 +178,31 @@ class VenueAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVM
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
+    eventPermissionsFilterLookup = 'state__event__eventcoordinator'
+    countryFilterLookup = 'state__country'
 
 @admin.register(Year)
-class YearAdmin(AdminPermissions, admin.ModelAdmin):
+class YearAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     list_display = [
         '__str__',
+        'country',
         'displayEventsOnWebsite',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        if obj and Event.objects.filter(state__country=obj.country, year=obj.year).exists():
+            form.base_fields['country'].disabled = True
+            form.base_fields['year'].disabled = True
+        return form
 
 class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
     model = AvailableDivision
@@ -184,9 +221,22 @@ class AvailableDivisionInline(FKActionsRemove, InlineAdminPermissions, admin.Tab
     def fkObjectFilterFields(cls, request, obj):
         return {
             'division': {
-                'queryset': Division.objects.filter(Q(state=obj.state) | Q(state=None)) if obj is not None else Division.objects.none(), # Inline not displayed on create so user will never see fallback to None
+                'queryset': Division.objects.filter(Q(state=obj.state) | Q(state=None), country=obj.state.country) if obj is not None else Division.objects.none(), # Inline not displayed on create so user will never see fallback to None
             },
         }
+
+class EventCoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularInline):
+    model = EventCoordinator
+    extra = 0
+    verbose_name = "Event coordinator"
+    verbose_name_plural = "Event coordinators"
+    autocomplete_fields = [
+        'user',
+    ]
+    # Selecting a user gives them access to the event, so limit to users the coordinator can view
+    fkFilterAllViewableFields = [
+        'user',
+    ]
 
 @admin.register(Event)
 class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -197,7 +247,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'startDate',
         'registrationsCloseDate',
         'directEnquiriesToName',
@@ -208,7 +258,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     competition_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -221,7 +271,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
             'fields': ('maxMembersPerTeam', 'event_maxRegistrationsPerSchool', 'event_maxRegistrationsForEvent',)
         }),
         ('Billing settings', {
-            'fields': ('entryFeeIncludesGST', 'competition_billingType', 'competition_defaultEntryFee', ('competition_specialRateNumber', 'competition_specialRateFee'), 'paymentDueDate', 'eventSurchargeAmount')
+            'fields': ('entryFeeIncludesGST', 'competition_billingType', 'competition_defaultEntryFee', ('competition_specialRateNumber', 'competition_specialRateFee'), 'paymentDueDate', 'eventSurchargeAmount', ('currencyCode', 'currencySymbol', 'taxPercentage', 'taxName'))
         }),
         ('Details', {
             'fields': ('directEnquiriesTo', 'venue', 'eventDetails', 'additionalInvoiceMessage')
@@ -234,7 +284,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     workshop_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
+            'fields': ('year', ('state', 'countryWide'), 'name', 'eventType', 'status', 'registrationsLink', 'electronicParticipationDeedsEnabled', 'participationDeedsLink')
         }),
         ('Display image', {
             'description': "This is the image that is displayed for this event. Will use the first of event image, venue image, state image, default image.",
@@ -247,7 +297,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
             'fields': ('event_maxRegistrationsPerSchool', 'event_maxRegistrationsForEvent',)
         }),
         ('Billing settings', {
-            'fields': ('entryFeeIncludesGST', 'workshopTeacherEntryFee', 'workshopStudentEntryFee', 'paymentDueDate', 'eventSurchargeAmount')
+            'fields': ('entryFeeIncludesGST', 'workshopTeacherEntryFee', 'workshopStudentEntryFee', 'paymentDueDate', 'eventSurchargeAmount', ('currencyCode', 'currencySymbol', 'taxPercentage', 'taxName'))
         }),
         ('Details', {
             'fields': ('directEnquiriesTo', 'venue', 'eventDetails', 'additionalInvoiceMessage')
@@ -256,7 +306,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     add_fieldsets = [
         (None, {
             'description': "You do not need to place the year or state name in the event name as these are automatically added.",
-            'fields': ('year', ('state', 'globalEvent'), 'name')
+            'fields': ('year', ('state', 'countryWide'), 'name')
         }),
         ('Event type', {
             'description': "Please choose carefully, this can't be changed after the event is created",
@@ -283,6 +333,10 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'registrationsLink',
         'participationDeedsLink',
         'eventSurchargeAmount',
+        'currencyCode',
+        'currencySymbol',
+        'taxPercentage',
+        'taxName',
         'cmsLink'
     ]
     add_readonly_fields = [
@@ -297,6 +351,10 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         # Make status read only if can't unpublish
         if obj.status == 'published' and (obj.baseeventattendance_set.exists() or obj.invoice_set.exists()):
             readonly_fields = readonly_fields + ['status']
+
+        # Users who can only change the event as an event coordinator can't move it to another state or year
+        if not (request.user.is_superuser or checkStateAndCountryCoordinatorPermission(request, Event, obj, 'change')):
+            readonly_fields = list(readonly_fields) + ['state', 'year', 'countryWide']
 
         return readonly_fields
 
@@ -327,9 +385,11 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     competition_inlines = [
         AvailableDivisionInline,
         EventAvailableFileTypeInline,
+        EventCoordinatorInline,
     ]
     workshop_inlines = [
         AvailableDivisionInline,
+        EventCoordinatorInline,
     ]
     add_inlines = [ # Don't include available divisions here so the divisions will be filtered when shown
     ]
@@ -337,7 +397,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'status',
         'eventType',
         ('state', admin.RelatedOnlyFieldListFilter),
-        'globalEvent',
+        'countryWide',
     ]
     search_fields = [
         'name',
@@ -357,7 +417,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'name',
         'year',
         'state',
-        'globalEvent',
+        'countryWide',
         'eventType',
         'startDate',
         'endDate',
@@ -376,6 +436,11 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
         'competition_specialRateFee',
         'workshopTeacherEntryFee',
         'workshopStudentEntryFee',
+        'eventSurchargeAmount',
+        'currencyCode',
+        'currencySymbol',
+        'taxPercentage',
+        'taxName',
         'paymentDueDate',
         'eventDetails',
         'additionalInvoiceMessage',
@@ -387,6 +452,16 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     fkAddEditButtons = [
         'venue',
     ]
+
+    # Django calls this for each model field to create the form field
+    # Replace the default positive integer field input, with a dropdown of distinct integer years
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == 'year':
+            years = [(year, year) for year in request.user.adminViewableYears()]
+            return forms.TypedChoiceField(label=db_field.verbose_name, choices=BLANK_CHOICE_DASH + years, coerce=int)
+
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     autocompleteFilters = {
         'teams/team/': Team,
         'workshops/workshopattendee/': WorkshopAttendee,
@@ -464,7 +539,8 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    fieldFilteringModel = Event
+    eventPermissionsFilterLookup = 'eventcoordinator'
+    countryFilterLookup = 'state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'state'
     yearSelectedFilterLookup = 'year'
@@ -477,7 +553,7 @@ class EventAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPermissions, adm
             },
         }
 
-class BaseWorkshopAttendanceForm(forms.ModelForm):
+class BaseEventAttendanceForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         errors = []
@@ -499,7 +575,7 @@ class BaseWorkshopAttendanceForm(forms.ModelForm):
 
         return cleaned_data
 
-class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAddFieldsMixin, admin.ModelAdmin, ExportCSVMixin):
+class BaseEventAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAddFieldsMixin, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         'event',
         'division',
@@ -546,7 +622,7 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         'schoolPostcode',
     ]
 
-    form = BaseWorkshopAttendanceForm
+    form = BaseEventAttendanceForm
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
@@ -571,6 +647,13 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         },
     }
 
+    # Selecting a mentor or school gives the coordinator view access to it
+    fkFilterAllViewableFields = [
+        'mentorUser',
+        'school',
+    ]
+
+
     @classmethod
     def fkObjectFilterFields(cls, request, obj):
         return {
@@ -589,6 +672,8 @@ class BaseWorkshopAttendanceAdmin(FKActionsRemove, AdminPermissions, DifferentAd
         }
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    eventPermissionsFilterLookup = 'event__eventcoordinator'
+    countryFilterLookup = 'event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'event__state'
     yearSelectedFilterLookup = 'event__year'

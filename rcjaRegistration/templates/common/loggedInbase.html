@@ -8,10 +8,15 @@
     <script src="https://cdn.datatables.net/1.10.20/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.10.20/js/dataTables.semanticui.min.js"></script>
 
+    {% if domainCountry.squareLogo %}
+    <link rel="icon" href="{{ domainCountry.squareLogo.url }}">
+    <link rel="apple-touch-icon" href="{{ domainCountry.squareLogo.url }}">
+    {% else %}
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon-32x32.png' %}">
     <link rel="icon" type="image/png" sizes="16x16" href= "{% static 'favicon-16x16.png' %}">
-    <link rel="manifest" href="{% static 'site.webmanifest' %}">
+    {% endif %}
+    <link rel="manifest" href="{% url 'webManifest' %}">
     <style type="text/css">
         .errorlist {
             color: red;
@@ -44,6 +49,78 @@
                 display: none !important;
             }
         }
+        .details-page {
+            padding-top: 1.5rem;
+            padding-bottom: 2rem;
+        }
+        .details-hero {
+            margin-bottom: 1.5rem;
+            padding: 2rem 2.25rem;
+            border-radius: 12px;
+            color: #fff;
+            background: linear-gradient(120deg, #17324d, #176b87);
+            box-shadow: 0 10px 24px rgba(23, 50, 77, 0.16);
+        }
+        .details-hero-kicker {
+            margin-bottom: 0.5rem;
+            color: rgba(255, 255, 255, 0.76);
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .details-hero h1 {
+            margin: 0 0 0.65rem;
+            color: #fff;
+            font-size: 2rem;
+        }
+        .details-hero p {
+            margin: 0;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.05rem;
+        }
+        .details-alert {
+            margin-bottom: 1.5rem !important;
+        }
+        .details-panel.ui.segment {
+            margin: 0 0 1.5rem;
+            padding: 1.5rem;
+            border: 1px solid #e3eaf0;
+            border-radius: 10px;
+            box-shadow: 0 4px 14px rgba(23, 50, 77, 0.06);
+        }
+        .details-panel-heading.ui.header {
+            margin: 0 0 1.25rem;
+            color: #17324d;
+        }
+        .details-repeat-card.ui.segment {
+            border-color: #e3eaf0;
+            border-radius: 8px;
+            box-shadow: none;
+        }
+        .details-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            margin-top: 1.25rem;
+        }
+        .details-actions .button {
+            margin: 0 !important;
+        }
+        @media (max-width: 767px) {
+            .details-page {
+                padding-top: 1rem;
+            }
+            .details-hero {
+                padding: 1.5rem;
+            }
+            .details-hero h1 {
+                font-size: 1.65rem;
+            }
+            .details-panel.ui.segment {
+                padding: 1rem;
+            }
+        }
     </style>
 
     {% block head %}
@@ -55,7 +132,7 @@
 
     <div class="ui labeled icon left inline vertical sidebar menu"">
         <div class="item" style="height: 52.57px; display: grid; place-items: center;">
-            <img src="{% static 'favicon-32x32.png' %}">
+            <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'favicon-32x32.png' %}{% endif %}" style="height: 32px; width: auto; max-width: 100%; object-fit: contain">
         </div>
         <a class="item" href="{% url 'events:dashboard' %}">
             <i class="home icon"> </i>
@@ -65,11 +142,14 @@
             <i class="credit card icon"></i>
             My Invoices
         </a>
+        {% if user.homeCountry.associationMembershipEnabled %}
         <a class="item" href="{% url 'association:membership' %}">
             <i class="briefcase icon"></i>
             Association Membership
         </a>
+        {% endif %}
         {% if user.is_staff %}
+            {% if user.is_superuser or user.coordinator_set.exists %}
             <a class="item" href="{% url 'events:summaryReport' %}">
                 <i class="eye icon"></i>
                 Summary Report
@@ -78,6 +158,7 @@
                 <i class="columns icon"></i>
                 Event Attendance Summaries
             </a>
+            {% endif %}
             <a class="item" href="{% url 'admin:index' %}">
                 <i class="id badge icon"></i>
                 Admin
@@ -145,12 +226,12 @@
                 </span>
                 <i class="dropdown icon"></i>
                 <div class="menu">
-                    <a href="{% url 'users:details' %}" class="item">My details</a>
-                    {% if user.currentlySelectedSchool %}<a href="{% url 'schools:details' %}" class="item">School details</a>{% endif %}
-                    <a href = "{% url 'password_change' %}" class="item">Change password</a>
+                    <a href="{% url 'users:details' %}" class="item">My Details</a>
+                    {% if user.currentlySelectedSchool %}<a href="{% url 'schools:details' %}" class="item">School Details</a>{% endif %}
+                    <a href = "{% url 'password_change' %}" class="item">Change Password</a>
                     <form method="post" action="{% url 'logout' %}" class="button-form">
                         {% csrf_token %}
-                        <input class="header-button item" type="submit" value="Log out"/>
+                        <input class="header-button item" type="submit" value="Log Out"/>
                     </form>
                     <a href = "{% url 'users:termsAndConditions' %}" class="item">Terms and Conditions</a>
                     {% if user.is_staff %}<a href = "{% url 'users:adminChangelog' %}" class="item">Admin Changelog</a>{% endif %}
@@ -163,8 +244,8 @@
         {% block content %}
         {% endblock %}
     </div>
-    <footer>
-        <a href="https://robocupjunior.org.au">RoboCup Junior Australia</a>
+    <footer class="fixed">
+        <a href="https://robocupjunior.org.au">{{ siteDetails.organisationName }}</a>
         <span> - </span>
         <a href="mailto:digitalplatforms@robocupjunior.org.au?subject=Support%2FFeedback%3A%20Registration%20System">Support and Feedback</a>
         <span> - </span>

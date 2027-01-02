@@ -19,9 +19,9 @@ from django.urls import path, include, reverse_lazy
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
 from .forms import CustomAuthForm
+from regions.views import webManifest
+from users.views import DomainPasswordResetView
 
-admin.site.site_header = "RCJA Admin"
-admin.site.site_title = "RCJA Admin"
 admin.site.index_title = "Administration Home"
 admin.site.enable_nav_sidebar = False
 
@@ -33,11 +33,13 @@ urlpatterns = [
     # This is done in production as everything is stored in S3
     # See https://docs.djangoproject.com/en/3.1/topics/auth/default/#all-authentication-views
     path('accounts/login/', auth_views.LoginView.as_view(authentication_form=CustomAuthForm, redirect_authenticated_user=True), name='login'),
+    path('accounts/password_reset/', DomainPasswordResetView.as_view(), name='password_reset'),
     # Login user after password reset and redirect to the password change done page, which uses the logged in base template
     path('accounts/reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(post_reset_login=True, success_url=reverse_lazy('password_change_done')), name='password_reset_confirm'),
     path('accounts/', include('django.contrib.auth.urls')),
 
     # Project urls
+    path('site.webmanifest', webManifest, name='webManifest'),
     path('api/v1/public/', include('publicapi.urls')),
     path('api/v1/cms/', include('cmsapi.urls')),
     path('', include('events.urls')),
@@ -49,4 +51,5 @@ urlpatterns = [
     path('',include('eventfiles.urls')),
     path('',include('association.urls')),
     path('',include('participationdeeds.urls')),
+    path('',include('regions.urls')),
 ]

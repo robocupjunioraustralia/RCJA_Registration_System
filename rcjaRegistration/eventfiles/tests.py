@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.http import HttpRequest
@@ -5,7 +6,6 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import patch
 
-from invoices.models import InvoiceGlobalSettings
 from users.models import User
 from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
@@ -34,22 +34,22 @@ import datetime
 import json
 
 def newCommonSetUp(self):
-        self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
+        self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
 
-        self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1)
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state1)
-        self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state2)
-        self.superUser = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True, is_staff=True, homeState=self.state1)
+        self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1)
+        self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state1)
+        self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state2)
+        self.superUser = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True, is_staff=True, homeState=self.state1)
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state2, region=self.region1)
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state2, region=self.region1)
 
-        self.year = Year.objects.create(year=2020)
+        self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 1',
             eventType='competition',
@@ -64,16 +64,16 @@ def newCommonSetUp(self):
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=1)).date(),
             directEnquiriesTo = self.user1,
         )
-        self.division1 = Division.objects.create(name='Division 1')
-        self.division2 = Division.objects.create(name='Division 2')
-        self.division3 = Division.objects.create(name='Division 3')
-        self.division4 = Division.objects.create(name='Division 4', state=self.state2)
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2')
+        self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
+        self.division4 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 4', state=self.state2)
 
-        self.invoiceSettings = InvoiceGlobalSettings.objects.create(
-            invoiceFromName='From Name',
-            invoiceFromDetails='Test Details Text',
-            invoiceFooterMessage='Test Footer Text',
-        )
+        self.country = self.state1.country
+        self.country.invoiceFromName = 'From Name'
+        self.country.invoiceFromDetails = 'Test Details Text'
+        self.country.invoiceFooterMessage = 'Test Footer Text'
+        self.country.save()
 
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
@@ -83,7 +83,7 @@ def newCommonSetUp(self):
         self.jpegFile = SimpleUploadedFile("jpeg.jpeg", b"file_content", content_type="image/jpeg")
         self.noExtFile = SimpleUploadedFile("noext", b"file_content", content_type="image/jpeg")
 
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
 
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=4)).date())
 
@@ -510,7 +510,7 @@ class Test_MentorEventFilePresignView(Base_Test_MentorEventFileUploadView, TestC
         self.assertEqual(response.status_code, 404)
 
     def testFileTypeNotOnEventReturns404(self):
-        other_file_type = MentorEventFileType.objects.create(name='Other File Type')
+        other_file_type = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Other File Type')
 
         response = self.postPresign(self.validPayload(fileType=other_file_type.id))
 
@@ -1195,6 +1195,9 @@ class Test_MentorEventFileUpload_Methods(TestCase):
     def testGetState(self):
         self.assertEqual(self.uploadedFile.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.uploadedFile.getCountry(), self.uploadedFile.eventAttendance.event.state.country)
+
     def testEvent(self):
         self.assertEqual(self.uploadedFile.event(), self.event)
 
@@ -1224,6 +1227,9 @@ class Test_EventAvailableFileType_Methods(TestCase):
     def testGetState(self):
         self.assertEqual(self.availableFileType1.getState(), self.state1)
 
+    def testGetCountry(self):
+        self.assertEqual(self.availableFileType1.getCountry(), self.availableFileType1.event.state.country)
+
     def testStr(self):
         self.assertEqual(str(self.availableFileType1), "Test event 1 2020 (VIC): File Type 1")
 
@@ -1246,6 +1252,17 @@ class Test_EventAvailableFileType_Clean(TestCase):
     def testUploadDeadlineBeforeRegistrationClose(self):
         self.availableFileType1.uploadDeadline = self.event.registrationsCloseDate + datetime.timedelta(days=-1)
         self.assertRaises(ValidationError, self.availableFileType1.clean)
+
+    def testFileTypeCountryCannotChangeWithAvailableFileType(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.availableFileType1.fileType.country = otherCountry
+        self.assertRaises(ValidationError, self.availableFileType1.fileType.full_clean)
+
+    def testFileTypeMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherFileType = MentorEventFileType.objects.create(country=otherCountry, name='NZ file', maxFilesizeMB=100)
+        availableFileType = EventAvailableFileType(event=self.event, fileType=otherFileType, uploadDeadline=self.event.startDate)
+        self.assertRaises(ValidationError, availableFileType.full_clean)
 
     def testUploadDeadlineAfterStartDate(self):
         self.availableFileType1.uploadDeadline = self.event.startDate + datetime.timedelta(days=1)
@@ -1278,6 +1295,9 @@ class Test_MentorEventFileType_Methods(TestCase):
 
     def setUp(self):
         newCommonSetUp(self)
+
+    def testGetCountry(self):
+        self.assertEqual(self.fileType1.getCountry(), self.fileType1.country)
 
     def testMaxFilesizeBytes(self):
         self.assertEqual(self.fileType1.maxFilesizeBytes(), 104857600)

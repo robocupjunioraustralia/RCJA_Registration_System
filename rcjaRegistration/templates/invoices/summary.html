@@ -21,7 +21,7 @@
                 <th> School </th>
                 {% if showCampusColumn %}<th> Campus </th>{% endif %}
                 <th> PO Number </th>
-                <th> Invoice amount (incl GST)</th>
+                <th> Invoice amount (incl tax)</th>
                 <th> Amount due (EFT) </th>
                 <th> Amount due (PayPal) </th>
             </thead>
@@ -52,11 +52,11 @@
                             <br>
                             <button onclick = showPOModal({{invoice.id}}) class = "ui button primary"> Set </button>
                         </td>
-                        <td>${{invoice.invoiceAmountInclGST|floatformat:2}}</td>
-                        <td>${{invoice.amountDueInclGST|floatformat:2}}</td>
+                        <td>{{invoice.event.currencySymbol}}{{invoice.invoiceAmountInclTax|floatformat:2}}</td>
+                        <td>{{invoice.event.currencySymbol}}{{invoice.amountDueInclTax|floatformat:2}}</td>
                         <td>
                             {% if invoice.paypalAvailable %}
-                                ${{invoice.amountDuePaypal|floatformat:2}}
+                                {{invoice.event.currencySymbol}}{{invoice.amountDuePaypal|floatformat:2}}
                                 <br>
                                 <a href="{% url 'invoices:paypal' invoice.id %}"><button class = "ui button primary" > Pay with PayPal </button></a>
                             {% else %}

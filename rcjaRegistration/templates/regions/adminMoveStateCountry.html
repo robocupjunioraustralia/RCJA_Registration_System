@@ -1,0 +1,93 @@
+{% extends 'common/loggedInbase.html' %}
+
+{% block head %}
+
+<title> Move State </title>
+
+<style>
+    .left-aligned-text {
+  text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="ui aligned container">
+    <div class = "row">
+        <div class="form form-group left-aligned-text">
+            <h1> Move State </h1>
+            <h3>Moving {{ state }} from {{ oldCountry }} to another country</h3>
+
+            {% if form.errors %}
+                <!-- Error messaging -->
+                <div class="ui message left-aligned-text">
+                    <div class="">
+                        <p class="header">There were some errors. Please correct the following:</p>
+                        {{ form.non_field_errors }}
+
+                        <ul>
+                            {% for field in form %}
+                            {% for error in field.errors %}
+                            <li>{{ field.label }}: {{ error }}</li>
+                            {% endfor %}
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                <!-- /Error messaging -->
+            {% endif %}
+
+            <p>Regions, divisions, schools, users, coordinators and invoices that belong to {{ state }} move with it. Events, venues, teams and workshop attendees follow automatically.</p>
+            <p>Years, country-wide regions and divisions, categories, platforms and file types used by {{ state }} are moved if only {{ state }} uses them, otherwise they are duplicated. If the new country already has one with the same name, that one is used.</p>
+            <p>User questions and responses, and association memberships, stay in {{ oldCountry }}. Existing events keep their tax, currency and surcharge amount. Invoices keep their numbers, but will display the invoice details of the new country.</p>
+
+            <form method="post" class="ui form">
+                {% csrf_token %}
+
+                <div class="field">
+                    <label for="{{ form.country.id_for_label }}">{{ form.country.label }}</label>
+                    {{ form.country }}
+                </div>
+
+                <input class="primary ui button" type="submit" value="Preview changes" />
+                <a href = "{% url 'admin:regions_state_changelist' %}" class = "green ui button" style="margin-top:1rem;">Cancel</a>
+                <br>
+                {% if sections %}
+                    <h1>The following changes will be made:</h1>
+                    {% for title, changes in sections.items %}
+                        <h2>{{ title }} ({{ changes|length }})</h2>
+                        <table class="ui celled table">
+                            <thead>
+                                <tr>
+                                    <th>Object</th>
+                                    <th>Action</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for change in changes %}
+                                    <tr>
+                                        <td>{{ change.object }}</td>
+                                        <td>{{ change.action }}</td>
+                                        <td>{{ change.details }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endfor %}
+                    <br>
+                    <input type="hidden" name="changesHash" value="{{ changesHash }}">
+                    <div class="field">
+                        <label for="{{ form.confirmation.id_for_label }}">To confirm, type: {{ confirmationText }}</label>
+                        <input type="text" name="confirmation" id="{{ form.confirmation.id_for_label }}" autocomplete="off">
+                    </div>
+                    <input class="negative ui button" type="submit" name="move" value="Move {{ state }} to {{ newCountry }}" />
+                {% endif %}
+            </form>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}

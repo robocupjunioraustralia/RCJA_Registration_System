@@ -13,20 +13,30 @@ from coordination.permissions import checkCoordinatorPermission
 import datetime, csv
 import jwt
 
-from .models import Event, BaseEventAttendance, Year, DivisionCategory, Division
-from regions.models import State
+from .models import Event, BaseEventAttendance, DivisionCategory, Division
+from regions.models import Country, State
 from teams.models import Team, Student
 from schools.models import Campus
 from workshops.models import WorkshopAttendee
 from .forms import getSummaryForm, getAdminEventsForm
+
+from regions.utils import getCountryForRequest
+from users.views import userQuestionsOnly
 
 from participationdeeds.tokens import dumps_school_or_mentor, deeds_available_for_event
 from participationdeeds.participants import team_deed_counts, unattached_deeds_for_context, participant_deed_counts
 
 # Need to check if schooladministrator is None
 
-@login_required
-def dashboard(request):
+def dashboardBase(request, dashboardCountry):
+    # Display questions for this country if it is not the user's home country
+    # Home country questions are handled by the redirect middleware and the user details page
+    # Compare to user country and not school because the questions are on the user model
+    if request.user.missingRequiredQuestionResponses(dashboardCountry) and request.user.homeCountry != dashboardCountry:
+        response = userQuestionsOnly(request, dashboardCountry)
+        if response:
+            return response
+
     # Events
     # Get user event filtering attributes
     if request.user.currentlySelectedSchool:
@@ -37,35 +47,45 @@ def dashboard(request):
     # Current state
     if request.user.currentlySelectedSchool:
         currentState = request.user.currentlySelectedSchool.state
+        currentCountry = request.user.currentlySelectedSchool.country
     else:
         currentState = request.user.homeState
+        currentCountry = request.user.homeCountry
+
+    # If visiting another country the state will never match so always just show events from all states
+    # Determine visiting with reference to school's country because state that events are filtered by is determined from school (if school exists)
+    visiting = currentCountry != dashboardCountry
 
     # Get open events
     openForRegistrationEvents = Event.objects.filter(
         status='published',
         registrationsOpenDate__lte=datetime.datetime.today(),
         registrationsCloseDate__gte=datetime.datetime.today(),
+        state__country=dashboardCountry,
     ).exclude(
         baseeventattendance__in=usersEventAttendances,
-    ).prefetch_related('state', 'year').order_by('startDate').distinct()
-
-    eventsAvailable = openForRegistrationEvents.exists()
+    ).prefetch_related('state').order_by('startDate').distinct()
 
     # Get not open events
     futureEvents = Event.objects.filter(
         Q(registrationsOpenDate__gt=datetime.datetime.today()) | Q(registrationsOpenDate__isnull=True),
         Q(startDate__gt=datetime.datetime.today()) | Q(startDate__isnull=True),
         status='published',
+        state__country=dashboardCountry,
     ).exclude(
         pk__in=openForRegistrationEvents.values_list('pk', flat=True),
     ).exclude(
         baseeventattendance__in=usersEventAttendances,
-    ).prefetch_related('state', 'year').order_by('startDate').distinct()
+    ).prefetch_related('state').order_by('startDate').distinct()
+
+    eventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
 
     # Filter open and future events by state
-    if request.method == 'GET' and not 'viewAll' in request.GET:
-        openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(globalEvent=True) | Q(state__typeGlobal=True))
-        futureEvents = futureEvents.filter(Q(state=currentState) | Q(globalEvent=True) | Q(state__typeGlobal=True))
+    if not visiting and request.method == 'GET' and not 'viewAll' in request.GET:
+        openForRegistrationEvents = openForRegistrationEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
+        futureEvents = futureEvents.filter(Q(state=currentState) | Q(countryWide=True) | Q(state__typeCountryWide=True))
+
+    currentStateEventsAvailable = bool(openForRegistrationEvents or futureEvents) # Don't use .exists() as the full queryset is needed later anyway
 
     # Split competitions and workshops
     openForRegistrationCompetitions = openForRegistrationEvents.filter(eventType='competition')
@@ -76,27 +96,29 @@ def dashboard(request):
         endDate__gte=datetime.datetime.today(),
         baseeventattendance__in=usersEventAttendances,
         status="published",
-    ).distinct().prefetch_related('state', 'year').order_by('startDate').distinct()
+    ).distinct().prefetch_related('state').order_by('startDate').distinct()
 
     pastEvents = Event.objects.filter(
         endDate__lt=datetime.datetime.today(),
         baseeventattendance__in=usersEventAttendances,
         status="published",
-    ).prefetch_related('state', 'year').order_by('-startDate').distinct()
+    ).prefetch_related('state').order_by('-startDate').distinct()
 
     # Invoices
     from invoices.models import Invoice
     invoices = Invoice.invoicesForUser(request.user)
 
-    outstandingInvoices = sum([1 for invoice in invoices if invoice.amountDueInclGST() > 0.05]) # Rounded because consistent with what user sees and not used in subsequent calculations
+    outstandingInvoices = sum([1 for invoice in invoices if invoice.amountDueInclTax() > 0.05]) # Rounded because consistent with what user sees and not used in subsequent calculations
 
     # Association join prompt
-    showAssociationPrompt = not request.user.associationPromptShown
+    showAssociationPrompt = request.user.homeCountry.associationMembershipEnabled and not request.user.associationPromptShown
     if showAssociationPrompt:
         request.user.associationPromptShown = True
         request.user.save(update_fields=['associationPromptShown'], skipPrePostSave=True)
 
     context = {
+        'dashboardCountry': dashboardCountry,
+        'visiting': visiting,
         'futureEvents': futureEvents,
         'openForRegistrationCompetitions': openForRegistrationCompetitions,
         'openForRegistrationWorkshops': openForRegistrationWorkshops,
@@ -106,9 +128,23 @@ def dashboard(request):
         'invoices': invoices,
         'currentState': currentState,
         'eventsAvailable': eventsAvailable,
-        'showAssociationPrompt': showAssociationPrompt
+        'currentStateEventsAvailable': currentStateEventsAvailable,
+        'showAssociationPrompt': showAssociationPrompt,
+        'showCountryListLink': Country.objects.count() > 1,
     }
     return render(request, 'events/dashboard.html', context)
+
+@login_required
+def dashboard(request):
+    return dashboardBase(request, getCountryForRequest(request))
+
+@login_required
+def visitingDashboard(request, countryAlphaCode):
+    return dashboardBase(request, get_object_or_404(Country, alphaCode=countryAlphaCode.upper()))
+
+@login_required
+def countryList(request):
+    return render(request, 'events/countryList.html', {'countries': Country.objects.all()})
 
 def coordinatorEventDetailsPermissions(request, event):
     return checkCoordinatorPermission(request, Event, event, 'view')
@@ -116,6 +152,11 @@ def coordinatorEventDetailsPermissions(request, event):
 def coordinatorInvoiceViewPermissions(request, event):
     from invoices.models import Invoice
     return checkCoordinatorPermission(request, Invoice, event, 'view')
+
+def dashboardForCountryRedirect(request, country):
+    if getCountryForRequest(request) == country:
+        return redirect('events:dashboard')
+    return redirect('events:visitingDashboard', countryAlphaCode=country.alphaCode)
 
 def eventDetailsPermissions(request, event, filterDict):
     if coordinatorEventDetailsPermissions(request, event):
@@ -156,8 +197,8 @@ def getAvailableToCopyTeams(request, event):
 
     # Replace event filtering with year filtering for current and previous event year
     del filterDict['event']
-    filterDict['event__year__year__gte'] = event.year.year - 1
-    filterDict['event__year__year__lte'] = event.year.year
+    filterDict['event__year__gte'] = event.year - 1
+    filterDict['event__year__lte'] = event.year
     filterDict['event__status'] = 'published'
 
     availableDivisions = event.availabledivision_set.values_list('division', flat=True)
@@ -172,6 +213,9 @@ def getAvailableToCopyTeams(request, event):
 @login_required
 def details(request, eventID):
     event = get_object_or_404(Event, pk=eventID)
+
+    if request.user.missingRequiredQuestionResponses(event.getCountry()):
+        return dashboardForCountryRedirect(request, event.getCountry())
 
     # Get team and workshop attendee filter dict
     filterDict = event.getBaseEventAttendanceFilterDict(request.user)
@@ -282,20 +326,30 @@ def cms(request, eventID):
 def loggedInUnderConstruction(request):
     return render(request,'common/loggedInUnderConstruction.html')
 
-def mentorEventAttendanceAccessPermissions(request, eventAttendance):
+def mentorEventAttendanceAccessPermissions(request, obj, country=None):
+    if country is None:
+        country = obj.event.getCountry()
+
+    if request.user.missingRequiredQuestionResponses(country):
+        # Is a bit out of form to raise an error when the rest of the function returns True or False, but want to shortcut the error message which would be misleading
+        raise PermissionDenied(f"{country.organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
+
     if request.user.currentlySelectedSchool:
         # If user is a school administrator can only edit the currently selected school
-        if request.user.currentlySelectedSchool != eventAttendance.school:
+        if request.user.currentlySelectedSchool != obj.school:
             return False
 
     else:
         # If not a school administrator allow editing individually entered eventAttendances
-        if eventAttendance.mentorUser != request.user or eventAttendance.school:
+        if obj.mentorUser != request.user or obj.school:
             return False
 
     return True
 
-def createPermissionForEvent(event, eventType):
+def createPermissionForEvent(request, event, eventType):
+    if request.user.missingRequiredQuestionResponses(event.getCountry()):
+        raise PermissionDenied(f"{event.getCountry().organisationNameOrCountryName()} has required questions that must be completed before accessing this page.")
+
     # Check is correct event type
     if event.eventType != eventType:
         raise PermissionDenied('Teams/ attendees cannot be created for this event type')
@@ -317,7 +371,7 @@ def checkEventLimitsReached(request, event):
 
 class CreateEditBaseEventAttendance(LoginRequiredMixin, View):
     def common(self, request, event, eventAttendance):
-        createPermissionForEvent(event, self.eventType)
+        createPermissionForEvent(request, event, self.eventType)
 
         # Check administrator of this eventAttendance
         if eventAttendance and not mentorEventAttendanceAccessPermissions(request, eventAttendance):
@@ -444,7 +498,7 @@ def getEventsForSummary(state, year):
 
 @login_required
 def summaryReport(request):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     if request.method != 'GET':
@@ -453,7 +507,7 @@ def summaryReport(request):
     form = getSummaryForm(request)
     if form.is_valid():
         selected_state = State.objects.get(id = form.cleaned_data["state"])
-        selected_year = Year.objects.get(year = form.cleaned_data["year"])
+        selected_year = form.cleaned_data["year"]
         events = getEventsForSummary(selected_state, selected_year)
     else:
         events = []
@@ -471,7 +525,7 @@ def summaryReport(request):
 
 @login_required
 def singlePageAdminSummary(request, eventID):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     if request.method != 'GET':
@@ -495,7 +549,7 @@ def singlePageAdminSummary(request, eventID):
 
 @login_required
 def eventAdminSummary(request):
-    if not request.user.is_staff:
+    if not (request.user.is_staff and (request.user.is_superuser or request.user.coordinator_set.exists())):
         raise PermissionDenied("You do not have permission to view this page")
 
     output = ""

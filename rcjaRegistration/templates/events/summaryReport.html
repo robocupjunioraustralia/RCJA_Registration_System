@@ -43,8 +43,8 @@
 {% block content %}
 <div class="ui aligned container" >
     <div class="row">
-        {% if state and year %}
-            <h1>{{state.name}} Activity Summary Report {{year.year}}</h1>
+        {% if state and year != None %}
+            <h1>{{state.name}} Activity Summary Report {{year}}</h1>
         {% else %}
             <h1>Select State and Year for Activity Summary Report</h1>
         {% endif %}

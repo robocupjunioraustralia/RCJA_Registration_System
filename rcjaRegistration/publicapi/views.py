@@ -10,7 +10,7 @@ from common.apiPermissions import ReadOnly
 
 from .serializers import StateSerializer, EventSerializer, SummaryEventSerializer
 
-from events.models import Event
+from events.models import Event, Year
 from regions.models import State
 # from publicwebsite.models import CommitteeMember
 
@@ -38,12 +38,14 @@ class StateViewSet(viewsets.ReadOnlyModelViewSet, NestedSerializerActionMinxin):
 
     def eventsBaseQueryset(self, abbreviation, includeGlobal=False):
         state = get_object_or_404(State, abbreviation__iexact=abbreviation, typeWebsite=True)
-        if state.typeGlobal:
-            return Event.objects.filter(Q(globalEvent=True) | Q(globalEvent=False, state=state), status='published', year__displayEventsOnWebsite=True)
+        displayEventsOnWebsiteYears = Year.objects.filter(displayEventsOnWebsite=True).values_list('year', flat=True)
+
+        if state.typeCountryWide:
+            return Event.objects.filter(Q(countryWide=True) | Q(countryWide=False, state=state), status='published', year__in=displayEventsOnWebsiteYears)
         elif includeGlobal:
-            return Event.objects.filter(Q(globalEvent=True) | Q(state=state) | Q(state__typeGlobal=True), status='published', year__displayEventsOnWebsite=True)
+            return Event.objects.filter(Q(countryWide=True) | Q(state=state) | Q(state__typeCountryWide=True), status='published', year__in=displayEventsOnWebsiteYears)
         else:
-            return Event.objects.filter(globalEvent=False, state=state, status='published', year__displayEventsOnWebsite=True)
+            return Event.objects.filter(countryWide=False, state=state, status='published', year__in=displayEventsOnWebsiteYears)
 
     def upcomingEventsQueryset(self, abbreviation, includeGlobal):
         return self.eventsBaseQueryset(abbreviation, includeGlobal).filter(Q(startDate__gte=datetime.datetime.today())|Q(startDate=None)).order_by('startDate')

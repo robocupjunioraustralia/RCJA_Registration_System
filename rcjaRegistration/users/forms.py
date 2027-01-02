@@ -17,6 +17,7 @@ class UserForm(ModelForm):
             'mobileNumber',
             'homeState',
             'homeRegion',
+            'homeCountry',
         ]
 
     # Make fields required
@@ -26,10 +27,21 @@ class UserForm(ModelForm):
         for field in ['first_name', 'last_name', 'mobileNumber', 'homeState', 'homeRegion']:
             self.fields[field].required = True
 
+        # Country is not editable by the user, always comes from the instance
+        self.fields['homeCountry'].disabled = True
+        self.fields['homeCountry'].widget = forms.HiddenInput()
+
+        # Filter state and region to the user's country
+        for field in ['homeState', 'homeRegion']:
+            self.fields[field].queryset = self.fields[field].queryset.filter(country=self.instance.homeCountry)
+
 class UserSignupForm(UserForm):
     # Password fields
     password = forms.CharField(strip=False, widget=forms.PasswordInput(attrs={'placeholder':'Password', 'autocomplete': 'new-password'}))
     passwordConfirm = forms.CharField(strip=False, widget=forms.PasswordInput(attrs={'placeholder':'Confirm password', 'autocomplete': 'new-password'}))
+
+    def __init__(self, *args, country, **kwargs):
+        super().__init__(*args, instance=User(homeCountry=country), **kwargs)
 
     @sensitive_variables('cleaned_data', 'password', 'passwordConfirm')
     def clean(self):

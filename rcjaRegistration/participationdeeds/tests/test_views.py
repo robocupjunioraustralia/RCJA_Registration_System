@@ -1,11 +1,13 @@
+from regions.models import Country, State
 import datetime
 
 from django.test import TestCase
 from django.urls import reverse
 
-from events.models import AvailableDivision, Event
+from events.models import AvailableDivision, Event, Year
 from participationdeeds.models import ParticipationDeed
 from participationdeeds.tokens import dumps_school_or_mentor
+from regions.utils import SITE_DETAILS_DEFAULTS
 from teams.models import Student, Team
 from workshops.models import WorkshopAttendee
 
@@ -36,8 +38,63 @@ class SignPageBase(ParticipationDeedsFixture):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Participation deed')
         self.assertContains(response, "This form must be completed by the child's parent/ guardian.")
-        self.assertContains(response, self.invoiceSettings.invoiceFromName)
-        self.assertContains(response, self.invoiceSettings.invoiceFromDetails)
+        self.assertContains(response, self.country.invoiceFromName)
+        self.assertContains(response, self.country.invoiceFromDetails)
+
+    def setup_countries(self, **eventCountryFields):
+        """Visit the page on the domain of a different country to the event"""
+        Country.objects.create(
+            name='Domain Country',
+            alphaCode='DOM',
+            domain='testserver',
+            organisationName='Domain Organisation',
+            logo='domain/logo.png',
+            squareLogo='domain/square.png',
+            loginSplashImage='domain/splash.png',
+        )
+        Country.objects.filter(pk=self.sign_event.state.country.pk).update(**eventCountryFields)
+
+    def test_uses_event_country(self):
+        self.setup_countries(organisationName='Event Organisation', logo='event/logo.png', squareLogo='event/square.png', loginSplashImage='event/splash.png')
+        response = self.client.get(self.sign_url(self.school_token()))
+        self.assertContains(response, '<img src="https://testing.s3.amazonaws.com/event/logo.png" alt="Event Organisation">')
+        self.assertContains(response, '<link rel="icon" href="https://testing.s3.amazonaws.com/event/square.png">')
+        self.assertContains(response, 'url("https://testing.s3.amazonaws.com/event/splash.png")')
+        self.assertNotContains(response, 'amazonaws.com/domain/')
+        self.assertNotContains(response, 'Domain Organisation')
+
+    def test_event_country_blank_uses_defaults_not_domain_country(self):
+        self.setup_countries()
+        response = self.client.get(self.sign_url(self.school_token()))
+        self.assertContains(response, f'<img src="/static/apple-touch-icon.png" alt="{SITE_DETAILS_DEFAULTS["organisationName"]}">')
+        self.assertContains(response, 'url("/static/homeimage2.jpg")')
+        self.assertNotContains(response, 'amazonaws.com/domain/')
+        self.assertNotContains(response, 'Domain Organisation')
+
+    def test_thanks_page_uses_event_country_splash(self):
+        self.setup_countries(loginSplashImage='event/splash.png')
+        response = self.client.post(self.sign_url(self.school_token()), {
+            'firstName': 'Missing',
+            'lastName': 'Child',
+            'yearLevel': '7',
+            'agree': True,
+            'confirmParent': True,
+            'parentName': 'Parent Two',
+        })
+        self.assertTemplateUsed(response, 'participationdeeds/thanks.html')
+        self.assertContains(response, 'url("https://testing.s3.amazonaws.com/event/splash.png")')
+
+    def test_unavailable_event_uses_event_country_splash(self):
+        self.setup_countries(loginSplashImage='event/splash.png')
+        self.sign_event.electronicParticipationDeedsEnabled = False
+        self.sign_event.save()
+        response = self.client.get(self.sign_url(self.school_token()))
+        self.assertContains(response, 'url("https://testing.s3.amazonaws.com/event/splash.png")', status_code=400)
+
+    def test_invalid_token_uses_domain_country_splash(self):
+        self.setup_countries(loginSplashImage='event/splash.png')
+        response = self.client.get(self.sign_url('not-a-valid-token'))
+        self.assertContains(response, 'url("https://testing.s3.amazonaws.com/domain/splash.png")', status_code=400)
 
     def test_page_load_ok_independent_token(self):
         response = self.client.get(self.sign_url(self.independent_token()))
@@ -317,7 +374,7 @@ class MentorSummaryAccessBase(ParticipationDeedsFixture):
 
     def test_does_not_load_if_no_registrations(self):
         empty_event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Empty Competition For Deeds',
             eventType=self.summary_event.eventType,
@@ -732,7 +789,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
 
     def test_unattached_only_group_with_no_participants(self):
         from schools.models import School
-        orphan_school = School.objects.create(name='Orphan School', state=self.state1, region=self.region1)
+        orphan_school = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Orphan School', state=self.state1, region=self.region1)
         self.create_unattached_deed(
             school=orphan_school,
             firstName='OrphanUnattached',
@@ -746,6 +803,7 @@ class CoordinatorSummaryAccessBase(CoordinatorLoginMixin, ParticipationDeedsFixt
     def test_unattached_only_independent_group_with_no_participants(self):
         from users.models import User
         orphan_mentor = User.objects.create_user(
+            homeCountry=Country.objects.get(alphaCode='AUS'),
             adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
             email='orphan.indie@test.com',
             password=self.password,
@@ -841,7 +899,7 @@ class EventDetailsDeedsBase(ParticipationDeedsFixture):
 
     def test_no_magic_link_when_not_registered(self):
         empty_event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='No Reg Competition Deeds',
             eventType='competition',

@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
@@ -136,7 +137,7 @@ class TestSinglePageAdminSummary_OtherStateCoordinator(AdminSummaryPermissionsBa
         self.assertEqual(response.status_code, 403)
 
 
-class TestSinglePageAdminSummary_GlobalCoordinator(AdminSummaryPermissionsBase, TestCase):
+class TestSinglePageAdminSummary_CountryWideCoordinator(AdminSummaryPermissionsBase, TestCase):
     def test_allows_event_in_any_state(self):
         self.coord_state1_fullcoordinator.state = None
         self.coord_state1_fullcoordinator.save()
@@ -149,6 +150,7 @@ class TestSinglePageAdminSummary_MixedStatePermissions(AdminSummaryPermissionsBa
     def test_denied_when_no_event_permission_in_event_state(self):
         self.set_coordinator_permission_level(self.coord_state1_fullcoordinator, 'schoolmanager')
         Coordinator.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             user=self.user_state1_fullcoordinator,
             state=self.state2,
             permissionLevel='full',
@@ -197,6 +199,15 @@ class TestEventAdminSummary_FullCoordinator(AdminSummaryPermissionsBase, TestCas
         self.assertContains(response, self.event_choice_label(self.state1_openWorkshop))
         self.assertNotContains(response, self.event_choice_label(self.state2_openCompetition))
         self.assertNotContains(response, self.event_choice_label(self.state2_openWorkshop))
+
+    def test_selected_calendar_year_lists_matching_events(self):
+        self.assertNotEqual(self.year.pk, self.year.year)
+        self.user_state1_fullcoordinator.currentlySelectedAdminYear = self.year.year
+        self.user_state1_fullcoordinator.save(update_fields=['currentlySelectedAdminYear'])
+
+        response = self.client.get(self.event_admin_summary_url())
+        self.assertContains(response, self.event_choice_label(self.state1_openCompetition))
+        self.assertNotContains(response, self.event_choice_label(self.state2_openCompetition))
 
     def test_post_allows_own_state_competition(self):
         response = self.post_event_admin_summary(competitions=[self.state1_openCompetition.id])
@@ -289,7 +300,7 @@ class TestEventAdminSummary_OtherStateCoordinator(AdminSummaryPermissionsBase, T
         self.assertNotContains(response, f'{self.state1_openCompetition.name} Registrations')
 
 
-class TestEventAdminSummary_GlobalCoordinator(AdminSummaryPermissionsBase, TestCase):
+class TestEventAdminSummary_CountryWideCoordinator(AdminSummaryPermissionsBase, TestCase):
     def test_get_lists_events_from_all_states(self):
         self.coord_state1_fullcoordinator.state = None
         self.coord_state1_fullcoordinator.save()

@@ -1,7 +1,7 @@
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from common.models import SaveDeleteMixin
+from common.models import SaveDeleteMixin, validateForeignCountryMatches, eventScopeViewPermissions, eventScopeEditPermissions
 
 from events.models import BaseEventAttendance, eventCoordinatorEditPermissions, eventCoordinatorViewPermissions
 
@@ -9,24 +9,61 @@ from events.models import BaseEventAttendance, eventCoordinatorEditPermissions, 
 
 class PlatformCategory(models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
     # Fields
-    name = models.CharField('Name', max_length=60, unique=True)
+    name = models.CharField('Name', max_length=60)
 
     # *****Meta and clean*****
     class Meta:
         verbose_name = 'Platform Category'
         verbose_name_plural = 'Platform Categories'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='PlatformCategory_country_name')]
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            [],
+            reverseRelations={
+                'hardwareplatform_set': 'country',
+                'softwareplatform_set': 'country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -43,6 +80,7 @@ class PlatformCategory(models.Model):
 
 class HardwarePlatform(models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -54,13 +92,48 @@ class HardwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Hardware Platform'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='HardwarePlatform_country_name')]
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['category'],
+            reverseRelations={
+                'team_set': 'event__state__country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -77,6 +150,7 @@ class HardwarePlatform(models.Model):
 
 class SoftwarePlatform(models.Model):
     # Foreign keys
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -88,13 +162,48 @@ class SoftwarePlatform(models.Model):
     class Meta:
         verbose_name = 'Software Platform'
         ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=['country', 'name'], name='SoftwarePlatform_country_name')]
+
+    def clean(self):
+        super().clean()
+        errors = validateForeignCountryMatches(
+            self,
+            'country',
+            ['category'],
+            reverseRelations={
+                'team_set': 'event__state__country',
+            },
+        )
+        if errors:
+            raise ValidationError(errors)
 
     # *****Permissions*****
+    eventCoordinatorScope = 'state'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeViewPermissions(level)
+
     @classmethod
     def stateCoordinatorPermissions(cls, level):
         return eventCoordinatorViewPermissions(level)
 
-    stateCoordinatorViewGlobal = True
+    @classmethod
+    def countryWideCoordinatorPermissions(cls, level):
+        if level in ['full']:
+            return [
+                'add',
+                'view',
+                'change',
+                'delete',
+            ]
+        return cls.stateCoordinatorPermissions(level)
+
+    stateCoordinatorViewCountryWide = True
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
 
     # *****Save & Delete Methods*****
 
@@ -128,6 +237,12 @@ class Team(BaseEventAttendance):
     def clean(self):
         super().clean()
         errors = {}
+
+        if self.hardwarePlatform and self.hardwarePlatform.country != self.event.getCountry():
+            errors['hardwarePlatform'] = 'Hardware platform country does not match the event country.'
+
+        if self.softwarePlatform and self.softwarePlatform.country != self.event.getCountry():
+            errors['softwarePlatform'] = 'Software platform country does not match the event country.'
 
         # Check team name unique
         if Team.objects.filter(event=self.event, name=self.name).exclude(pk=self.pk).exists():
@@ -197,6 +312,20 @@ class Student(SaveDeleteMixin, models.Model):
     # Used in state coordinator permission checking
     def getState(self):
         return self.team.event.state
+
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.team.event.state.country
+
+    eventCoordinatorScope = 'event'
+
+    @classmethod
+    def eventCoordinatorPermissions(cls, level):
+        return eventScopeEditPermissions(level)
+
+    # Used in event coordinator permission checking
+    def getEvent(self):
+        return self.team.event
 
     # *****Save & Delete Methods*****
 

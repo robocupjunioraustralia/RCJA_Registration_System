@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
@@ -97,6 +98,7 @@ class TestEventDetailsInvoiceButton_MixedStatePermissions(EventDetailsInvoiceBut
         self.coord_state1_fullcoordinator.permissionLevel = 'eventmanager'
         self.coord_state1_fullcoordinator.save()
         Coordinator.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             user=self.user_state1_fullcoordinator,
             state=self.state2,
             permissionLevel='billingmanager',
