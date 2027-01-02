@@ -1,0 +1,5 @@
+{% extends 'emails/base.html' %}
+{% block content %}
+<p>The email address for your {{ siteDetails.organisationName }} account has been changed to <strong>{{ newEmail }}</strong>.</p>
+<p>If you did not make this change, please contact us immediately.</p>
+{% endblock %}

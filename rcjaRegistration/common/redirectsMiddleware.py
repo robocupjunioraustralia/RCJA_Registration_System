@@ -36,7 +36,11 @@ class RedirectMiddleware:
 
             neverRedirect = [
                 reverse('users:termsAndConditions'),
+                reverse('users:confirmEmailChange'),
             ]
+            # Linked from My Details, so must be reachable while a details update is required
+            if not request.user.forcePasswordChange:
+                neverRedirect.append(reverse('users:changeEmail'))
 
             if redirectTo and request.path != redirectTo and request.path not in neverRedirect:
                 return HttpResponseRedirect(redirectTo)

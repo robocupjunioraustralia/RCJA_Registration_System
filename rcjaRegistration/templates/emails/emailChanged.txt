@@ -1,0 +1,4 @@
+{% extends 'emails/base.txt' %}
+{% block content %}The email address for your {{ siteDetails.organisationName }} account has been changed to {{ newEmail }}.
+
+If you did not make this change, please contact us immediately.{% endblock %}

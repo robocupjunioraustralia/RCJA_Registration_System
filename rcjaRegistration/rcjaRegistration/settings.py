@@ -38,7 +38,8 @@ env = environ.Env(
     DEV_SETTINGS=(bool, False),
     DEFAULT_FROM_EMAIL=(str, 'entersupport@robocupjunior.org.au'),
     USE_PROXY=(bool, False),
-    ENVIRONMENT=(str, 'development')
+    ENVIRONMENT=(str, 'development'),
+    EMAIL_MFA_ENABLED=(bool, True),
 )
 
 assert not (len(sys.argv) > 1 and sys.argv[1] == 'test'), "These settings should never be used to run tests"
@@ -222,8 +223,16 @@ PWNED_VALIDATOR_FAIL_SAFE = False
 if DEV_SETTINGS:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-PASSWORD_RESET_TIMEOUT_DAYS = 1 # 1 day
+PASSWORD_RESET_TIMEOUT = 86400 # 1 day
 SESSION_COOKIE_AGE = 172800 # 2 days
+
+# Email MFA, see docs/developer/emailMFA.md
+EMAIL_MFA_ENABLED = env('EMAIL_MFA_ENABLED') # Set to False if email delivery fails and users cannot log in
+EMAIL_MFA_CODE_LIFETIME = 600 # 10 minutes
+EMAIL_MFA_CODE_ATTEMPTS = 5
+EMAIL_MFA_RESEND_COOLDOWN = 60
+EMAIL_MFA_MAX_CODES_PER_DAY = 10
+EMAIL_MFA_TRUSTED_DEVICE_AGE = 2592000 # 30 days
 
 # Email
 
@@ -234,6 +243,7 @@ EMAIL_HOST_USER = 'apikey'
 EMAIL_HOST_PASSWORD = SENDGRID_API_KEY
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10 # Logging in waits on sending the verification code, so don't hang if the mail server does
 
 SERVER_EMAIL = 'system@enter.robocupjunior.org.au'
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL')

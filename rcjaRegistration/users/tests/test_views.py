@@ -405,7 +405,7 @@ class Test_SignupCountry(Base_Test_UserFormCountry, TestCase):
                 self.client.logout()
                 email = f'{country.alphaCode}@new.com'
                 response = self.client.post(reverse('users:signup'), self.signupPayload(state, region, email=email))
-                self.assertRedirects(response, reverse('users:details'))
+                self.assertRedirects(response, reverse('users:verifyLogin'), fetch_redirect_response=False)
                 self.assertEqual(User.objects.get(email__iexact=email).homeCountry, country)
 
     def testPostedCountryIgnored(self):

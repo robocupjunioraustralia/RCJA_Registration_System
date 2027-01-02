@@ -1,0 +1,6 @@
+{% autoescape off %}{{ siteDetails.organisationName }}
+
+{% block content %}{% endblock %}
+
+For assistance, please contact us at {{ siteDetails.supportEmail }}
+{% endautoescape %}
