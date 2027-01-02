@@ -85,7 +85,7 @@ class User(SaveDeleteMixin, AbstractUser):
     currentlySelectedAdminCountry = models.ForeignKey('regions.Country', verbose_name='Currently selected admin country', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
     associationPromptShown = models.BooleanField('Association prompt shown', default=False, editable=False)
     adminChangelogVersionShown = models.PositiveIntegerField('Changelog version shown', editable=False, default=0)
-    ADMIN_CHANGELOG_CURRENT_VERSION = 9
+    ADMIN_CHANGELOG_CURRENT_VERSION = 10
 
     # Flags
     forcePasswordChange = models.BooleanField('Force password change', default=False)
