@@ -246,6 +246,9 @@ class User(SaveDeleteMixin, AbstractUser):
     # *****Get Methods*****
 
     def isCountryWideCoordinator(self, permissionLevels):
+        # This is not properly country aware will return True if user is a countryWide coordinator in any country
+        # This is only used to set fields as required for state coordinators, and that is properly validated by the get_form override
+        # This however is still useful as it renders the form with the field required for most users, which improves the user experience
         return self.coordinator_set.filter(state=None, permissionLevel__in=permissionLevels).exists()
 
     def adminViewableCountries(self):

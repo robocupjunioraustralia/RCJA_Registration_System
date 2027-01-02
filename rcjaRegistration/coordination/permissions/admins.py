@@ -114,6 +114,9 @@ class BaseAdminPermissions:
             # Set the field to required if specified in parameters
             required = False
             if not request.user.is_superuser: # Never want to set required for superuser - is controlled only by field options on the model
+                # This is not properly country aware will return True if user is a countryWide coordinator in any country
+                # This is only used to set fields as required for state coordinators, and that is properly validated by the get_form override
+                # This however is still useful as it renders the form with the field required for most users, which improves the user experience
                 if request.user.isCountryWideCoordinator(countryWideCoordinatorPermissionLevels): # Different settings for state and country-wide coordinator
                     required = filterParams.get('countryWideCoordinatorRequired', False)
                 else:
