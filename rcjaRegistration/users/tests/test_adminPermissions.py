@@ -1,16 +1,26 @@
 from common.baseTests import (
     Base_Test_CountryWideFullCoordinator,
+    Base_Test_EventFullCoordinator,
+    Base_Test_EventViewCoordinator,
     Base_Test_FullCoordinator,
     Base_Test_NotStaff,
     Base_Test_SuperUser,
     Base_Test_ViewCoordinator,
+    ADDDELETE_PAGE_DENIED_VIEWONLY,
     GET_SUCCESS,
+    POST_DENIED,
     POST_VALIDATION_FAILURE,
+    createEvents,
+    createTeams,
 )
 from django.test import TestCase
 from django.urls import reverse
 
+import datetime
+
+from events.models import Event
 from regions.models import Country
+from teams.models import Team
 from users.models import User
 
 class User_Base:
@@ -21,6 +31,7 @@ class User_Base:
     countryWideObj = 'user_country1_noState'
     country2Obj = 'user_country2_state1_school1_mentor1'
     country2CountryWideObj = 'user_country2_noState'
+    visitorField = 'mentorUser'
     validPayload = {
         'email': 'new-user@user.com',
         'password1': 'chdj48958DJFHJGKDFNM',
@@ -36,6 +47,7 @@ class User_Base:
 
     @classmethod
     def additionalSetup(cls):
+        createEvents(cls)
         cls.user_country2_noState = User.objects.create_user(
             email='user_country2_noState@user.com',
             adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
@@ -232,6 +244,21 @@ class User_Coordinators_Base(User_Base):
 class Test_User_FullCoordinator(User_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
     deleteLoadsCode = 403
 
+    def testBulkActionSkipsConnectedVisitor(self):
+        visitor = self.user_country2_state1_school1_mentor1
+        ownUser = self.user_state1_school1_mentor1
+        self.enterVisitor(self.otherCountryVisitor)
+
+        self.client.post(reverse(f'admin:{self.modelURLName}_changelist'), data={
+            'action': 'setForcePasswordChange',
+            '_selected_action': [visitor.pk, ownUser.pk],
+        })
+
+        visitor.refresh_from_db()
+        ownUser.refresh_from_db()
+        self.assertFalse(visitor.forcePasswordChange)
+        self.assertTrue(ownUser.forcePasswordChange)
+
     def testPostAddWrongState(self):
         payload = self.validPayload.copy()
         payload['homeState'] = self.state2.id
@@ -296,3 +323,56 @@ class Test_User_ViewCoordinator(User_Coordinators_Base, Base_Test_ViewCoordinato
     expectedMissingAddInlines = []
     expectedAddEditableFields = []
     expectedChangeEditableFields = []
+
+class User_EventCoordinators_Base(User_Coordinators_Base):
+    # Only users entered in the coordinated event can be viewed
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'nzmentor@user.com',
+    ]
+    expectedListItems = 1
+    expectedStrings = [
+        'user6@user.com',
+    ]
+    expectedMissingStrings = [
+        'super1@user.com',
+        'super2@user.com',
+        'user2@user.com',
+        'user7@user.com',
+        'user9@user.com',
+        'user_country1_noState@user.com',
+        'nzmentor@user.com',
+    ]
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'user9@user.com',
+    ]
+
+    # Users are view only, and no access to school administrators or coordinators
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+    expectedMissingAddInlines = []
+    expectedAddEditableFields = []
+    expectedChangeEditableFields = []
+    expectedChangeInlines = []
+    expectedMissingChangeInlines = [
+        'Coordinator of',
+        'School administrator of',
+    ]
+
+    @classmethod
+    def additionalSetup(cls):
+        super().additionalSetup()
+        createTeams(cls)
+        Team.objects.create(event=cls.state2_openCompetition, division=cls.division3, mentorUser=cls.user_state2_school3_mentor4, school=cls.school3_state2, name='Team 4')
+        # Access to registered users only lasts for recent events
+        Event.objects.update(year=datetime.date.today().year)
+
+class Test_User_EventFullCoordinator(User_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_User_EventViewCoordinator(User_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass

@@ -1,5 +1,5 @@
 from regions.models import Country, Region
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
@@ -180,6 +180,20 @@ class Test_Country_CountryWideFullCoordinator(Country_Coordinators_Base, Base_Te
     ]
 
 class Test_Country_ViewCoordinator(Country_StateCoordinators_Base, Base_Test_ViewCoordinator, TestCase):
+    pass
+
+class Country_EventCoordinators_Base(Country_StateCoordinators_Base):
+    # Both events are in country 1 by default, so use a country 2 event for the second event
+    secondCoordinatedEvent = 'country2_state1_openCompetition'
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'NZL',
+    ]
+
+class Test_Country_EventFullCoordinator(Country_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_Country_EventViewCoordinator(Country_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
     pass
 
 # State
@@ -456,6 +470,34 @@ class Test_State_ViewCoordinator(State_Coordinators_Base, Base_Test_ViewCoordina
         ('typeWebsite', 'Website'),
     ]
 
+class State_EventCoordinators_Base(State_Coordinators_Base):
+    # States are view only for event coordinators, and only the event's state
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'State 2',
+    ]
+
+    expectedMissingChangeInlines = [
+        'Coordinators',
+    ]
+    expectedChangeReadonlyFields = [
+        ('typeCompetition', 'Competition'),
+        ('typeUserRegistration', 'User registration'),
+        ('typeCountryWide', 'Country-wide'),
+        ('typeWebsite', 'Website'),
+    ]
+
+class Test_State_EventFullCoordinator(State_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_State_EventViewCoordinator(State_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
+
 # Region
 
 class Region_Base:
@@ -602,4 +644,10 @@ class Test_Region_ViewCoordinator(Region_Coordinators_Base, Base_Test_ViewCoordi
 
         self.assertNotContains(response, 'State 1')
         self.assertNotContains(response, 'State 2')
+
+class Test_Region_EventFullCoordinator(EventCoordinatorNoAccessMixin, Region_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_Region_EventViewCoordinator(EventCoordinatorNoAccessMixin, Region_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
 

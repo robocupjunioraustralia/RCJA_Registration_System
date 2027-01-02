@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createStates, createUsers, createSchools, createCountry2, createEvents, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, createStates, createUsers, createSchools, createCountry2, createEvents, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS
 
 from django.http import HttpRequest
 from django.test import TestCase
@@ -9,7 +9,7 @@ import datetime
 
 from events.models import Event, Division, Year, AvailableDivision, Venue
 from eventfiles.models import MentorEventFileType, EventAvailableFileType
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
 from teams.models import Team
 
 # Division
@@ -155,6 +155,22 @@ class Test_Division_CountryWideFullCoordinator(Division_Coordinators_Base, Base_
 class Test_Division_ViewCoordinator(Division_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass
 
+# Divisions are view only for event coordinators, for the event's state and country-wide divisions
+class Division_EventCoordinators_Base(Division_Coordinators_Base):
+    expectedTwoEventListItems = 4
+    expectedTwoEventStrings = [
+        'Division 2',
+    ]
+
+class Test_Division_EventFullCoordinator(Division_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+class Test_Division_EventViewCoordinator(Division_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
+
 # Year
 
 class Test_YearAdmin(TestCase):
@@ -295,6 +311,22 @@ class Test_Venue_ViewCoordinator(Venue_Coordinators_Base, Base_Test_ViewCoordina
         self.assertNotContains(response, "Filtered to: ")
 
 # Event
+
+# Venues are view only for event coordinators, for the event's state
+class Venue_EventCoordinators_Base(Venue_Coordinators_Base):
+    expectedTwoEventListItems = 3
+    expectedTwoEventStrings = [
+        'Venue 3',
+    ]
+
+class Test_Venue_EventFullCoordinator(Venue_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+class Test_Venue_EventViewCoordinator(Venue_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
 
 class Event_Base:
     modelName = 'Event'
@@ -625,6 +657,7 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
     expectedChangeInlines = [
         'Available Divisions',
         'Event Available File Types',
+        'Event coordinators',
     ]
     expectedMissingChangeInlines = []
 
@@ -637,6 +670,9 @@ class Test_Event_SuperUser(AdditionalEventTestsMixin, Event_Base, Base_Test_Supe
     ]
     expectedChangeEditableFields = [
         ('status', 'Status'), # No teams or invoices created in setup data
+        ('state', 'State'),
+        ('year', 'Year'),
+        ('countryWide', 'Country-wide event'),
     ]
     expectedChangeReadonlyFields = [
         ('eventType', 'Event type'),
@@ -670,6 +706,7 @@ class Test_Event_FullCoordinator(AdditionalEventTestsMixin, Event_Coordinators_B
     expectedChangeInlines = [
         'Available Divisions',
         'Event Available File Types',
+        'Event coordinators',
     ]
     expectedMissingChangeInlines = []
 
@@ -682,11 +719,76 @@ class Test_Event_FullCoordinator(AdditionalEventTestsMixin, Event_Coordinators_B
     ]
     expectedChangeEditableFields = [
         ('status', 'Status'), # No teams or invoices created in setup data
+        ('state', 'State'),
+        ('year', 'Year'),
+        ('countryWide', 'Country-wide event'),
     ]
     expectedChangeReadonlyFields = [
         ('eventType', 'Event type'),
         ('cmsLink', 'View CMS'),
     ]
+
+    # Event coordinator inline user field, limited to users the coordinator can view
+
+    def appointEventCoordinator(self, user):
+        return EventCoordinator.objects.create(user=user, event=self.state1_openCompetition, permissionLevel='full', position='Position')
+
+    def postEventCoordinator(self, user, existing=None, permissionLevel='full'):
+        payload = self.validPayload.copy()
+        payload.update({
+            'eventcoordinator_set-TOTAL_FORMS': 1,
+            'eventcoordinator_set-INITIAL_FORMS': 1 if existing else 0,
+            'eventcoordinator_set-0-id': existing.pk if existing else '',
+            'eventcoordinator_set-0-event': self.state1ObjID,
+            'eventcoordinator_set-0-user': user.pk,
+            'eventcoordinator_set-0-permissionLevel': permissionLevel,
+            'eventcoordinator_set-0-position': 'Position',
+        })
+        return self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)), data=payload)
+
+    def assertEventCoordinatorSaved(self, response, user, permissionLevel='full'):
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        coordinator = EventCoordinator.objects.get(event=self.state1_openCompetition)
+        self.assertEqual((coordinator.user, coordinator.permissionLevel), (user, permissionLevel))
+
+    def assertEventCoordinatorUserRejected(self, response):
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        formset = self.getInlineFormset(response, EventCoordinator)
+        self.assertEqual(formset.errors[0]['user'], ['Select a valid choice. That choice is not one of the available choices.'])
+
+    def testPostAddEventCoordinatorOwnStateUser(self):
+        response = self.postEventCoordinator(self.user_state1_school1_mentor1)
+
+        self.assertEventCoordinatorSaved(response, self.user_state1_school1_mentor1)
+
+    def testPostAddEventCoordinatorOtherStateUser(self):
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4)
+
+        self.assertEventCoordinatorUserRejected(response)
+        self.assertFalse(EventCoordinator.objects.exists())
+
+    def testPostChangeEventCoordinatorOwnStateUser(self):
+        existing = self.appointEventCoordinator(self.user_state1_school1_mentor1)
+
+        response = self.postEventCoordinator(self.user_state1_school1_mentor2, existing)
+
+        self.assertEventCoordinatorSaved(response, self.user_state1_school1_mentor2)
+
+    def testPostChangeEventCoordinatorOtherStateUser(self):
+        existing = self.appointEventCoordinator(self.user_state1_school1_mentor1)
+
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4, existing)
+
+        self.assertEventCoordinatorUserRejected(response)
+        existing.refresh_from_db()
+        self.assertEqual(existing.user, self.user_state1_school1_mentor1)
+
+    def testPostChangeEventCoordinatorKeepsExistingOtherStateUser(self):
+        existing = self.appointEventCoordinator(self.user_state2_school3_mentor4)
+
+        response = self.postEventCoordinator(self.user_state2_school3_mentor4, existing, permissionLevel='viewall')
+
+        self.assertEventCoordinatorSaved(response, self.user_state2_school3_mentor4, 'viewall')
 
     # Additional tests
 
@@ -734,3 +836,66 @@ class Test_Event_ViewCoordinator(Event_Coordinators_Base, Base_Test_ViewCoordina
     def test_changelist_has_filter_message(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
         self.assertContains(response, "Filtered to: ")
+
+class Event_EventCoordinators_Base(Event_Base):
+    expectedListItems = 1
+    expectedStrings = [
+        'State 1 Open Competition',
+    ]
+    expectedMissingStrings = [
+        'State 1 Open Workshop',
+        'State 1 Closed Competition 1',
+        'State 2 Open Competition',
+        'NZ Open Competition',
+        'NZ Open Workshop',
+    ]
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+    ]
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'State 2 Open Competition',
+    ]
+    # Event coordinators can't add or delete events
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+
+class Test_Event_EventFullCoordinator(Event_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    objectsToRefresh = ['state1_openCompetition']
+    expectedChangeInlines = [
+        'Available Divisions',
+        'Event Available File Types',
+    ]
+    expectedMissingChangeInlines = [
+        'Event coordinators',
+    ]
+    expectedChangeEditableFields = [
+        ('name', 'Name'),
+        ('status', 'Status'),
+    ]
+    expectedChangeReadonlyFields = [
+        ('state', 'State'),
+        ('year', 'Year'),
+        ('countryWide', 'Country-wide event'),
+    ]
+
+    def testPostChangeCannotMoveEvent(self):
+        payload = self.validPayload.copy()
+        payload['state'] = self.state2.id
+        payload['year'] = 2022
+        payload['countryWide'] = 'on'
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)), data=payload)
+        self.assertEqual(response.status_code, POST_SUCCESS)
+
+        self.state1_openCompetition.refresh_from_db()
+        self.assertEqual(self.state1_openCompetition.name, payload['name'])
+        self.assertEqual(self.state1_openCompetition.state, self.state1)
+        self.assertEqual(self.state1_openCompetition.year, self.year.year)
+        self.assertFalse(self.state1_openCompetition.countryWide)
+
+class Test_Event_EventViewCoordinator(Event_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    expectedMissingChangeInlines = [
+        'Event coordinators',
+    ]

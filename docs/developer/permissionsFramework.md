@@ -148,4 +148,4 @@ Returns a dictionary of dictionaries that specifies the filtering of foreign key
 
 ## Testing
 
-`common/baseTests` has base classes for testing admin permissions with each type of user, including `Base_Test_EventFullCoordinator` and `Base_Test_EventViewCoordinator`. Set `coordinatedEvent` and `country2CoordinatedEvent` where the objects under test don't belong to the default events.
+`common/baseTests` has base classes for testing admin permissions with each type of user, including `Base_Test_EventFullCoordinator` and `Base_Test_EventViewCoordinator`. Implement both for every model admin, adding `EventCoordinatorNoAccessMixin` where event coordinators have no access. Set `coordinatedEvent`, `country2CoordinatedEvent` and `secondCoordinatedEvent` where the objects under test don't belong to the default events, and `visitorField` on user and school admins. Unit tests for the permission utilities are in `coordination/tests/test_permissionUtilsUnitTests.py`.

@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Admin_Test, POST_VALIDATION_FAILURE, GET_DENIED_ALL, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, Base_Admin_Test, POST_VALIDATION_FAILURE, GET_DENIED_ALL, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -134,6 +134,12 @@ class Test_Coordinator_CountryWideFullCoordinator(Coordinator_Base, Base_Test_Co
         payload['state'] = self.state2.id
         response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
         self.assertEqual(response.status_code, POST_SUCCESS)
+
+class Test_Coordinator_EventFullCoordinator(EventCoordinatorNoAccessMixin, Coordinator_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_Coordinator_EventViewCoordinator(EventCoordinatorNoAccessMixin, Coordinator_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
 
 class Test_Coordinator_ViewCoordinator(Coordinator_Base, Base_Admin_Test, TestCase):
     listLoadsCode = GET_DENIED_ALL

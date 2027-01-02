@@ -1,12 +1,14 @@
 from regions.models import Country
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorRegistrationTestsMixin, SavedRegistrationValuesTestsMixin, createEvents, createWorkshopAttendees, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
 
 import datetime
 
+from events.models import Event
 from schools.models import SchoolAdministrator
+from workshops.models import WorkshopAttendee
 
 # WorkshopAttendee
 
@@ -178,7 +180,7 @@ class WorkshopAttendee_Coordinators_Base(WorkshopAttendee_Base):
         'NZFirst NZLast',
     ]
 
-class Test_WorkshopAttendee_FullCoordinator(AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
+class Test_WorkshopAttendee_FullCoordinator(SavedRegistrationValuesTestsMixin, AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
 
     # Additional tests
 
@@ -219,3 +221,31 @@ class Test_WorkshopAttendee_ViewCoordinator(WorkshopAttendee_Coordinators_Base, 
 
         self.assertNotContains(response, self.state1_openWorkshop.name)
         self.assertNotContains(response, self.state2_openWorkshop.name)
+
+class WorkshopAttendee_EventCoordinators_Base(WorkshopAttendee_Coordinators_Base):
+    coordinatedEvent = 'state1_openWorkshop'
+    country2CoordinatedEvent = 'country2_state1_openWorkshop'
+    secondCoordinatedEvent = 'state2_openWorkshop'
+    expectedTwoEventListItems = 3
+    expectedTwoEventStrings = [
+        'First 3 Last 3',
+    ]
+
+    @classmethod
+    def additionalSetup(cls):
+        super().additionalSetup()
+        # Mentors and schools can only be selected if entered in a recent event
+        Event.objects.update(year=datetime.date.today().year)
+
+class Test_WorkshopAttendee_EventFullCoordinator(SavedRegistrationValuesTestsMixin, EventCoordinatorRegistrationTestsMixin, AdditionalWorkshopAttendeePostTestsMixin, WorkshopAttendee_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+
+    def createRegistration(self, mentorUser, school):
+        WorkshopAttendee.objects.create(event=self.state1_openWorkshop, division=self.division3, mentorUser=mentorUser, school=school, firstName='Other', lastName='Mentor', yearLevel=10, attendeeType='student', gender='male')
+
+    def testNotAdminOfSchool(self):
+        # Mentor has to be entered in the event to be selectable
+        self.createRegistration(self.user_state1_school2_mentor3, self.school2_state1)
+        super().testNotAdminOfSchool()
+
+class Test_WorkshopAttendee_EventViewCoordinator(WorkshopAttendee_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass

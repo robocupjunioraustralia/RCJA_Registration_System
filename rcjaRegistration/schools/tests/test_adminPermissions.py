@@ -1,9 +1,13 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, POST_SUCCESS, POST_VALIDATION_FAILURE
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, createEvents, createTeams, POST_SUCCESS, POST_VALIDATION_FAILURE
 
 from django.test import TestCase
 from django.urls import reverse
 
+import datetime
+
+from events.models import Event
 from schools.models import Campus
+from teams.models import Team
 
 # School
 
@@ -17,6 +21,7 @@ class School_Base:
     expectedCountry2Strings = [
         'NZ School',
     ]
+    visitorField = 'school'
     validPayload = {
         'name': 'School 5',
         'state': 0,
@@ -30,6 +35,10 @@ class School_Base:
         'schooladministrator_set-MIN_NUM_FORMS': 0,
         'schooladministrator_set-MAX_NUM_FORMS': 1000,
     }
+
+    @classmethod
+    def additionalSetup(cls):
+        createEvents(cls)
 
     @classmethod
     def updatePayload(cls):
@@ -183,6 +192,41 @@ class Test_School_CountryWideFullCoordinator(School_Base, Base_Test_CountryWideF
 class Test_School_ViewCoordinator(School_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass
 
+class School_EventCoordinators_Base(School_Base):
+    # Only schools entered in the coordinated event can be viewed
+    expectedListItems = 1
+    expectedStrings = [
+        'School 1',
+    ]
+    expectedMissingStrings = [
+        'School 2',
+        'School 3',
+        'School 4',
+        'NZ School',
+    ]
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'School 3',
+    ]
+
+    @classmethod
+    def additionalSetup(cls):
+        super().additionalSetup()
+        createTeams(cls)
+        Team.objects.create(event=cls.state2_openCompetition, division=cls.division3, mentorUser=cls.user_state2_school3_mentor4, school=cls.school3_state2, name='Team 4')
+        # Access to registered schools only lasts for recent events
+        Event.objects.update(year=datetime.date.today().year)
+
+class Test_School_EventFullCoordinator(School_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    # Schools are view only, even for full event coordinators
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+class Test_School_EventViewCoordinator(School_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass
+
 # School Administrator
 
 class SchoolAdministrator_Base:
@@ -270,4 +314,10 @@ class Test_SchoolAdministrator_CountryWideFullCoordinator(SchoolAdministrator_Ba
     ]
 
 class Test_SchoolAdministrator_ViewCoordinator(SchoolAdministrator_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
+    pass
+
+class Test_SchoolAdministrator_EventFullCoordinator(EventCoordinatorNoAccessMixin, SchoolAdministrator_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_SchoolAdministrator_EventViewCoordinator(EventCoordinatorNoAccessMixin, SchoolAdministrator_Base, Base_Test_EventViewCoordinator, TestCase):
     pass

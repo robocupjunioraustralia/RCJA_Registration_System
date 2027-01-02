@@ -1,4 +1,4 @@
-from common.baseTests import Base_Admin_Test, Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_CountryWideFullCoordinator, createAssociationMemberships, GET_DENIED_ALL, POST_VALIDATION_FAILURE, POST_SUCCESS, POST_DENIED
+from common.baseTests import Base_Admin_Test, Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_CountryWideFullCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, createAssociationMemberships, GET_DENIED_ALL, POST_VALIDATION_FAILURE, POST_SUCCESS, POST_DENIED
 
 from django.http import HttpRequest
 from django.test import TestCase
@@ -324,3 +324,9 @@ class Test_AssociationMember_CountryWideAssociationManager(Test_AssociationMembe
 
 class Test_AssociationMember_ViewCoordinator(AssociationMember_StateCoordinator_Base, TestCase):
     coordinatorEmail = 'email_user_state1_viewcoordinator'
+
+class Test_AssociationMember_EventFullCoordinator(EventCoordinatorNoAccessMixin, AssociationMember_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_AssociationMember_EventViewCoordinator(EventCoordinatorNoAccessMixin, AssociationMember_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass

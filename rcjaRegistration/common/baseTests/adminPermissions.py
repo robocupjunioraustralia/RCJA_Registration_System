@@ -1,10 +1,18 @@
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils import timezone
 
-from coordination.models import Coordinator
+import datetime
+import re
+
+from association.models import AssociationMember
+from coordination.models import Coordinator, EventCoordinator
+from events.models import Event
 from regions.models import Country
+from teams.models import Team
+from users.models import User
 
-from .populateDatabase import createStates, createUsers, createSchools, createCountry2
+from .populateDatabase import createStates, createUsers, createSchools, createCountry2, createEvents
 
 """ Status codes
 Get
@@ -363,7 +371,8 @@ class DoesLoadBase(Base):
         for expectedField in fields:
             self.assertNotContains(response, f'id="id_{expectedField[0]}"')
             self.assertNotContains(response, f'name="{expectedField[0]}"')
-            self.assertContains(response, f'<label>{expectedField[1]}:</label>')
+            # Booleans have a class on the label
+            self.assertRegex(response.content.decode(), f'<label( class="inline")?>{re.escape(expectedField[1])}:</label>')
 
     def checkEditable(self, response, fields):
         for expectedField in fields:
@@ -442,6 +451,63 @@ class CoordinatorBase(DoesLoadBase):
             self.assertNotContains(response, 'Save and continue editing')
             self.assertContains(response, 'Close')
 
+    # Users and schools from outside the coordinator's state or country
+    # Set visitorField on the user and school admins, to the registration field holding the object under test
+    visitorField = None
+    otherStateVisitor = {'mentorUser': 'user_state2_school3_mentor4', 'school': 'school3_state2'}
+    otherCountryVisitor = {'mentorUser': 'user_country2_state1_school1_mentor1', 'school': 'country2_school1_state1'}
+    visitors = [otherStateVisitor, otherCountryVisitor]
+
+    def visitorObjects(self):
+        """Yields each visitor and the object under test for it"""
+        if self.visitorField is None:
+            return
+
+        for visitor in self.visitors:
+            obj = getattr(self, visitor[self.visitorField])
+            with self.subTest(visitor=str(obj)):
+                yield visitor, obj
+
+    def enterVisitor(self, visitor):
+        """Connect the visitor to the coordinator by entering them in the event they coordinate"""
+        mentorUser = getattr(self, visitor['mentorUser'])
+        # Access to connected objects only lasts for recent events
+        Event.objects.filter(pk=self.state1_openCompetition.pk).update(year=datetime.date.today().year)
+        Team.objects.create(
+            event=self.state1_openCompetition,
+            division=self.division3,
+            mentorUser=mentorUser,
+            school=getattr(self, visitor['school']),
+            name=f'Visitor {mentorUser.pk}',
+        )
+
+    def listedObjects(self):
+        return self.client.get(reverse(f'admin:{self.modelURLName}_changelist')).context['cl'].result_list
+
+    def testUnconnectedVisitorNotListed(self):
+        for visitor, obj in self.visitorObjects():
+            self.assertNotIn(obj, self.listedObjects())
+
+    def testConnectedVisitorListed(self):
+        for visitor, obj in self.visitorObjects():
+            self.enterVisitor(visitor)
+            self.assertIn(obj, self.listedObjects())
+
+    def testUnconnectedVisitorNotViewable(self):
+        for visitor, obj in self.visitorObjects():
+            response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(obj.pk,)))
+            self.assertObjectNotFoundRedirect(response)
+
+    def testConnectedVisitorReadOnly(self):
+        for visitor, obj in self.visitorObjects():
+            self.enterVisitor(visitor)
+            url = reverse(f'admin:{self.modelURLName}_change', args=(obj.pk,))
+
+            response = self.client.get(url)
+            self.assertNotContains(response, 'Save')
+            self.assertContains(response, 'Close')
+            self.assertEqual(self.client.post(url, data={}).status_code, POST_DENIED)
+
 class Base_Test_FullCoordinator(CoordinatorBase):
     """Test admin access with a coordinator with full permisisons to state 1"""
     listLoadsCode = GET_SUCCESS
@@ -476,6 +542,9 @@ class Base_Test_CountryWideFullCoordinator(CoordinatorBase):
 
     addPostCode = POST_SUCCESS
     changePostCode = POST_SUCCESS
+
+    # Other states are already accessible, so only visitors from other countries are outside the coordinator's access
+    visitors = [CoordinatorBase.otherCountryVisitor]
 
     # Map of payload field name to the name of a country 2 object attribute, used to test add is rejected for foreign keys to country 2 objects
     country2AddPayload = {}
@@ -572,6 +641,209 @@ class Base_Test_ViewCoordinator(CoordinatorBase):
         super().setUp()
         self.client.login(request=HttpRequest(), username=self.email_user_state1_viewcoordinator, password=self.password)
         self.loggedInUser = self.user_state1_viewcoordinator
+
+    def testChangeReadOnly(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
+        self.assertNotContains(response, 'Save')
+        self.assertNotContains(response, 'Save and continue editing')
+        self.assertContains(response, 'Close')
+
+class EventCoordinatorBase(CoordinatorBase):
+    """Provides setup for users whose only admin access is as a coordinator of a single event"""
+    # Names of the event attributes coordinated in country 1 and country 2
+    coordinatedEvent = 'state1_openCompetition'
+    country2CoordinatedEvent = 'country2_state1_openCompetition'
+    eventPermissionLevel = None
+    email_user_eventcoordinator = 'eventcoordinator@user.com'
+
+    # The inherited list tests cover coordinating one event, these are for also coordinating a second event
+    # expectedTwoEventStrings are the strings listed in addition to expectedStrings
+    secondCoordinatedEvent = 'state2_openCompetition'
+    expectedTwoEventListItems = None
+    expectedTwoEventStrings = []
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        if not hasattr(cls, cls.coordinatedEvent):
+            createEvents(cls)
+        cls.user_eventcoordinator = User.objects.create_user(
+            email=cls.email_user_eventcoordinator,
+            password=cls.password,
+            adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
+            homeCountry=cls.state1.country,
+            homeState=cls.state1,
+        )
+        AssociationMember.objects.create(
+            user=cls.user_eventcoordinator,
+            country=cls.state1.country,
+            birthday=datetime.date.today() - datetime.timedelta(days=20*365),
+            rulesAcceptedDate=timezone.now(),
+            membershipStartDate=timezone.now(),
+        )
+        cls.coord_eventcoordinator = EventCoordinator.objects.create(
+            user=cls.user_eventcoordinator,
+            event=getattr(cls, cls.coordinatedEvent),
+            permissionLevel=cls.eventPermissionLevel,
+            position='Text',
+        )
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(request=HttpRequest(), username=self.email_user_eventcoordinator, password=self.password)
+        self.loggedInUser = self.user_eventcoordinator
+
+    def coordinateEvent(self, eventName):
+        EventCoordinator.objects.create(
+            user=self.loggedInUser,
+            event=getattr(self, eventName),
+            permissionLevel=self.eventPermissionLevel,
+            position='Text',
+        )
+
+    def makeCountry2Admin(self):
+        self.coordinateEvent(self.country2CoordinatedEvent)
+
+    def testListCorrectNumberTwoEvents(self):
+        self.coordinateEvent(self.secondCoordinatedEvent)
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+        self.assertContains(response, f'{self.expectedTwoEventListItems} {self.modelName}')
+
+    def testListCorrectContentTwoEvents(self):
+        self.coordinateEvent(self.secondCoordinatedEvent)
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
+
+        for expectedString in self.expectedStrings + self.expectedTwoEventStrings:
+            self.assertContains(response, expectedString)
+
+        for expectedMissingString in self.expectedMissingStrings:
+            if expectedMissingString not in self.expectedTwoEventStrings:
+                self.assertNotContains(response, expectedMissingString)
+
+class EventCoordinatorNoAccessMixin:
+    """For models event coordinators have no access to, so only the denied cases apply. Must be the first base class"""
+    listLoadsCode = GET_DENIED_ALL
+    changeLoadsCode = GET_DENIED_ALL
+    countryWideChangeLoadsCode = GET_DENIED_ALL
+    wrongStateCode = GET_DENIED_ALL
+    addLoadsCode = GET_DENIED_ALL
+    deleteLoadsCode = GET_DENIED_ALL
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
+
+    # Tests of list contents and page contents don't apply without access
+    testListCorrectNumber = None
+    testListCorrectContent = None
+    testListCorrectNumberTwoEvents = None
+    testListCorrectContentTwoEvents = None
+    testListMultipleCountriesNoneSelected = None
+    testListMultipleCountriesSelectedCountry = None
+    testChangeLoadsMultipleCountriesSelectedCountry = None
+    testListDisplayCountryDefault = None
+    testListDisplayCountryMultipleCountriesNoneSelected = None
+    testListDisplayCountryMultipleCountriesSelectedCountry = None
+    testChangeEditable = None
+    testChangeReadOnly = None
+
+class SavedRegistrationValuesTestsMixin:
+    """For teams and workshop attendees, the saved mentor and school can be kept by coordinators who can't view them"""
+    def testPostChangeKeepsSavedUnviewableMentorAndSchool(self):
+        mentorUser, school = self.user_state2_school3_mentor4, self.school3_state2
+        obj = getattr(self, self.state1Obj)
+        type(obj).objects.filter(pk=obj.pk).update(mentorUser=mentorUser, school=school)
+        # Users and schools from elsewhere are only viewable while the event is recent
+        Event.objects.filter(pk=obj.event_id).update(year=datetime.date.today().year - 2)
+
+        for url in [
+            reverse('admin:users_user_change', args=(mentorUser.pk,)),
+            reverse('admin:schools_school_change', args=(school.pk,)),
+        ]:
+            self.assertEqual(self.client.get(url).status_code, GET_DENIED, url)
+
+        payload = dict(self.validPayload, mentorUser=mentorUser.pk, school=school.pk)
+        response = self.client.post(reverse(f'admin:{self.modelURLName}_change', args=(obj.pk,)), data=payload)
+
+        self.assertEqual(response.status_code, POST_SUCCESS)
+        obj.refresh_from_db()
+        self.assertEqual((obj.mentorUser, obj.school), (mentorUser, school))
+
+class EventCoordinatorRegistrationTestsMixin:
+    """Mentor and school choices for event coordinators adding and changing teams and workshop attendees.
+    Only mentors and schools entered in their event are viewable, so only those can be selected.
+    createRegistration(mentorUser, school) must be defined to enter them in the coordinated event."""
+    invalidChoice = 'Select a valid choice. That choice is not one of the available choices.'
+
+    def postRegistration(self, page, mentorUser, school):
+        args = (self.state1ObjID,) if page == 'change' else ()
+        payload = dict(self.validPayload, mentorUser=mentorUser.pk, school=school.pk)
+        return self.client.post(reverse(f'admin:{self.modelURLName}_{page}', args=args), data=payload)
+
+    def checkViewableMentorAndSchoolAccepted(self, page):
+        mentorUser, school = self.user_state1_school2_mentor3, self.school2_state1
+        self.createRegistration(mentorUser, school)
+
+        response = self.postRegistration(page, mentorUser, school)
+        self.assertEqual(response.status_code, POST_SUCCESS)
+
+        model = response.wsgi_request.resolver_match.func.model_admin.model
+        obj = model.objects.get(pk=self.state1ObjID) if page == 'change' else model.objects.latest('pk')
+        self.assertEqual((obj.mentorUser, obj.school), (mentorUser, school))
+
+    def checkUnviewableMentorAndSchoolDenied(self, page):
+        response = self.postRegistration(page, self.user_state2_school3_mentor4, self.school3_state2)
+
+        self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+        form = response.context['adminform'].form
+        self.assertIn(self.invalidChoice, form.errors.get('mentorUser', []))
+        self.assertIn(self.invalidChoice, form.errors.get('school', []))
+
+    def testPostAddViewableMentorAndSchool(self):
+        self.checkViewableMentorAndSchoolAccepted('add')
+
+    def testPostChangeViewableMentorAndSchool(self):
+        self.checkViewableMentorAndSchoolAccepted('change')
+
+    def testPostAddUnviewableMentorAndSchool(self):
+        self.checkUnviewableMentorAndSchoolDenied('add')
+
+    def testPostChangeUnviewableMentorAndSchool(self):
+        self.checkUnviewableMentorAndSchoolDenied('change')
+
+class Base_Test_EventFullCoordinator(EventCoordinatorBase):
+    """Test admin access with a coordinator with full permissions to an event in state 1.
+    The codes are the defaults for objects belonging to the event, override for models that are view only."""
+    eventPermissionLevel = 'full'
+
+    listLoadsCode = GET_SUCCESS
+    changeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_DENIED
+
+    addLoadsCode = GET_SUCCESS
+    deleteLoadsCode = GET_SUCCESS
+
+    addPostCode = POST_SUCCESS
+    changePostCode = POST_SUCCESS
+
+    def testChangeEditable(self):
+        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
+        if self.changePostCode == POST_SUCCESS:
+            self.assertContains(response, 'Save and continue editing')
+        else:
+            self.assertNotContains(response, 'Save and continue editing')
+
+class Base_Test_EventViewCoordinator(EventCoordinatorBase):
+    """Test admin access with a coordinator with view permissions to an event in state 1"""
+    eventPermissionLevel = 'viewall'
+
+    listLoadsCode = GET_SUCCESS
+    changeLoadsCode = GET_SUCCESS
+    countryWideChangeLoadsCode = GET_DENIED
+
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+
+    addPostCode = POST_DENIED
+    changePostCode = POST_DENIED
 
     def testChangeReadOnly(self):
         response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))

@@ -1,4 +1,4 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED, GET_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
@@ -93,3 +93,27 @@ class Test_Invoice_CountryWideFullCoordinator(Invoice_Base, Base_Test_CountryWid
 
 class Test_Invoice_ViewCoordinator(Invoice_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     pass
+
+class Invoice_EventCoordinators_Base(Invoice_Coordinators_Base):
+    expectedTwoEventListItems = 2
+    expectedTwoEventStrings = [
+        'State 2 Open Competition',
+    ]
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Open Competition',
+    ]
+    expectedMissingStrings = [
+        'State 2 Open Competition',
+        'State 1 Open Workshop',
+        'NZ Open Competition',
+        'NZ Open Workshop',
+    ]
+
+class Test_Invoice_EventFullCoordinator(Invoice_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+    addPostCode = POST_DENIED
+    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
+
+class Test_Invoice_EventViewCoordinator(EventCoordinatorNoAccessMixin, Invoice_Base, Base_Test_EventViewCoordinator, TestCase):
+    """View event coordinators have no access to invoices"""
