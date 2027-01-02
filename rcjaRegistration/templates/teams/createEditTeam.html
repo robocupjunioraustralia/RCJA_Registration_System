@@ -135,7 +135,7 @@
 
 
                 <input class="primary ui button" type="submit" value="Save" />
-                {% if not team %}
+                {% if not team and not sourceTeam %}
                     <input class="primary ui button" type="submit" name="add_text" value="Save & Add Another" />
                 {% endif %}
                 
