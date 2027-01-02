@@ -2,7 +2,7 @@ from django.core.exceptions import ObjectDoesNotExist, MultipleObjectsReturned
 
 from schools.models import Campus
 
-from .models import Team, Student, HardwarePlatform, SoftwarePlatform
+from .models import Team, Student
 from .forms import TeamForm, StudentForm
 
 import csv
@@ -68,6 +68,10 @@ def divisionOptions(event, user):
     # Use the add team form so the division filtering logic is not duplicated
     return TeamForm(user=user, event=event).fields['division'].queryset
 
+def platformOptions(event, user):
+    form = TeamForm(user=user, event=event)
+    return {field: form.fields[field].queryset for field in ('hardwarePlatform', 'softwarePlatform')}
+
 def campusOptions(user):
     return Campus.objects.filter(school=user.currentlySelectedSchool)
 
@@ -81,12 +85,13 @@ def genderDisplayName(value):
 def optionsTable(event, user):
     # Returns (headers, rows) with one column per restricted field, padded so it can be rendered as a table
     columns = [(DIVISION_HEADER, [division.name for division in divisionOptions(event, user)])]
+    platforms = platformOptions(event, user)
 
     if campusFieldRelevant(user):
         columns.append((CAMPUS_HEADER, [campus.name for campus in campusOptions(user)]))
 
-    columns.append((HARDWARE_PLATFORM_HEADER, [hardwarePlatform.name for hardwarePlatform in HardwarePlatform.objects.all()]))
-    columns.append((SOFTWARE_PLATFORM_HEADER, [softwarePlatform.name for softwarePlatform in SoftwarePlatform.objects.all()]))
+    columns.append((HARDWARE_PLATFORM_HEADER, [hardwarePlatform.name for hardwarePlatform in platforms['hardwarePlatform']]))
+    columns.append((SOFTWARE_PLATFORM_HEADER, [softwarePlatform.name for softwarePlatform in platforms['softwarePlatform']]))
     columns.append((GENDER_HEADER, genderOptions()))
 
     headers = [header for header, options in columns]
@@ -398,8 +403,7 @@ def parseAndValidateCSV(event, user, csvText):
     options = {
         'division': divisionOptions(event, user),
         'campus': campusOptions(user),
-        'hardwarePlatform': HardwarePlatform.objects.all(),
-        'softwarePlatform': SoftwarePlatform.objects.all(),
+        **platformOptions(event, user),
     }
     importedTeams = []
     seenNames = {}
