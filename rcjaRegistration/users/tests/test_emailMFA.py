@@ -357,6 +357,13 @@ class Test_TrustedDevice(Base_Test_EmailMFA, TestCase):
         self.login()
         self.assertContains(self.client.get(reverse('users:verifyLogin')), 'Trust this device for 7 days')
 
+    @override_settings(SESSION_COOKIE_SECURE=True)
+    def testCookieSecureWithSessionCookie(self):
+        self.login()
+        response = self.verify()
+        cookie = next(value for name, value in response.cookies.items() if name.startswith('trustedDevice_'))
+        self.assertTrue(cookie['secure'])
+
     def testNotTrustedByChoice(self):
         self.trustThisDevice(trustDevice=False)
         self.assertCodeRequired(self.login())

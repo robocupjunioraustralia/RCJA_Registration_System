@@ -226,6 +226,7 @@ def setTrustedDevice(request, response, user):
         salt=DEVICE_COOKIE_SALT,
         max_age=settings.EMAIL_MFA_TRUSTED_DEVICE_AGE,
         httponly=True,
-        secure=request.is_secure(),
+        # is_secure is False behind a proxy that terminates HTTPS unless USE_PROXY is set
+        secure=settings.SESSION_COOKIE_SECURE or request.is_secure(),
         samesite='Lax',
     )

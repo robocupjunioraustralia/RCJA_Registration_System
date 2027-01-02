@@ -227,6 +227,10 @@ if DEV_SETTINGS:
 PASSWORD_RESET_TIMEOUT = 86400 # 1 day
 SESSION_COOKIE_AGE = 172800 # 2 days
 
+# Only send cookies over HTTPS, except for local development which uses HTTP
+SESSION_COOKIE_SECURE = not (DEV_SETTINGS and DEBUG)
+CSRF_COOKIE_SECURE = not (DEV_SETTINGS and DEBUG)
+
 # Email MFA, see docs/developer/emailMFA.md
 EMAIL_MFA_ENABLED = env('EMAIL_MFA_ENABLED') # Set to False if email delivery fails and users cannot log in
 EMAIL_MFA_CODE_LIFETIME = 600 # 10 minutes
