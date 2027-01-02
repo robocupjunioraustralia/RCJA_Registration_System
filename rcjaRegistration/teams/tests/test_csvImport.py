@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 from common.baseTests import createStates, createUsers, createSchools, createEvents, createTeams
 
-from teams.models import Team, Student
+from regions.models import Country
+from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform
 
 # Column names come from the model field verbose names
 # Header for a school mentor on an event with the default four members per team
@@ -248,6 +249,50 @@ class TestImportCSVOptionsTable(ImportCSVBase, TestCase):
         response = self.client.get(self.importURL)
         self.assertContains(response, '<th>Division</th><th>Hardware platform</th><th>Software platform</th><th>Gender</th>')
         self.assertNotContains(response, self.campusNote)
+
+class TestImportCSVCountryFiltering(ImportCSVBase, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        HardwarePlatform.objects.create(country=otherCountry, name='HW 1')
+        SoftwarePlatform.objects.create(country=otherCountry, name='HW 1')
+        HardwarePlatform.objects.create(country=otherCountry, name='Foreign hardware')
+        SoftwarePlatform.objects.create(country=otherCountry, name='Foreign software')
+
+    def testTemplateContainsOnlyHeaders(self):
+        response = self.client.get(self.templateURL)
+        self.assertEqual(FULL_HEADER, response.content.decode('utf-8').strip())
+
+    def testOptionsOnlyIncludeEventCountryPlatforms(self):
+        response = self.client.get(self.importURL)
+        headers = response.context['optionHeaders']
+        rows = response.context['optionRows']
+        for header in ('Hardware platform', 'Software platform'):
+            index = headers.index(header)
+            self.assertEqual(['HW 1'], [row[index] for row in rows if row[index]])
+
+    def testSharedNamesResolveToEventCountryPlatforms(self):
+        content = buildCSV(HEADER, VALID_ROW)
+        response = self.preview(content)
+        self.assertContains(response, 'No errors were found')
+        self.assertImportButtonShown(response)
+
+        response = self.importTeams(content)
+        self.assertEqual(302, response.status_code)
+        team = Team.objects.get(event=self.event, name='Team 10')
+        self.assertEqual(self.hardwarePlatform, team.hardwarePlatform)
+        self.assertEqual(self.softwarePlatform, team.softwarePlatform)
+
+    def testForeignPlatformsRejectedInPreviewAndImport(self):
+        content = buildCSV(HEADER, 'Team 10,Division 3,,Foreign hardware,Foreign software,Alice,Smith,7,Female')
+        for submit in (self.preview, self.importTeams):
+            with self.subTest(submit=submit.__name__):
+                response = submit(content)
+                self.assertContains(response, 'Hardware platform: &#x27;Foreign hardware&#x27; is not a valid option. Valid options are: HW 1.')
+                self.assertContains(response, 'Software platform: &#x27;Foreign software&#x27; is not a valid option. Valid options are: HW 1.')
+                self.assertImportButtonNotShown(response)
+                self.assertFalse(Team.objects.filter(event=self.event, name='Team 10').exists())
 
 class TestImportCSVPreview(ImportCSVBase, TestCase):
     def testValidFileShowsImportButton(self):
