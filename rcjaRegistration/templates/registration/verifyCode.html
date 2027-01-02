@@ -1,0 +1,66 @@
+{% extends 'common/base.html' %}
+
+{% block head %}
+<title> Verification code </title>
+{% include 'common/loginBase.html'%}
+{% endblock %}
+
+{% block content %}
+<div class="bg">
+    <div class = "layer">
+        <div class="logincontent">
+            <div class="ui center aligned container grid">
+                <div class="twelve wide mobile six wide computer column ui segment">
+                    <h1> {{ siteDetails.organisationName }}</h1>
+                    <h3>{% if isEmailChange %}Confirm your new email address{% else %}Please verify your email address{% endif %}</h3>
+                    {% if email %}
+                        <p>Enter the code we sent to <strong>{{ email }}</strong></p>
+                    {% endif %}
+                    <h5> For assistance, please contact us <a href="mailto:{{ siteDetails.supportEmail|urlencode:'@' }}?Subject={{ siteDetails.supportEmailSubject|urlencode:'' }}">here</a></h5>
+
+                    {% for message in messages %}
+                        <div class="ui {% if message.tags == 'error' %}negative{% elif message.tags == 'warning' %}warning{% else %}positive{% endif %} message">{{ message }}</div>
+                    {% endfor %}
+
+                    {% if form.errors %}
+                        <div class="ui negative message">
+                            {% for field in form %}{{ field.errors|striptags }}{% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% if form %}
+                        <form method="post" class="ui large form" id="verifyForm">
+                            {% csrf_token %}
+                            <div class="field">
+                                <div class="ui left icon input">
+                                    <i class="key icon"></i>
+                                    {{ form.token }}
+                                </div>
+                            </div>
+                            {% if form.trustDevice %}
+                                <div class="field left-aligned-text">
+                                    <label>{{ form.trustDevice }} {{ form.trustDevice.label }}</label>
+                                </div>
+                            {% endif %}
+                        </form>
+                        <form method="post" style="margin-top: 1em;">
+                            {% csrf_token %}
+                            <button class="ui small teal button" type="submit" name="resend">Resend code</button>
+                        </form>
+                        <form method="post" id="cancelForm">
+                            {% csrf_token %}
+                        </form>
+                        <!-- The buttons use the form attribute so that pressing enter submits the code rather than resending it -->
+                        <div style="display: flex; justify-content: center; gap: 1em; margin-top: 1.5em;">
+                            <button class="ui large primary button" type="submit" form="verifyForm" style="width: 9em; margin: 0;">Verify</button>
+                            <button class="ui large button" type="submit" form="cancelForm" name="cancel" style="width: 9em; margin: 0;">Cancel</button>
+                        </div>
+                    {% else %}
+                        <a class="ui blue button" href="{% url 'users:details' %}">Back to My Details</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

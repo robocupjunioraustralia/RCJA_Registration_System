@@ -1,6 +1,8 @@
 from django.contrib import admin
-from coordination.permissions import InlineAdminPermissions
+from coordination.permissions import AdminPermissions, InlineAdminPermissions
+from common.adminMixins import FKActionsRemove
 
+from regions.admin import CountryAdmin
 from .models import Question, QuestionResponse
 
 # Register your models here.
@@ -21,9 +23,20 @@ class QuestionResponseInline(InlineAdminPermissions, admin.TabularInline):
         return False
 
 @admin.register(Question)
-class QuestionAdmin(admin.ModelAdmin):
+class QuestionAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
     list_display = [
         'shortTitle',
+        'country',
         'questionText',
         'required',
     ]
+
+    # Permissions
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'

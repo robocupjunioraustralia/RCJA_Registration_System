@@ -5,17 +5,18 @@ from django.core.exceptions import ValidationError
 from common.adminMixins import ExportCSVMixin, DifferentAddFieldsMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions, InlineAdminPermissions
 
+from regions.admin import CountryAdmin
 from .models import AssociationMember
 from users.admin import UserAdmin
-from users.models import User
 
 import datetime
 
 @admin.register(AssociationMember)
-class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
+class AssociationMemberAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
-        'getState',
+        'country',
+        'userState',
         'membershipActive',
         'membershipType',
         'approvalStatus',
@@ -23,7 +24,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'membershipEndDate',
     ]
     readonly_fields = [
-        'getState',
+        'userState',
         'homeRegion',
         'email',
         'mobileNumber',
@@ -35,12 +36,13 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     fieldsets = [
         ('User details', {
             'fields': [
+                'country',
                 'user',
                 'birthday',
                 'address',
                 'email',
                 'mobileNumber',
-                'getState',
+                'userState',
                 'homeRegion',
             ]
         }),
@@ -88,7 +90,7 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'user',
         'email',
         'mobileNumber',
-        'getState',
+        'userState',
         'homeRegion',
         'birthday',
         'address',
@@ -186,8 +188,10 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     fkFilterFields = {
         'user': {
             'fieldAdmin': UserAdmin,
-            'fieldModel': User,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        }
     }
 
-    statePermissionsFilterLookup = 'user__homeState__coordinator'
+    countryFilterLookup = 'country'

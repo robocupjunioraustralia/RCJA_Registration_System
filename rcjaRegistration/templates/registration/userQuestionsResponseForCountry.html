@@ -1,0 +1,63 @@
+{% extends 'common/loggedInbase.html' %}
+{% load widget_tweaks %}
+
+{% block head %}
+
+<title> Question Responses </title>
+
+<style>
+ .left-aligned-text {
+    text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="ui aligned container">
+    <div class = "row">
+        <div class = "form form-group left-aligned-text">
+            <h3>{{ country.organisationName|default:"This organisation" }} needs you to answer the following questions before continuing.</h3>           
+            <form method="post" class = "ui form">
+                {% csrf_token %}
+                {{ questionFormset.management_form }}
+
+                <!-- Questions -->
+                {% if questionFormset.non_form_errors %}
+                    <div class="ui message left-aligned-text">
+                        <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+                        {{ questionFormset.non_form_errors }}
+                    </div>
+                {% endif %}
+                {% for questionForm in questionFormset %}
+                    {{questionForm.id|attr:"type:hidden"}}
+                    {{ questionForm.question }}
+                    <div class="ui segment">
+                            <!-- <h4 class="ui dividing header">Campus {{forloop.counter}}</h4> -->
+                            {% if questionForm.errors %}
+                                <div class="ui message left-aligned-text">
+                                    <p class="header">There were some errors in the information you entered. Please correct the following:</p>
+                                    <ul>
+                                        {% for field in questionForm %}
+                                            {% if field.errors %}
+                                                <li>{{ field.label }}: {{ field.errors|striptags }}</li>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                            {% endif %}
+                            <div class="field">
+                                <label> {{questionForm.response.label}}</label>
+                                {{questionForm.response}}
+                            </div>
+                    </div>
+                {% endfor %}
+
+                <input class="primary ui button" type="submit" value="Submit" />
+            </form>
+
+        </div>
+    </div>
+</div>
+
+{% endblock %}

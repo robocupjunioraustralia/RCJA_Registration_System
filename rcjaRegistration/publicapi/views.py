@@ -10,8 +10,9 @@ from common.apiPermissions import ReadOnly
 
 from .serializers import StateSerializer, EventSerializer, SummaryEventSerializer
 
-from events.models import Event
+from events.models import Event, Year
 from regions.models import State
+from regions.utils import getCountryForRequest
 # from publicwebsite.models import CommitteeMember
 
 import datetime
@@ -36,14 +37,21 @@ class StateViewSet(viewsets.ReadOnlyModelViewSet, NestedSerializerActionMinxin):
 
     permission_classes = (ReadOnly,)
 
+    def get_queryset(self):
+        return super().get_queryset().filter(country=getCountryForRequest(self.request))
+
     def eventsBaseQueryset(self, abbreviation, includeGlobal=False):
-        state = get_object_or_404(State, abbreviation__iexact=abbreviation, typeWebsite=True)
-        if state.typeGlobal:
-            return Event.objects.filter(Q(globalEvent=True) | Q(globalEvent=False, state=state), status='published', year__displayEventsOnWebsite=True)
+        country = getCountryForRequest(self.request)
+        state = get_object_or_404(State, abbreviation__iexact=abbreviation, typeWebsite=True, country=country)
+        displayEventsOnWebsiteYears = Year.objects.filter(country=country, displayEventsOnWebsite=True).values_list('year', flat=True)
+        events = Event.objects.filter(state__country=country, status='published', year__in=displayEventsOnWebsiteYears)
+
+        if state.typeCountryWide:
+            return events.filter(Q(countryWide=True) | Q(countryWide=False, state=state))
         elif includeGlobal:
-            return Event.objects.filter(Q(globalEvent=True) | Q(state=state) | Q(state__typeGlobal=True), status='published', year__displayEventsOnWebsite=True)
+            return events.filter(Q(countryWide=True) | Q(state=state) | Q(state__typeCountryWide=True))
         else:
-            return Event.objects.filter(globalEvent=False, state=state, status='published', year__displayEventsOnWebsite=True)
+            return events.filter(countryWide=False, state=state)
 
     def upcomingEventsQueryset(self, abbreviation, includeGlobal):
         return self.eventsBaseQueryset(abbreviation, includeGlobal).filter(Q(startDate__gte=datetime.datetime.today())|Q(startDate=None)).order_by('startDate')

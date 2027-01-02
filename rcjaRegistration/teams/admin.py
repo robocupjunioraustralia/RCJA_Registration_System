@@ -10,33 +10,63 @@ from django.urls import reverse
 
 from .models import PlatformCategory, HardwarePlatform, SoftwarePlatform, Team, Student
 
-from events.admin import BaseWorkshopAttendanceAdmin
+from events.admin import BaseEventAttendanceAdmin
+from regions.admin import CountryAdmin
 
 # Register your models here.
 
 @admin.register(PlatformCategory)
 class PlatformCategoryAdmin(AdminPermissions, admin.ModelAdmin):
-    pass
+    list_display = [
+        '__str__',
+        'country',
+    ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 @admin.register(HardwarePlatform)
 class HardwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'category',
     ]
     list_filter = [
         'category',
     ]
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
+
 @admin.register(SoftwarePlatform)
 class SoftwarePlatformAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'category',
     ]
     list_filter = [
         'category',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 class StudentInline(InlineAdminPermissions, admin.TabularInline):
     model = Student
@@ -54,7 +84,7 @@ class StudentInline(InlineAdminPermissions, admin.TabularInline):
     participationDeedStatus.short_description = 'Participation deed'
 
 @admin.register(Team)
-class TeamAdmin(BaseWorkshopAttendanceAdmin):
+class TeamAdmin(BaseEventAttendanceAdmin):
     list_display = [
         'name',
         'event',
@@ -119,13 +149,13 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
         StudentInline
     ]
 
-    search_fields = BaseWorkshopAttendanceAdmin.search_fields + [
+    search_fields = BaseEventAttendanceAdmin.search_fields + [
         'name',
         'student__firstName',
         'student__lastName',
     ]
 
-    list_filter = BaseWorkshopAttendanceAdmin.list_filter + [
+    list_filter = BaseEventAttendanceAdmin.list_filter + [
         'hardwarePlatform',
         'softwarePlatform',
     ]
@@ -171,10 +201,6 @@ class TeamAdmin(BaseWorkshopAttendanceAdmin):
     formfield_overrides = {
         models.TextField: {'widget': Textarea(attrs={'rows':2, 'cols':40})},
     }
-
-    # State based filtering
-
-    fieldFilteringModel = Team
 
 @admin.register(Student)
 class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
@@ -232,6 +258,8 @@ class StudentAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCS
     }
 
     statePermissionsFilterLookup = 'team__event__state__coordinator'
+    eventPermissionsFilterLookup = 'team__event__eventcoordinator'
+    countryFilterLookup = 'team__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'team__event__state'
     yearSelectedFilterLookup = 'team__event__year'

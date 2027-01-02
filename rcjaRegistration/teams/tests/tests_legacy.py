@@ -1,17 +1,19 @@
+from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
 from django.core.exceptions import ValidationError
 
-from invoices.models import InvoiceGlobalSettings, Invoice, InvoicePayment
+from invoices.models import Invoice, InvoicePayment
 from users.models import User
 from regions.models import State, Region
 from schools.models import School, SchoolAdministrator, Campus
 from events.models import Event, Year, Division, AvailableDivision
 from coordination.models import Coordinator
-from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform
+from teams.models import Team, Student, HardwarePlatform, SoftwarePlatform, PlatformCategory
 from eventfiles.models import MentorEventFileType, EventAvailableFileType
 from association.models import AssociationMember
+from userquestions.models import Question
 
 from teams.forms import TeamForm
 
@@ -21,17 +23,19 @@ import datetime
 def commonSetUp(obj): #copied from events, todo refactor
     obj.username = 'user@user.com'
     obj.password = 'password'
-    obj.user = user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password)
-    obj.newState = State.objects.create(
+    obj.user = user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password)
+    obj.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'),
         typeCompetition=True, typeUserRegistration=True,
         name='Victoria',
         abbreviation='VIC'
     )
     obj.newRegion = Region.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         name='Test Region',
         description='test desc'
     )
     obj.newSchool = School.objects.create(
+        country=Country.objects.get(alphaCode='AUS'),
         name='Melbourne High',
         state=obj.newState,
         region=obj.newRegion
@@ -40,11 +44,11 @@ def commonSetUp(obj): #copied from events, todo refactor
         school=obj.newSchool,
         user=obj.user
     )
-    obj.year = Year.objects.create(year=2019)
-    obj.division = Division.objects.create(name='Division 1 Name')
+    obj.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2019)
+    obj.division = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1 Name')
 
     obj.oldEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old not reg',
         eventType='competition',
@@ -60,7 +64,7 @@ def commonSetUp(obj): #copied from events, todo refactor
     obj.oldEvent.divisions.add(obj.division)
 
     obj.newEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test new not reg',
         eventType='competition',
@@ -76,7 +80,7 @@ def commonSetUp(obj): #copied from events, todo refactor
     obj.newEventAvailableDivision = AvailableDivision.objects.create(division=obj.division, event=obj.newEvent)
 
     obj.oldEventWithTeams = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old yes reg',
         eventType='competition',
@@ -96,15 +100,48 @@ def commonSetUp(obj): #copied from events, todo refactor
 
     login = obj.client.login(request=HttpRequest(), username=obj.username, password=obj.password) 
 
+def createMissingVisitingCountryQuestion(user, event):
+    user.homeCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+    user.save(update_fields=['homeCountry'])
+    Question.objects.create(
+        country=event.getCountry(),
+        shortTitle='Visiting',
+        questionText='Visiting country question',
+        required=True,
+    )
+
 class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actually saved to db properly
     def setUp(self):
         commonSetUp(self)
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
+
+    def testPlatformsFilteredToEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherHardware = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+        otherSoftware = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        response = self.client.get(reverse('teams:create', kwargs={'eventID':self.newEvent.id}))
+
+        form = response.context['form']
+        hardwareIds = set(form.fields['hardwarePlatform'].queryset.values_list('pk', flat=True))
+        softwareIds = set(form.fields['softwarePlatform'].queryset.values_list('pk', flat=True))
+        self.assertIn(self.hardware.pk, hardwareIds)
+        self.assertNotIn(otherHardware.pk, hardwareIds)
+        self.assertIn(self.software.pk, softwareIds)
+        self.assertNotIn(otherSoftware.pk, softwareIds)
 
     def testOpenRegoDoesLoad(self):
         response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
         self.assertEqual(200, response.status_code)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user, self.newEvent)
+
+        response = self.client.get(reverse('teams:create', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testCancelButtonCorrectLink(self):
         response = self.client.get(reverse('teams:create',kwargs={'eventID':self.newEvent.id}))
@@ -282,8 +319,8 @@ class TestTeamCreate(TestCase): #TODO more comprehensive tests, check teams actu
 class TestTeamDetails(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
 
     def testOpenRegistrationDoesLoad(self):
         response = self.client.get(reverse('teams:details',kwargs={'teamID':self.newEventTeam.id}))
@@ -318,8 +355,23 @@ class TestTeamDetails(TestCase):
 class TestTeamEdit(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
+
+    def testPlatformsFilteredToEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherHardware = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+        otherSoftware = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        response = self.client.get(reverse('teams:edit', kwargs={'teamID':self.newEventTeam.id}))
+
+        form = response.context['form']
+        hardwareIds = set(form.fields['hardwarePlatform'].queryset.values_list('pk', flat=True))
+        softwareIds = set(form.fields['softwarePlatform'].queryset.values_list('pk', flat=True))
+        self.assertIn(self.hardware.pk, hardwareIds)
+        self.assertNotIn(otherHardware.pk, hardwareIds)
+        self.assertIn(self.software.pk, softwareIds)
+        self.assertNotIn(otherSoftware.pk, softwareIds)
 
     def testOpenEditDoesLoad(self):
         response = self.client.get(reverse('teams:edit',kwargs={'teamID':self.newEventTeam.id}))
@@ -622,27 +674,27 @@ class TestTeamEdit(TestCase):
         self.assertContains(response, "Year level: Enter a whole number.")
 
 def newCommonSetUp(self):
-        self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
+        self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
 
-        self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
-        self.region2 = Region.objects.create(name='Test Region2', description='test desc')
+        self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='NSW', abbreviation='NSW')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
+        self.region2 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region2', description='test desc')
 
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state1, homeRegion=self.region1)
-        self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
-        self.superUser = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True, is_staff=True)
+        self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state1, homeRegion=self.region1)
+        self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password)
+        self.superUser = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email_superUser, password=self.password, is_superuser=True, is_staff=True)
 
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
-        self.school2 = School.objects.create(name='School 2', state=self.state1, region=self.region1)
-        self.school3 = School.objects.create(name='School 3', state=self.state2, region=self.region2, postcode="1234")
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2', state=self.state1, region=self.region1)
+        self.school3 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 3', state=self.state2, region=self.region2, postcode="1234")
 
         self.campus1 = Campus.objects.create(school=self.school1, name='Campus 1')
         self.campus2 = Campus.objects.create(school=self.school1, name='Campus 2')
 
-        self.year = Year.objects.create(year=2020)
+        self.year = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2020)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.state1,
             name='Test event 1',
             eventType='competition',
@@ -657,16 +709,16 @@ def newCommonSetUp(self):
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=1)).date(),
             directEnquiriesTo = self.user1,
         )
-        self.division1 = Division.objects.create(name='Division 1')
-        self.division2 = Division.objects.create(name='Division 2')
-        self.division3 = Division.objects.create(name='Division 3')
-        self.division4 = Division.objects.create(name='Division 4', state=self.state2)
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2')
+        self.division3 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 3')
+        self.division4 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 4', state=self.state2)
 
-        self.invoiceSettings = InvoiceGlobalSettings.objects.create(
-            invoiceFromName='From Name',
-            invoiceFromDetails='Test Details Text',
-            invoiceFooterMessage='Test Footer Text',
-        )
+        self.country = self.state1.country
+        self.country.invoiceFromName = 'From Name'
+        self.country.invoiceFromDetails = 'Test Details Text'
+        self.country.invoiceFooterMessage = 'Test Footer Text'
+        self.country.save()
 
 class TestTeamDetailsPermissions(TestCase):
     email1 = 'user1@user.com'
@@ -680,6 +732,15 @@ class TestTeamDetailsPermissions(TestCase):
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:details', kwargs={'teamID': self.team1.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testLoginRequired(self):
         url = reverse('teams:details', kwargs={'teamID':self.team1.id})
@@ -751,12 +812,12 @@ class TestTeamDetailsPermissions(TestCase):
         self.assertContains(response, 'You are not an administrator of this team', status_code=403)
 
     def createAvailableFileType(self, daysFromNow):
-        fileType = MentorEventFileType.objects.create(name="File Type 1")
+        fileType = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         EventAvailableFileType.objects.create(event=self.event, fileType=fileType, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=daysFromNow)).date())
 
     def makeUser1Coordinator(self):
-        Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Coordinator')
-        AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+        Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Coordinator')
+        AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
     def testCoordinatorOnlyFileMessage_notShown_mentor_beforeDeadline(self):
         self.createAvailableFileType(daysFromNow=4)
@@ -812,6 +873,15 @@ class TestTeamEditPermissions(TestCase):
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:edit', kwargs={'teamID': self.team1.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testLoginRequired(self):
         url = reverse('teams:edit', kwargs={'teamID':self.team1.id})
@@ -872,11 +942,11 @@ class TestTeamEditPermissions(TestCase):
         self.assertContains(response, 'You are not an administrator of this team', status_code=403)
 
 def createAdditionalEvents(self):
-    self.previousYear = Year.objects.create(year=2019)
-    self.twoYearsAgo = Year.objects.create(year=2018)
-    self.nextYear = Year.objects.create(year=2021)
+    self.previousYear = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2019)
+    self.twoYearsAgo = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2018)
+    self.nextYear = Year.objects.create(country=Country.objects.get(alphaCode='AUS'), year=2021)
     self.previousYearEvent = Event.objects.create(
-        year=self.previousYear,
+        year=self.previousYear.year,
         state=self.state1,
         name='Test event 1 2019',
         eventType='competition',
@@ -895,7 +965,7 @@ def createAdditionalEvents(self):
     self.previousYearStudent = Student.objects.create(team=self.previousYearTeam, firstName='First 1', lastName='Last 1', yearLevel=1, gender='other')
 
     self.newEvent = Event.objects.create(
-        year=self.year,
+        year=self.year.year,
         state=self.state1,
         name='Test event 2',
         eventType='competition',
@@ -944,6 +1014,15 @@ class TestCopyTeamsList(TestCase):
     
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.event)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse('teams:copyTeamsList', kwargs={'eventID': self.event.id}))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testDenied_notPublished(self):
         self.event.status = 'draft'
@@ -1039,7 +1118,7 @@ class TestCopyTeamsList(TestCase):
         self.assertIn(self.previousYearTeam, response.context['availableToCopyTeams'])
 
     def testContext_availableToCopyTeams_twoYearsAgoEventTeamNotIn(self):
-        self.previousYearEvent.year = self.twoYearsAgo
+        self.previousYearEvent.year = self.twoYearsAgo.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeamsList', kwargs={'eventID': self.newEvent.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1048,7 +1127,7 @@ class TestCopyTeamsList(TestCase):
         self.assertNotIn(self.previousYearTeam, response.context['availableToCopyTeams'])
 
     def testContext_availableToCopyTeams_nextYearEventTeamNotIn(self):
-        self.previousYearEvent.year = self.nextYear
+        self.previousYearEvent.year = self.nextYear.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeamsList', kwargs={'eventID': self.newEvent.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1094,8 +1173,8 @@ class TestCopyTeam(TestCase):
         self.team2 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 2', division=self.division1)
         self.team3 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1, school=self.school1)
         createAdditionalEvents(self)
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
 
     def testGetLoads(self):
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.team1.id})
@@ -1103,6 +1182,18 @@ class TestCopyTeam(TestCase):
     
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
+    def testMissingVisitingCountryQuestionDenied(self):
+        createMissingVisitingCountryQuestion(self.user1, self.newEvent)
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+
+        response = self.client.get(reverse(
+            'teams:copyTeam',
+            kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.team1.id},
+        ))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'has required questions that must be completed before accessing this page.', status_code=403)
 
     def testContext_formInitialFilled(self):
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.team1.id})
@@ -1207,7 +1298,7 @@ class TestCopyTeam(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def testDenied_teamTwoYearsAgo(self):
-        self.previousYearEvent.year = self.twoYearsAgo
+        self.previousYearEvent.year = self.twoYearsAgo.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.previousYearTeam.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1217,7 +1308,7 @@ class TestCopyTeam(TestCase):
         self.assertContains(response, 'Team source event year must be current or previous year.', status_code=403)
 
     def testDenied_teamNextYear(self):
-        self.previousYearEvent.year = self.nextYear
+        self.previousYearEvent.year = self.nextYear.year
         self.previousYearEvent.save()
         url = reverse('teams:copyTeam', kwargs={'eventID': self.newEvent.id, 'sourceTeamID': self.previousYearTeam.id})
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
@@ -1393,6 +1484,69 @@ class TestTeamDelete(TestCase):
         self.assertContains(response, 'Registration has closed for this event', status_code=403)
         Team.objects.get(pk=self.team1.pk)
 
+class TestPlatformClean(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testPlatformCategoryCountryCannotChangeWithPlatform(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Existing category')
+        HardwarePlatform.objects.create(country=self.newState.country, name='Existing hardware', category=category)
+        SoftwarePlatform.objects.create(country=self.newState.country, name='Existing software', category=category)
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category.country = otherCountry
+        self.assertRaises(ValidationError, category.full_clean)
+
+    def testPlatformCategoryCountryCanChangeWithoutPlatform(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Category without platforms')
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category.country = otherCountry
+        try:
+            category.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testHardwareAndSoftwareCategoriesMustMatchCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category = PlatformCategory.objects.create(country=otherCountry, name='NZ category')
+        hardware = HardwarePlatform(country=self.newState.country, name='Invalid hardware', category=category)
+        software = SoftwarePlatform(country=self.newState.country, name='Invalid software', category=category)
+        self.assertRaises(ValidationError, hardware.full_clean)
+        self.assertRaises(ValidationError, software.full_clean)
+
+    def testHardwareAndSoftwareCategoriesCanMatchCountry(self):
+        category = PlatformCategory.objects.create(country=self.newState.country, name='Matching category')
+        hardware = HardwarePlatform(country=self.newState.country, name='Valid hardware', category=category)
+        software = SoftwarePlatform(country=self.newState.country, name='Valid software', category=category)
+        try:
+            hardware.full_clean()
+            software.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+class TestPlatformCategoryMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.category = PlatformCategory.objects.create(country=self.newState.country, name='Test category')
+
+    def testGetCountry(self):
+        self.assertEqual(self.category.getCountry(), self.newState.country)
+
+class TestHardwarePlatformMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.hardware = HardwarePlatform.objects.create(country=self.newState.country, name='Test hardware')
+
+    def testGetCountry(self):
+        self.assertEqual(self.hardware.getCountry(), self.newState.country)
+
+class TestSoftwarePlatformMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.software = SoftwarePlatform.objects.create(country=self.newState.country, name='Test software')
+
+    def testGetCountry(self):
+        self.assertEqual(self.software.getCountry(), self.newState.country)
+
 class TestTeamClean(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
@@ -1433,6 +1587,55 @@ class TestTeamClean(TestCase):
     def testDivisionWrongState(self):
         self.team1.division = self.division4
         self.assertRaises(ValidationError, self.team1.clean)     
+
+    def testDivisionWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherDivision = Division.objects.create(country=otherCountry, name='New Zealand division')
+        self.team1.division = otherDivision
+
+        self.assertRaises(ValidationError, self.team1.clean)
+
+    def testHardwarePlatformWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.team1.hardwarePlatform = HardwarePlatform.objects.create(country=otherCountry, name='New Zealand hardware')
+
+        with self.assertRaises(ValidationError) as context:
+            self.team1.clean()
+
+        self.assertEqual(
+            context.exception.message_dict['hardwarePlatform'],
+            ['Hardware platform country does not match the event country.'],
+        )
+
+    def testSoftwarePlatformWrongCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.team1.softwarePlatform = SoftwarePlatform.objects.create(country=otherCountry, name='New Zealand software')
+
+        with self.assertRaises(ValidationError) as context:
+            self.team1.clean()
+
+        self.assertEqual(
+            context.exception.message_dict['softwarePlatform'],
+            ['Software platform country does not match the event country.'],
+        )
+
+    def testHardwareAndSoftwarePlatformsMatchEventCountry(self):
+        self.team1.hardwarePlatform = HardwarePlatform.objects.create(country=self.country, name='Australian hardware')
+        self.team1.softwarePlatform = SoftwarePlatform.objects.create(country=self.country, name='Australian software')
+
+        try:
+            self.team1.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testHardwareAndSoftwarePlatformsBlank(self):
+        self.team1.hardwarePlatform = None
+        self.team1.softwarePlatform = None
+
+        try:
+            self.team1.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
 
     def testCheckMentorIsAdminOfSchool_noSchool(self):
         self.team3 = Team(event=self.event, mentorUser=self.user1, name='Team 3', division=self.division1)
@@ -1480,7 +1683,7 @@ class TestInvoiceMethods(TestCase):
         self.assertEqual(self.team1.campusInvoicingEnabled(), False)
 
     def testCampusInvoicingEnabled(self):
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, school=self.school1, name='Team 1', division=self.division1)
         self.assertEqual(self.team1.campusInvoicingEnabled(), True)
 
@@ -1499,7 +1702,7 @@ class TestInvoiceMethods(TestCase):
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=None).count(), 0)
 
     def testSave_NoSchool_ExistingInvoice(self):
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=None)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=None)
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=None).count(), 1)
 
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, name='Team 1', division=self.division1)
@@ -1512,14 +1715,14 @@ class TestInvoiceMethods(TestCase):
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1).count(), 1)
 
     def testSave_CampusInvoicingDisabled_ExistingInvoice(self):
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1)
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1).count(), 1)
 
         self.team1 = Team.objects.create(event=self.event, mentorUser=self.user1, school=self.school1, name='Team 1', division=self.division1)
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1).count(), 1)
 
     def testSave_CampusInvoicingEnabled_NoExistingInvoice(self):
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
 
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus2).count(), 0)
 
@@ -1527,8 +1730,8 @@ class TestInvoiceMethods(TestCase):
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus2).count(), 1)
 
     def testSave_CampusInvoicingEnabled_ExistingInvoice(self):
-        self.invoice1 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
-        self.invoice2 = Invoice.objects.create(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus2)
+        self.invoice1 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus1)
+        self.invoice2 = Invoice.objects.create(country=Country.objects.get(alphaCode='AUS'), event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus2)
 
         self.assertEqual(Invoice.objects.filter(event=self.event, invoiceToUser=self.user1, school=self.school1, campus=self.campus2).count(), 1)
 
@@ -1553,6 +1756,9 @@ class TestTeamMethods(TestCase):
 
     def testGetState(self):
         self.assertEqual(self.team1.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.team1.getCountry(), self.team1.event.state.country)
 
     def testHomeState_school(self):
         self.assertEqual(self.team3.homeState(), self.state2)
@@ -1670,6 +1876,34 @@ class TestTeamMethods(TestCase):
         student.save()
         self.assertEqual(student.participationDeedSignedDateTime(), deed.signedDateTime)
 
+class TestStudentMethods(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    email_superUser = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        newCommonSetUp(self)
+        self.team = Team.objects.create(
+            event=self.event,
+            mentorUser=self.user1,
+            name='Student methods team',
+            division=self.division1,
+        )
+        self.student = Student(
+            team=self.team,
+            firstName='Test',
+            lastName='Student',
+            yearLevel=7,
+            gender='other',
+        )
+
+    def testGetState(self):
+        self.assertEqual(self.student.getState(), self.state1)
+
+    def testGetCountry(self):
+        self.assertEqual(self.student.getCountry(), self.country)
 
 class TestTeamAdminMethods(TestCase):
     email1 = 'user1@user.com'
@@ -1707,7 +1941,6 @@ class TestTeamAdminMethods(TestCase):
         student.save()
         self.assertEqual(self.inline.participationDeedStatus(student), 'Complete (Parent Name)')
 
-
 class TestTeamCreationFormValidation_School(TestCase):
     email1 = 'user1@user.com'
     email2 = 'user2@user.com'
@@ -1724,8 +1957,8 @@ class TestTeamCreationFormValidation_School(TestCase):
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         self.schoolAssertValue = self.school1
 
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
 
     def testValidCreate(self):
         self.assertEqual(self.user1.currentlySelectedSchool, self.schoolAssertValue)
@@ -1980,8 +2213,8 @@ class TestTeamCreationFormValidation_Independent(TestTeamCreationFormValidation_
         login = self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         self.schoolAssertValue = None
 
-        self.hardware = HardwarePlatform.objects.create(name='Hardware 1')
-        self.software = SoftwarePlatform.objects.create(name='Software 1')
+        self.hardware = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Hardware 1')
+        self.software = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Software 1')
 
 # Unit tests
 
@@ -1997,8 +2230,8 @@ class TestTeamForm(TestCase):
     def setUp(self):
         newCommonSetUp(self)
         self.availableDivision = AvailableDivision.objects.create(division=self.division1, event=self.event)
-        self.hardwarePlatform = HardwarePlatform.objects.create(name='H1')
-        self.softwarePlatform = SoftwarePlatform.objects.create(name='H1')
+        self.hardwarePlatform = HardwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='H1')
+        self.softwarePlatform = SoftwarePlatform.objects.create(country=Country.objects.get(alphaCode='AUS'), name='H1')
 
     def createForm(self, data):
         return TeamForm(data=data, event=self.event, user=self.user1)

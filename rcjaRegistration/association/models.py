@@ -9,7 +9,8 @@ import datetime
 
 class AssociationMember(SaveDeleteMixin, models.Model):
     # Foreign keys
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.PROTECT)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='User', on_delete=models.PROTECT)
+    country = models.ForeignKey('regions.Country', verbose_name='Country', on_delete=models.PROTECT)
     # Creation and update time
     creationDateTime = models.DateTimeField('Creation date',auto_now_add=True)
     updatedDateTime = models.DateTimeField('Last modified date',auto_now=True)
@@ -60,15 +61,10 @@ class AssociationMember(SaveDeleteMixin, models.Model):
     # *****Permissions*****
     @classmethod
     def stateCoordinatorPermissions(cls, level):
-        if level in ['full', 'associationmanager', 'viewall']:
-            return [
-                'view',
-            ]
-
         return []
 
     @classmethod
-    def globalCoordinatorPermissions(cls, level):
+    def countryWideCoordinatorPermissions(cls, level):
         if level in ['full', 'associationmanager']:
             return [
                 'add',
@@ -84,10 +80,10 @@ class AssociationMember(SaveDeleteMixin, models.Model):
 
         return []
 
-    # Used in state coordinator permission checking
-    def getState(self):
-        return self.user.homeState
-    getState.short_description = 'State'
+    # Used in coordinator country permission checking
+    def getCountry(self):
+        return self.country
+    getCountry.short_description = 'Country'
 
     # *****Save & Delete Methods*****
 
@@ -98,6 +94,10 @@ class AssociationMember(SaveDeleteMixin, models.Model):
     # *****Methods*****
 
     # *****Get Methods*****
+
+    def userState(self):
+        return self.user.homeState
+    userState.short_description = 'State'
 
     def membershipExpired(self):
         return bool(

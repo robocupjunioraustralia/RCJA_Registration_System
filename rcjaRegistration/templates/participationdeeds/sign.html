@@ -41,6 +41,8 @@ body {
 .deed-header-logo img {
     height: 96px;
     width: auto;
+    max-width: 100%;
+    object-fit: contain;
     display: block;
 }
 .deed-from-details {
@@ -64,14 +66,12 @@ body {
             <div class="ui segment deed-content-panel">
                 <div class="deed-header">
                     <div class="deed-header-logo">
-                        <img src="{% static 'apple-touch-icon.png' %}" alt="RoboCup Junior Australia">
+                        <img src="{% if domainCountry.logo %}{{ domainCountry.logo.url }}{% else %}{% static 'apple-touch-icon.png' %}{% endif %}" alt="{{ siteDetails.organisationName }}">
                     </div>
-                    {% if invoiceSettings %}
                     <div class="deed-from-details">
-                        <strong>{{ invoiceSettings.invoiceFromName }}</strong>
-                        <p>{{ invoiceSettings.invoiceFromDetails|escape }}</p>
+                        <strong>{{ event.state.country.invoiceFromName }}</strong>
+                        <p>{{ event.state.country.invoiceFromDetails|escape }}</p>
                     </div>
-                    {% endif %}
                 </div>
                 <h2 class="deed-title">Participation Deed</h2>
                 <p style="color: red; text-align: center;">This form must be completed by the child's parent/ guardian.</p>

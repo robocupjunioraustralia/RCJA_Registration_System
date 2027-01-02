@@ -15,13 +15,14 @@ import environ
 import sys
 import sentry_sdk
 from sentry_sdk.integrations.django import DjangoIntegration
+from rcjaRegistration.sentryScrubber import SensitiveEventScrubber
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 env = environ.Env(
     DEBUG=(bool, False),
     SENDGRID_API_KEY=(str, 'API_KEY'),
-    ALLOWED_HOSTS=(list, ['127.0.0.1', 'localhost']),
+    ALLOWED_HOSTS=(list, ['127.0.0.1', 'localhost', 'aus.local', 'nz.local']),
     STATIC_ROOT=(str, os.path.join(BASE_DIR, "static")),
     USE_SQLLITE_DB=(bool, False),
     AWS_ACCESS_KEY_ID=(str, 'AWS_ACCESS_KEY_ID'),
@@ -38,7 +39,8 @@ env = environ.Env(
     DEV_SETTINGS=(bool, False),
     DEFAULT_FROM_EMAIL=(str, 'entersupport@robocupjunior.org.au'),
     USE_PROXY=(bool, False),
-    ENVIRONMENT=(str, 'development')
+    ENVIRONMENT=(str, 'development'),
+    EMAIL_MFA_ENABLED=(bool, True),
 )
 
 assert not (len(sys.argv) > 1 and sys.argv[1] == 'test'), "These settings should never be used to run tests"
@@ -139,8 +141,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
-                'common.globalContexts.yearsContext',
                 'common.globalContexts.environmentContext',
+                'common.globalContexts.domainCountryContext',
             ],
         },
     },
@@ -222,8 +224,20 @@ PWNED_VALIDATOR_FAIL_SAFE = False
 if DEV_SETTINGS:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-PASSWORD_RESET_TIMEOUT_DAYS = 1 # 1 day
+PASSWORD_RESET_TIMEOUT = 86400 # 1 day
 SESSION_COOKIE_AGE = 172800 # 2 days
+
+# Only send cookies over HTTPS, except for local development which uses HTTP
+SESSION_COOKIE_SECURE = not (DEV_SETTINGS and DEBUG)
+CSRF_COOKIE_SECURE = not (DEV_SETTINGS and DEBUG)
+
+# Email MFA, see docs/developer/emailMFA.md
+EMAIL_MFA_ENABLED = env('EMAIL_MFA_ENABLED') # Set to False if email delivery fails and users cannot log in
+EMAIL_MFA_CODE_LIFETIME = 600 # 10 minutes
+EMAIL_MFA_CODE_ATTEMPTS = 5
+EMAIL_MFA_RESEND_COOLDOWN = 60
+EMAIL_MFA_MAX_CODES_PER_DAY = 10
+EMAIL_MFA_TRUSTED_DEVICE_AGE = 2592000 # 30 days
 
 # Email
 
@@ -234,6 +248,7 @@ EMAIL_HOST_USER = 'apikey'
 EMAIL_HOST_PASSWORD = SENDGRID_API_KEY
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 10 # Logging in waits on sending the verification code, so don't hang if the mail server does
 
 SERVER_EMAIL = 'system@enter.robocupjunior.org.au'
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL')
@@ -349,6 +364,7 @@ if SENTRY_DSN != 'SENTRY_DSN':
         enable_tracing=False,
         sample_rate=1.0,
         send_default_pii=True,
+        event_scrubber=SensitiveEventScrubber(),
         integrations=[
             DjangoIntegration(
                 transaction_style='url',

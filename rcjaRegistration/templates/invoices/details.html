@@ -19,7 +19,7 @@
                 <div class="row">
                     <div class="left floated left aligned six wide column">
                         <div class="ui">
-                            <h1 class="ui header pageTitle">Tax Invoice <small class="ui sub header">{{ invoice.event.year }} {{ invoice.event.name }} ({{ invoice.event.state.abbreviation }})</small></h1>
+                            <h1 class="ui header pageTitle">{% if invoice.event.taxPercentage %}Tax Invoice{% else %}Invoice{% endif %} <small class="ui sub header">{{ invoice.event.year }} {{ invoice.event.name }} ({{ invoice.event.state.abbreviation }})</small></h1>
                             <!-- <h3 class="ui sub header invDetails"></h3> -->
                         </div>
                     </div>
@@ -28,8 +28,8 @@
                         <div class="column two wide right floated">
                             <img class="logo" src="https://scontent.fmel5-1.fna.fbcdn.net/v/t1.0-9/10358691_1595827163984651_6845505980791568353_n.png?_nc_cat=109&_nc_ohc=We4wwT6M2Q0AX8qY8-b&_nc_ht=scontent.fmel5-1.fna&oh=69bd30fc152063c470afd928919c8734&oe=5E94664A" />
                             <ul class="">
-                                <li><strong>{{ invoiceSettings.invoiceFromName }}</strong></li>
-                                {{ invoiceSettings.invoiceFromDetails }}
+                                <li><strong>{{ invoice.country.invoiceFromName }}</strong></li>
+                                {{ invoice.country.invoiceFromDetails }}
                             </ul>
                         </div>
                     </div>
@@ -59,23 +59,28 @@
                     </div>
                     <div class="content" style = "text-align:right;">
                         <ul>
-                            <li><strong>{{ invoiceSettings.invoiceFromName }}</strong></li>
-                            {{ invoiceSettings.invoiceFromDetails|escape|linebreaks }}
+                            <li><strong>{{ invoice.country.invoiceFromName }}</strong></li>
+                            {{ invoice.country.invoiceFromDetails|escape|linebreaks }}
                         </ul>
                     </div>
                 </div>
 
             <div class="ui segment itemscard">
                 <div class="content">
+                    {% if invoice.event.currencyCode %}<p>All amounts in {{ invoice.event.currencyCode }}</p>{% endif %}
                     <table class="ui celled table">
                         <thead>
                             <tr>
                                 <th>Item</th>
-                                <th class="text-center colfix">Unit Cost (ex GST)</th>
+                                <th class="text-center colfix">Unit Cost{% if invoice.event.taxPercentage %} (ex {{ invoice.event.taxName }}){% endif %}</th>
                                 <th class="text-center colfix">Quantity</th>
-                                <th class="text-center colfix">Total (ex GST)</th>
-                                <th class="text-center colfix">GST</th>
-                                <th class="text-center colfix">Total (incl GST)</th>
+                                {% if invoice.event.taxPercentage %}
+                                    <th class="text-center colfix">Total (ex {{ invoice.event.taxName }})</th>
+                                    <th class="text-center colfix">{{ invoice.event.taxName }}</th>
+                                    <th class="text-center colfix">Total (incl {{ invoice.event.taxName }})</th>
+                                {% else %}
+                                    <th class="text-center colfix">Total</th>
+                                {% endif %}
                             </tr>
                         </thead>
                         <tbody>
@@ -90,21 +95,23 @@
                                     </td>
                                     <td class="text-right">
                                         <span class="mono">
-                                            ${{ invoiceItem.unitCost|floatformat:2 }}
+                                            {{ invoice.event.currencySymbol }}{{ invoiceItem.unitCost|floatformat:2 }}
                                             {% if invoiceItem.unit %} per {{ invoiceItem.unit }} {% endif %}
                                         </span>
                                     </td>
                                     <td class="text-right">
                                         <span class="mono">{{ invoiceItem.quantity }}</span>
                                     </td>
+                                    {% if invoice.event.taxPercentage %}
+                                        <td class="text-right">
+                                            <span class="mono">{{ invoice.event.currencySymbol }}{{ invoiceItem.totalExclTax|floatformat:2 }}</span>
+                                        </td>
+                                        <td class="text-right">
+                                            <strong class="mono">{{ invoice.event.currencySymbol }}{{ invoiceItem.tax|floatformat:2 }}</strong>
+                                        </td>
+                                    {% endif %}
                                     <td class="text-right">
-                                        <span class="mono">${{ invoiceItem.totalExclGST|floatformat:2 }}</span>
-                                    </td>
-                                    <td class="text-right">
-                                        <strong class="mono">${{ invoiceItem.gst|floatformat:2 }}</strong>
-                                    </td>
-                                    <td class="text-right">
-                                        <strong class="mono">${{ invoiceItem.totalInclGST|floatformat:2 }}</strong>
+                                        <strong class="mono">{{ invoice.event.currencySymbol }}{{ invoiceItem.totalInclTax|floatformat:2 }}</strong>
                                     </td>
                                 </tr>
                             {% endfor %}
@@ -114,9 +121,11 @@
                                 <th> Total: </th>
                                 <th colspan="1"></th>
                                 <th colspan="1"> {{ invoice.totalQuantity }} </th>
-                                <th colspan="1"> ${{ invoice.invoiceAmountExclGST|floatformat:2 }} </th>
-                                <th colspan="1"> ${{ invoice.amountGST|floatformat:2 }} </th>
-                                <th colspan="1"> ${{ invoice.invoiceAmountInclGST|floatformat:2 }} </th>
+                                {% if invoice.event.taxPercentage %}
+                                    <th colspan="1"> {{ invoice.event.currencySymbol }}{{ invoice.invoiceAmountExclTax|floatformat:2 }} </th>
+                                    <th colspan="1"> {{ invoice.event.currencySymbol }}{{ invoice.amountTax|floatformat:2 }} </th>
+                                {% endif %}
+                                <th colspan="1"> {{ invoice.event.currencySymbol }}{{ invoice.invoiceAmountInclTax|floatformat:2 }} </th>
                             </tr>
                         </tfoot>
                     </table>
@@ -128,22 +137,22 @@
                     <div class="header">Payment Details</div>
                 </div>
                 <div class="content">
-                    <p> <strong> Account Name: </strong> {{ invoice.event.state.bankAccountName }} </p>
-                    <p> <strong> BSB: </strong> {{ invoice.event.state.bankAccountBSB }} </p>
-                    <p> <strong>Account Number: </strong> {{ invoice.event.state.bankAccountNumber }} </p>
+                    {% for label, value in invoice.event.state.bankDetailsLines %}
+                        <p>{{ label }}{% if value %} <strong>{{ value }}</strong>{% endif %}</p>
+                    {% endfor %}
                     {% if invoice.event.paymentDueDate %}<p> <strong>Payment Due: </strong> {{ invoice.event.paymentDueDate }} </p>{% endif %}
                 </div>
             </div>
             <div class="ui card">
                 <div class="content center aligned text segment">
                     <small class="ui sub header"> Amount Due: </small>
-                    <p class="bigfont"> ${{ invoice.amountDueInclGST|floatformat:2 }} </p>
+                    <p class="bigfont"> {{ invoice.event.currencySymbol }}{{ invoice.amountDueInclTax|floatformat:2 }} </p>
                 </div>
             </div>
             <div class="ui card">
                 <div class="content center aligned text segment">
                     <small class="ui sub header"> Amount Paid: </small>
-                    <p class="bigfont"> ${{ invoice.amountPaid|floatformat:2 }} </p>
+                    <p class="bigfont"> {{ invoice.event.currencySymbol }}{{ invoice.amountPaid|floatformat:2 }} </p>
                     <p class="smallfont"> As of {{ currentDate }}</p>
                 </div>
             </div>
@@ -152,7 +161,7 @@
                     <h3>Note:</h3>
                     {% if invoice.event.state.invoiceMessage %}{{ invoice.event.state.invoiceMessage|escape|linebreaks }}<br>{% endif %}
                     {% if invoice.event.additionalInvoiceMessage %}{{ invoice.event.additionalInvoiceMessage|escape|linebreaks }}<br>{% endif %}
-                    <strong>{{ invoiceSettings.invoiceFooterMessage|escape|linebreaks }}</strong>
+                    <strong>{{ invoice.country.invoiceFooterMessage|escape|linebreaks }}</strong>
                 </div>
             </div>
         </div>

@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, modify_settings
 from django.urls import reverse
@@ -13,6 +14,7 @@ from schools.models import School, SchoolAdministrator
 from regions.models import State, Region
 from coordination.models import Coordinator
 from association.models import AssociationMember
+from userquestions.models import Question, QuestionResponse
 
 @modify_settings(MIDDLEWARE={
     'remove': 'common.redirectsMiddleware.RedirectMiddleware',
@@ -32,10 +34,11 @@ class AuthViewTests(TestCase):
         }
 
     def setUp(self):
-        self.user = user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='admin@test.com', password='admin')
-        self.newState = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
-        self.newRegion = Region.objects.create(name='Test Region',description='test desc')
-        self.newSchool = School.objects.create(name='Melbourne High',state=self.newState,region=self.newRegion)
+        Country.objects.filter(alphaCode='AUS').update(domain='testserver')
+        self.user = user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='admin@test.com', password='admin')
+        self.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
+        self.newRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region',description='test desc')
+        self.newSchool = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Melbourne High',state=self.newState,region=self.newRegion)
         self.validPayload["homeState"] = self.newState.id
         self.validPayload["homeRegion"] = self.newRegion.id
 
@@ -126,7 +129,7 @@ class AuthViewTests(TestCase):
         self.assertTemplateUsed(response, 'registration/logged_out.html')
 
     def testUserCreatedLogsOut(self):
-        user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, 
+        user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
             email=self.email,
             password=self.password
         )
@@ -153,13 +156,13 @@ class TestEditDetails(TestCase):
             'homeRegion': 1,
         }
 
-        self.newState = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
-        self.newRegion = Region.objects.create(name='Test Region',description='test desc')
-        self.newSchool = School.objects.create(name='Melbourne High',state=self.newState,region=self.newRegion)
+        self.newState = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria',abbreviation='VIC')
+        self.newRegion = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region',description='test desc')
+        self.newSchool = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Melbourne High',state=self.newState,region=self.newRegion)
         self.validPayload["homeState"] = self.newState.id
         self.validPayload["homeRegion"] = self.newRegion.id
 
-        self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email, password=self.password)
+        self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email, password=self.password)
 
         self.client.login(request=HttpRequest(), username=self.email, password=self.password)
 
@@ -183,7 +186,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('events:dashboard'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email) # Email can't be changed here
 
     def testEditWorks_continueEditing(self):
         payload = {
@@ -202,7 +205,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('users:details'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email)
 
     def testEditWorks_displayAgain(self):
         self.user1.forceDetailsUpdate = True
@@ -223,7 +226,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('users:details'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email)
 
     def testMissingManagementFormData(self):
         payload = {
@@ -265,20 +268,305 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(200,response.status_code)
 
+class Test_editDetails_questions(TestCase):
+    def setUp(self):
+        self.homeCountry = Country.objects.get(alphaCode='AUS')
+        self.visitingCountry = Country.objects.create(name='Visiting Country', alphaCode='VST')
+        self.user = User.objects.create_user(
+            homeCountry=self.homeCountry,
+            adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION,
+            email='questions@example.com',
+            password='test-password',
+        )
+        self.state = State.objects.create(
+            country=self.homeCountry,
+            typeCompetition=True,
+            typeUserRegistration=True,
+            name='Question Test State',
+            abbreviation='QTS',
+        )
+        self.region = Region.objects.create(country=self.homeCountry, name='Question Test Region')
+        self.client.force_login(self.user)
+        self.profilePayload = {
+            'first_name': 'Question',
+            'last_name': 'Tester',
+            'mobileNumber': '123123123',
+            'email': self.user.email,
+            'homeState': self.state.pk,
+            'homeRegion': self.region.pk,
+        }
+
+    def create_question(self, country, short_title, required=True):
+        return Question.objects.create(
+            country=country,
+            shortTitle=short_title,
+            questionText=f'Question: {short_title}',
+            required=required,
+        )
+
+    def get_question_form(self, response, question):
+        formset = response.context['questionFormset']
+        for form in formset.forms:
+            if form.instance.pk and form.instance.question_id == question.pk:
+                return form
+            if form.initial.get('question') == question.pk:
+                return form
+        return None
+
+    def make_post_payload(self, response, question_responses):
+        formset = response.context['questionFormset']
+        payload = self.profilePayload.copy()
+        payload.update({
+            f'{formset.prefix}-TOTAL_FORMS': len(formset.forms),
+            f'{formset.prefix}-INITIAL_FORMS': len(formset.initial_forms),
+            f'{formset.prefix}-MIN_NUM_FORMS': 0,
+            f'{formset.prefix}-MAX_NUM_FORMS': formset.max_num,
+        })
+
+        for index, form in enumerate(formset.forms):
+            question_id = form.instance.question_id if form.instance.pk else form.initial['question']
+            payload.update({
+                f'{formset.prefix}-{index}-id': form.instance.pk or '',
+                f'{formset.prefix}-{index}-user': self.user.pk,
+                f'{formset.prefix}-{index}-question': question_id,
+                f'{formset.prefix}-{index}-response': str(question_responses[question_id]),
+            })
+
+        return payload
+
+    def test_question_country_groups(self):
+        self.visitingCountry.name = 'A Visiting Country'
+        self.visitingCountry.save()
+        other_country = Country.objects.create(name='Z Visiting Country', alphaCode='VSC')
+        home_question = self.create_question(self.homeCountry, 'Home question')
+        second_home_question = self.create_question(self.homeCountry, 'Second home question')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        second_visiting_question = self.create_question(self.visitingCountry, 'Visiting question 2')
+        other_question = self.create_question(other_country, 'Other question')
+        for question in (visiting_question, home_question, other_question, second_visiting_question):
+            QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        groups = response.context['questionFormGroups']
+        self.assertEqual(
+            [group['country'] for group in groups],
+            [self.homeCountry, self.visitingCountry, other_country],
+        )
+        self.assertEqual([group['is_homeCountry'] for group in groups], [True, False, False])
+        for group, expected_questions in zip(groups, (
+            (home_question, second_home_question),
+            (visiting_question, second_visiting_question),
+            (other_question,),
+        )):
+            self.assertCountEqual(
+                [str(form['question'].value()) for form in group['forms']],
+                [str(question.pk) for question in expected_questions],
+            )
+
+    def test_missing_home_country_question_displayed(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, question))
+
+    def test_home_question_has_no_questions_from_heading(self):
+        question = self.create_question(self.homeCountry, 'Home question')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertContains(response, question.questionText)
+        self.assertNotContains(response, 'Questions from')
+
+    def test_visiting_question_has_organisation_heading(self):
+        self.visitingCountry.organisationName = 'Visiting Organisation'
+        self.visitingCountry.save()
+        home_question = self.create_question(self.homeCountry, 'Home question')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        heading = 'Questions from Visiting Organisation'
+        self.assertContains(response, 'Questions from', count=1)
+        self.assertContains(response, heading, count=1)
+        self.assertContains(response, home_question.questionText)
+        self.assertContains(response, visiting_question.questionText)
+        content = response.content.decode()
+        self.assertLess(content.index(home_question.questionText), content.index(heading))
+        self.assertLess(content.index(heading), content.index(visiting_question.questionText))
+
+    def test_missing_visiting_country_question_not_displayed(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, home_question))
+        self.assertIsNone(self.get_question_form(response, visiting_question))
+
+    def test_post_missing_home_country_question_succeeds_and_creates_response(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: True})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=question).response)
+
+    def test_post_missing_required_home_country_question_false_is_invalid(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 200)
+        question_form = self.get_question_form(response, question)
+        self.assertIn('response', question_form.errors)
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
+
+    def test_existing_home_country_question_displays_true_initial(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertTrue(question_form.initial['response'])
+
+    def test_existing_visiting_country_question_displays_true_initial(self):
+        question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertTrue(question_form.initial['response'])
+
+    def test_missing_home_and_existing_visiting_country_questions_display(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, home_question))
+        self.assertIsNotNone(self.get_question_form(response, visiting_question))
+
+    def test_post_missing_home_question_with_existing_visiting_response_succeeds(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting required')
+        QuestionResponse.objects.create(user=self.user, question=visiting_question, response=True)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {
+            home_question.pk: True,
+            visiting_question.pk: True,
+        })
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=home_question).response)
+
+    def test_non_required_home_country_question_is_displayed(self):
+        question = self.create_question(self.homeCountry, 'Home optional', required=False)
+
+        response = self.client.get(reverse('users:details'))
+
+        self.assertIsNotNone(self.get_question_form(response, question))
+
+    def test_post_non_required_home_question_false_creates_false_response(self):
+        question = self.create_question(self.homeCountry, 'Home optional', required=False)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        question_response = QuestionResponse.objects.get(user=self.user, question=question)
+        self.assertFalse(question_response.response)
+
+    def test_existing_visiting_non_required_question_displays_false_initial(self):
+        question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
+        QuestionResponse.objects.create(user=self.user, question=question, response=False)
+
+        response = self.client.get(reverse('users:details'))
+
+        question_form = self.get_question_form(response, question)
+        self.assertIsNotNone(question_form)
+        self.assertFalse(question_form.initial['response'])
+
+    def test_post_existing_visiting_non_required_false_preserves_false(self):
+        question = self.create_question(self.visitingCountry, 'Visiting optional', required=False)
+        QuestionResponse.objects.create(user=self.user, question=question, response=False)
+        page = self.client.get(reverse('users:details'))
+        payload = self.make_post_payload(page, {question.pk: False})
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        question_response = QuestionResponse.objects.get(user=self.user, question=question)
+        self.assertFalse(question_response.response)
+
+    def test_question_field_is_disabled_and_posted_question_is_ignored(self):
+        home_question = self.create_question(self.homeCountry, 'Home required')
+        visiting_question = self.create_question(self.visitingCountry, 'Visiting question')
+        page = self.client.get(reverse('users:details'))
+        formset = page.context['questionFormset']
+        question_form = self.get_question_form(page, home_question)
+        self.assertTrue(question_form.fields['question'].disabled)
+
+        payload = self.make_post_payload(page, {home_question.pk: True})
+        payload[f'{formset.prefix}-0-question'] = visiting_question.pk
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=home_question).response)
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=visiting_question).exists())
+
+    def test_additional_form_beyond_expected_initial_forms_is_invalid(self):
+        question = self.create_question(self.homeCountry, 'Home required')
+        page = self.client.get(reverse('users:details'))
+        formset = page.context['questionFormset']
+        payload = self.make_post_payload(page, {question.pk: True})
+        extra_index = len(formset.forms)
+        payload[f'{formset.prefix}-TOTAL_FORMS'] = extra_index + 1
+        payload.update({
+            f'{formset.prefix}-{extra_index}-id': '',
+            f'{formset.prefix}-{extra_index}-user': self.user.pk,
+            f'{formset.prefix}-{extra_index}-question': question.pk,
+            f'{formset.prefix}-{extra_index}-response': 'True',
+        })
+
+        response = self.client.post(reverse('users:details'), data=payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            'Please submit at most 1 form.',
+            response.context['questionFormset'].non_form_errors(),
+        )
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
+
 class TestUserSave(TestCase):
     email = 'user@user.com'
     password = 'chdj48958DJFHJGKDFNM'
 
     def setUp(self):
-        self.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email, password=self.password)
+        self.user = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email, password=self.password)
 
-        self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='New South Wales', abbreviation='NSW')
-        self.region1 = Region.objects.create(name='Region 1')
-        self.region2 = Region.objects.create(name='Region 2')
+        self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='New South Wales', abbreviation='NSW')
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Region 1')
+        self.region2 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Region 2')
 
-        self.school1 = School.objects.create(name='School 1')
-        self.school2 = School.objects.create(name='School 2')
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1')
+        self.school2 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 2')
 
     def testSaveNoSchools(self):
         self.user.save()
@@ -371,47 +659,20 @@ class TestUserSave(TestCase):
         self.assertEqual(self.user.homeState, self.state2)
         self.assertEqual(self.user.homeRegion, self.region2)
 
-class TestTermsAndConditionsView(TestCase):
-    email = 'user@user.com'
-    password = 'chdj48958DJFHJGKDFNM'
-
-    def setUp(self):
-        self.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email, password=self.password)
-
-    def testPageLoads_loggedOut(self):
-        response = self.client.get(path=reverse('users:termsAndConditions'))
-        self.assertEqual(200,response.status_code)
-
-    def testPageLoads_loggedIn(self):
-        self.client.login(request=HttpRequest(), username=self.email,password=self.password)
-        response = self.client.get(path=reverse('users:termsAndConditions'))
-        self.assertEqual(200,response.status_code)
-
-    def testCorrectTemplate_loggedOut(self):
-        response = self.client.get(reverse('users:termsAndConditions'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'termsAndConditions/termsAndConditionsNoAuth.html')
-
-    def testCorrectTemplate_loggedIn(self):
-        self.client.login(request=HttpRequest(), username=self.email,password=self.password)
-        response = self.client.get(reverse('users:termsAndConditions'))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'termsAndConditions/termsAndConditionsLoggedIn.html')
-
 def adminSetUp(self):
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
-    self.user1_association_member = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password)
+    self.user1_association_member = AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
 
-    self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state2)
-    self.user2_association_member = AssociationMember.objects.create(user=self.user2, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+    self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state2)
+    self.user2_association_member = AssociationMember.objects.create(user=self.user2, country=self.user2.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.user3 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state1)
-    self.user3_association_member = AssociationMember.objects.create(user=self.user3, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+    self.user3 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email3, password=self.password, homeState=self.state1)
+    self.user3_association_member = AssociationMember.objects.create(user=self.user3, country=self.user3.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.usersuper = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
+    self.usersuper = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, is_staff=True, is_superuser=True)
 
 class TestUserAdmin(TestCase):
     email1 = 'user1@user.com'
@@ -422,8 +683,8 @@ class TestUserAdmin(TestCase):
 
     def setUp(self):
         adminSetUp(self)
-        self.coord1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
-        self.coord2 = Coordinator.objects.create(user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
+        self.coord1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coord2 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
 
     def testUserListLoads_superuser(self):
         self.client.login(request=HttpRequest(), username=self.emailsuper, password=self.password)
@@ -497,6 +758,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user3.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -518,6 +780,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user2.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user2.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -542,6 +805,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.user3.homeState.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -555,6 +819,29 @@ class TestUserAdmin(TestCase):
         response = self.client.post(reverse('admin:users_user_change', args=(self.user3.id,)), data=payload)
         self.assertEqual(response.status_code, 403)
 
+    def testChangePostSets_forceDetailsUpdate_blankName(self):
+        self.user3.forceDetailsUpdate = False
+        self.user3.save()
+
+        self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
+        payload = {
+            'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
+            'homeState': self.user3.homeState.id,
+            'questionresponse_set-TOTAL_FORMS': 0,
+            'questionresponse_set-INITIAL_FORMS': 0,
+            'questionresponse_set-MIN_NUM_FORMS': 0,
+            'questionresponse_set-MAX_NUM_FORMS': 0,
+            'schooladministrator_set-TOTAL_FORMS': 0,
+            'schooladministrator_set-INITIAL_FORMS': 0,
+            'schooladministrator_set-MIN_NUM_FORMS': 0,
+            'schooladministrator_set-MAX_NUM_FORMS': 0,
+        }
+        response = self.client.post(reverse('admin:users_user_change', args=(self.user3.id,)), data=payload)
+
+        self.user3.refresh_from_db()
+        self.assertTrue(self.user3.forceDetailsUpdate)
+
     # Add post
 
     def testAddPostAllowed_coordinator(self):
@@ -563,6 +850,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -579,6 +867,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -592,6 +881,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.state1.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -609,6 +899,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': self.state2.id,
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -628,6 +919,7 @@ class TestUserAdmin(TestCase):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         payload = {
             'email': self.user3.email,
+            'homeCountry': self.state1.country.id,
             'homeState': '',
             'questionresponse_set-TOTAL_FORMS': 0,
             'questionresponse_set-INITIAL_FORMS': 0,
@@ -649,6 +941,7 @@ class TestUserAdmin(TestCase):
             'email': 'new@new.com',
             'password1': 'sldjghfsdkjfbn38',
             'password2': 'sldjghfsdkjfbn38',
+            'homeCountry': self.state1.country.id,
             'homeState': self.state2.id,
         }
         response = self.client.post(reverse('admin:users_user_add'), data=payload, follow=True)
@@ -665,11 +958,11 @@ class TestUserAdminInlinesAndFields(TestCase):
 
     def setUp(self):
         adminSetUp(self)
-        self.coord1 = Coordinator.objects.create(user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
-        self.coord2 = Coordinator.objects.create(user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
+        self.coord1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, state=self.state1, permissionLevel='full', position='Thing')
+        self.coord2 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user2, state=self.state2, permissionLevel='full', position='Thing')
 
-        self.region1 = Region.objects.create(name='Test Region', description='test desc')
-        self.school1 = School.objects.create(name='School 1', state=self.state1, region=self.region1)
+        self.region1 = Region.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Test Region', description='test desc')
+        self.school1 = School.objects.create(country=Country.objects.get(alphaCode='AUS'), name='School 1', state=self.state1, region=self.region1)
         self.schoolAdmin1 = SchoolAdministrator.objects.create(school=self.school1, user=self.user3)
 
     def testCorrectInlines_change_superuser(self):
@@ -751,19 +1044,19 @@ class TestUserAdminInlinesAndFields(TestCase):
         self.assertNotContains(response, '<input type="checkbox" name="is_superuser"')
 
 def adminPermissionsSetUp(self):
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='South Australia', abbreviation='SA')
 
-    self.usersuper = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, homeState=self.state1, is_staff=True, is_superuser=True)
-    self.usersuper2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emaulsuper2, password=self.password, homeState=self.state2, is_staff=True, is_superuser=True)
+    self.usersuper = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emailsuper, password=self.password, homeState=self.state1, is_staff=True, is_superuser=True)
+    self.usersuper2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.emaulsuper2, password=self.password, homeState=self.state2, is_staff=True, is_superuser=True)
     
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1)
-    self.user1_association_member = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1)
+    self.user1_association_member = AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state2)
-    self.user2_association_member = AssociationMember.objects.create(user=self.user2, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
+    self.user2 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email2, password=self.password, homeState=self.state2)
+    self.user2_association_member = AssociationMember.objects.create(user=self.user2, country=self.user2.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-20*365)).date(), rulesAcceptedDate=datetime.datetime.now(), membershipStartDate=datetime.datetime.now())
 
-    self.coord1 = Coordinator.objects.create(user=self.user1, permissionLevel='full', position='Thing')
+    self.coord1 = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user1, permissionLevel='full', position='Thing')
 
 class TestUserAdminPermissions(TestCase):
     email1 = 'user1@user.com'
@@ -819,7 +1112,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Change load - different state
 
@@ -872,7 +1165,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertNotContains(response, 'Save')
         self.assertNotContains(response, 'Delete')
 
-    def testNonsuperuserChangeLoads_denied_differentState_fullcoordinator(self):
+    def testNonsuperuserChangeLoads_differentState_fullcoordinator(self):
         self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
         response = self.client.get(reverse('admin:users_user_change', args=(self.user2.id,)))
         self.assertEqual(response.status_code, 200)
@@ -881,7 +1174,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Change load - no state
 
@@ -939,7 +1232,7 @@ class TestUserAdminPermissions(TestCase):
         self.assertContains(response, 'Change user')
 
         self.assertContains(response, 'Save')
-        self.assertNotContains(response, 'Delete')
+        self.assertContains(response, 'Delete')
 
     # Password change load
 

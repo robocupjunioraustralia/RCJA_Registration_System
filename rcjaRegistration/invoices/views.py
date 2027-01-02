@@ -9,13 +9,13 @@ from django.http import JsonResponse
 from django.http import HttpResponseForbidden, HttpResponseBadRequest
 import datetime
 
-from .models import InvoiceGlobalSettings, Invoice
+from .models import Invoice
 from events.models import Division, Event
 from schools.models import Campus
 
 @login_required
 def summary(request):
-    invoices = Invoice.invoicesForUser(request.user).prefetch_related('invoicepayment_set', 'school', 'campus', 'invoiceToUser', 'event__year', 'event__state')
+    invoices = Invoice.invoicesForUser(request.user).prefetch_related('invoicepayment_set', 'school', 'campus', 'invoiceToUser', 'event__state', 'country')
 
     context = {
         'invoices': invoices,
@@ -39,7 +39,6 @@ def updateInvoicedDate(invoice, mentor):
 def details(request, invoiceID):
     # Get invoice
     invoice = get_object_or_404(Invoice, pk=invoiceID)
-    invoiceSettings = get_object_or_404(InvoiceGlobalSettings)
 
     # Check permissions
     mentor = mentorInvoicePermissions(request, invoice)
@@ -55,7 +54,6 @@ def details(request, invoiceID):
 
     context = {
         'invoice': invoice,
-        'invoiceSettings': invoiceSettings,
         'currentDate': datetime.datetime.today().date(),
     }
 
@@ -71,7 +69,7 @@ def paypal(request, invoiceID):
     if not mentor:
         raise PermissionDenied("You do not have permission to view this invoice")
 
-    # Check paypal email is set for this state
+    # Check PayPal is available for this invoice
     if not invoice.paypalAvailable():
         return HttpResponseForbidden('PayPal not enabled for this invoice')
 
@@ -133,6 +131,7 @@ def setCampusInvoice(request, invoiceID):
                 invoiceToUser=invoice.invoiceToUser,
                 school=invoice.school,
                 campus=campus,
+                country=invoice.country,
             )
         # Recalculate totals on the original invoice
         invoice.calculateAndSaveAllTotals()

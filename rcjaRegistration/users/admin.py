@@ -9,7 +9,7 @@ from common.filters import FilteredRelatedOnlyFieldListFilter
 from .models import User
 
 from userquestions.admin import QuestionResponseInline
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, RegionAdmin, StateAdmin
 
 # Unregister group
 admin.site.unregister(Group)
@@ -73,6 +73,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'first_name',
             'last_name',
             'mobileNumber',
+            'homeCountry',
             'homeState',
             'homeRegion',
         )}),
@@ -83,6 +84,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'user_permissions'
         )}),
         (_('Flags'), {'fields': (
+            'emailVerified',
             'forcePasswordChange',
             'forceDetailsUpdate',
         )}),
@@ -106,6 +108,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
                 'first_name',
                 'last_name',
                 'mobileNumber',
+                'homeCountry',
                 'homeState',
                 'homeRegion',
             ),
@@ -118,18 +121,37 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         'user_permissions',
         'last_login',
         'date_joined',
+        'emailVerified',
     )
     list_display = [
         'email',
         'first_name',
         'last_name',
         'mobileNumber',
+        'homeCountry',
         'homeState',
         'homeRegion',
         'is_staff',
         'is_superuser',
         'is_active',
     ]
+
+    def get_list_display(self, request):
+        list_display = super().get_list_display(request)
+        if request.user.is_superuser:
+            return list_display
+        return [field for field in list_display if field not in ('is_superuser', 'is_active')]
+
+    def get_list_filter(self, request):
+        list_filter = super().get_list_filter(request)
+        if request.user.is_superuser:
+            return list_filter
+        return [
+            filter_spec for filter_spec in list_filter
+            if (filter_spec[0] if isinstance(filter_spec, tuple) else filter_spec)
+            not in ('is_superuser', 'is_active')
+        ]
+
     search_fields = [
         'email',
         'first_name',
@@ -181,6 +203,10 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         for field in ['first_name', 'last_name', 'mobileNumber', 'homeState', 'homeRegion']:
             if getattr(obj, field) is None:
                 obj.forceDetailsUpdate = True
+
+        # A new email address hasn't been verified. Changing only the case doesn't change the mailbox
+        if change and 'email' in form.changed_data and obj.email.lower() != form.initial['email'].lower():
+            obj.emailVerified = False
         
         super().save_model(request, obj, form, change)
 
@@ -192,9 +218,16 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'permissionLevels': ['full'],
             'fieldAdmin': StateAdmin,
         },
+        'homeCountry': {
+            'fieldAdmin': CountryAdmin,
+        },
+        'homeRegion': {
+            'fieldAdmin': RegionAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'homeState__coordinator'
+    countryFilterLookup = 'homeCountry'
     stateSelectedFilterLookup = 'baseeventattendance__event__state'
     yearSelectedFilterLookup = 'baseeventattendance__event__year'
 
@@ -249,11 +282,11 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
     # Actions
 
     def setForcePasswordChange(self, request, queryset):
-        queryset.update(forcePasswordChange=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forcePasswordChange=True)
     setForcePasswordChange.short_description = "Force password change"
     setForcePasswordChange.allowed_permissions = ('change',)
 
     def setForceDetailsUpdate(self, request, queryset):
-        queryset.update(forceDetailsUpdate=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forceDetailsUpdate=True)
     setForceDetailsUpdate.short_description = "Require details update"
     setForceDetailsUpdate.allowed_permissions = ('change',)

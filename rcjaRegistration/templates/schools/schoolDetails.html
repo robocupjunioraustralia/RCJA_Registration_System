@@ -3,7 +3,7 @@
 
 {% block head %}
 
-<title> School details </title>
+<title> School Details </title>
 
 <style>
     .left-aligned-text {
@@ -14,41 +14,42 @@
 
 {% block content %}
 
-<div class="ui aligned container">
-    <div class = "row">
-        {% if request.user.currentlySelectedSchool.forceSchoolDetailsUpdate %}
-            <div class="ui warning message">
-                <div class="Warning">
-                    <b>Please confirm your details</b>
-                </div>
-                <p>You have been redirected to this page because an administrator has asked you to confirm your details.</p>
-                <p>Please review the information below carefully, you must do this before you can use the rest of the site.</p>
+<main class="ui aligned container details-page">
+    <header class="details-hero">
+        <!-- <div class="details-hero-kicker">School profile</div> -->
+        <h1>School Details</h1>
+        <p>Manage your school information, campuses, and which users can administer this school.</p>
+    </header>
+
+    {% if request.user.currentlySelectedSchool.forceSchoolDetailsUpdate %}
+        <div class="ui warning message details-alert">
+            <div class="header">Please confirm your details</div>
+            <p>You have been redirected to this page because an administrator has asked you to confirm your details.</p>
+            <p>Please review the information below carefully, you must do this before you can use the rest of the site.</p>
+        </div>
+    {% endif %}
+
+    <div class="details-content left-aligned-text">
+        {% if form.errors or form.non_field_errors %}
+            <div class="ui negative message">
+                <p class="header">There were some errors in the information you entered. Please correct the following:</p>
+                {{ form.non_field_errors }}
+                <ul>
+                    {% for field in form %}
+                        {% if field.errors %}
+                            <li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
+                    {% endfor %}
+                </ul>
             </div>
         {% endif %}
-        <div class="form form-group left-aligned-text">
-            <h1> School details </h1>
-            {% if form.errors or form.non_field_errors %}
-                <!-- Error messaging -->
-                <div class="ui message left-aligned-text">
-                    <div class="">
-                        <p class="header">There were some errors in the information you entered. Please correct the following:</p>
-                        {{ form.non_field_errors }}
-                        <ul>
-                            {% for field in form %}
-                                {% if field.errors %}
-                                    <li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
-                            {% endfor %}
-                        </ul>
-                    </div>
-                </div>
-                <!-- /Error messaging -->
-            {% endif %}
 
-            <form method="post" class="ui form">
-                {% csrf_token %}
-                {{ campusFormset.management_form }}
-                {{ schoolAdministratorFormset.management_form }}
+        <form method="post" class="ui form">
+            {% csrf_token %}
+            {{ campusFormset.management_form }}
+            {{ schoolAdministratorFormset.management_form }}
 
+            <section class="ui segment details-panel">
+                <h2 class="ui header details-panel-heading">School information</h2>
                 <div class="field">
                     <label>Name: </label>
                     {{form.name}}
@@ -65,47 +66,46 @@
                     <label> Postcode: </label>
                     {{form.postcode}}
                 </div>
+            </section>
 
-                <!-- Campus -->
-                <h1>Campuses</h1>
+            <section class="ui segment details-panel">
+                <h2 class="ui header details-panel-heading">Campuses</h2>
                 <p>Campuses can be used to ease the management of large schools. Each administrator can be assigned a campus and you can choose to be invoiced on a per campus basis.</p>
                 {% if campusFormset.non_form_errors%}
-                    <div class="ui message left-aligned-text">
-                        <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+                    <div class="ui negative message">
+                        <p class="header">There were some errors in the information you entered. Please correct the following:</p>
                         {{ campusFormset.non_form_errors }}
                     </div>
                 {% endif %}
-                <div id = "form_set">
+                <div id="form_set">
                 {% for campusForm in campusFormset %}
                     {% include 'schools/campusForm.html' %}
                 {% endfor %}
                 </div>
 
-                <!-- Add more campus forms -->
-                <br>
-                <input type="button" value="Add Another Campus" id="add_more" class="primary ui button right floated">
-                <div id="empty_form" style="display:none">
-                {% with campusFormset.empty_form as campusForm %}
-                    {% include 'schools/campusForm.html' %}
-                {% endwith %}
+                <input type="button" value="Add Another Campus" id="add_more" class="primary ui button">
+                <div id="empty_form" style="display: none;">
+                    {% with campusFormset.empty_form as campusForm %}
+                        {% include 'schools/campusForm.html' %}
+                    {% endwith %}
                 </div>
-                <br>
+            </section>
 
-                <!-- Administrators -->
-                <h1>Administrators</h1>
+            <section class="ui segment details-panel">
+                <h2 class="ui header details-panel-heading">Administrators</h2>
                 <p>Administrators can manage the school.</p>
                 {% if schoolAdministratorFormset.non_form_errors%}
-                    <div class="ui message left-aligned-text">
-                        <p class = "header">There were some errors in the information you entered. Please correct the following:</p>
+                    <div class="ui negative message">
+                        <p class="header">There were some errors in the information you entered. Please correct the following:</p>
                         {{ schoolAdministratorFormset.non_form_errors }}
                     </div>
                 {% endif %}
                 {% for administratorForm in schoolAdministratorFormset %}
                     {{administratorForm.id|attr:"type:hidden"}}
-                    <div class="ui segment">
+                    <div class="ui segment details-repeat-card">
                         <h4 class="ui dividing header">Administrator {{forloop.counter}}</h4>
                         {% if administratorForm.errors or administratorForm.non_field_errors %}
-                            <div class="ui message left-aligned-text">
+                            <div class="ui negative message">
                                 <p class="header">There were some errors in the information you entered. Please correct the following:</p>
                                 {{ administratorForm.non_field_errors }}
                                 <ul>
@@ -142,16 +142,18 @@
                     <span>To add a new administrator for this school enter their email.</span>
                     {{form.addAdministratorEmail}}
                 </div>
+            </section>
 
-                <input class="primary ui button" type="submit" name="continue_editing"  value="Save" />
+            <div class="details-actions">
+                <input class="primary ui button" type="submit" name="continue_editing" value="Save" />
                 <input class="primary ui button" type="submit" value="Save and exit" />
                 {% if not request.user.currentlySelectedSchool.forceSchoolDetailsUpdate %}
-                    <a href = "{% url 'events:dashboard' %}" class = "ui button negative" style="margin-top:1rem;">Cancel</a>
+                    <a href="{% url 'events:dashboard' %}" class="ui button negative">Cancel</a>
                 {% endif %}
-            </form>
-        </div>
+            </div>
+        </form>
     </div>
-</div>
+</main>
 
 
 <div class="ui modal firstTimePopup">
@@ -160,11 +162,11 @@
     </div>
     <div class="image content">
         <div class="description" id="">
-            The RCJA Registration System allows for multiple people to administer a school.<br>
+            The RoboCup Registration System allows for multiple people to administer a school.<br>
             Every administrator on this page has full access to this school.<br><br>
             Please review all the administrators and remove those who should no longer have access.<br><br>
             This will be used to identify your school in the draw and schedule.<br><br>
-            You can access this page at any time by clicking on School details in the menu in the top right corner of any page.
+            You can access this page at any time by clicking on School Details in the menu in the top right corner of any page.
         </div>
     </div>
     <div class="actions">

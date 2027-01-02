@@ -2,123 +2,252 @@
 
 {% block head %}
 
-<title> RCJA Home </title>
+<title> {{ siteDetails.organisationShortTitle }} Home </title>
 
 <style>
-    .cardcontent {
-        margin-top: 10px;
+    .dashboard-shell {
+        padding-top: 1.5rem;
+        padding-bottom: 2rem;
+    }
+
+    .dashboard-hero {
+        margin-bottom: 2rem;
+        padding: 2rem 2.25rem;
+        border-radius: 12px;
+        color: #fff;
+        background: linear-gradient(120deg, #17324d, #176b87);
+        box-shadow: 0 10px 24px rgba(23, 50, 77, 0.16);
+    }
+
+    .dashboard-hero-kicker {
+        margin-bottom: 0.5rem;
+        color: rgba(255, 255, 255, 0.76);
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .dashboard-hero h1 {
+        margin: 0 0 0.65rem;
+        color: #fff;
+        font-size: 2rem;
+    }
+
+    .dashboard-hero p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 1.05rem;
+    }
+
+    .dashboard-section {
+        margin-bottom: 2.25rem;
+    }
+
+    .dashboard-section-title {
+        margin: 0 0 1rem !important;
+        color: #17324d !important;
+    }
+
+    .dashboard-invoice.ui.message {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 0;
+        padding: 1.25rem 1.5rem;
+        border: 1px solid #e3eaf0;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(23, 50, 77, 0.06);
+    }
+
+    .dashboard-invoice > .icon {
+        margin: 0 !important;
+        font-size: 1.75rem !important;
+    }
+
+    .dashboard-invoice .header {
+        margin-bottom: 0.3rem !important;
+        color: #17324d !important;
+    }
+
+    .dashboard-invoice p {
+        margin: 0;
+    }
+
+    .dashboard-invoice a {
+        font-weight: 600;
+    }
+
+    .dashboard-events h2 {
+        margin: 1.5rem 0 1rem;
+        color: #17324d;
+        font-size: 1.35rem;
+    }
+
+    .dashboard-events .ui.special.cards {
+        margin-left: 0 !important;
+    }
+
+    .dashboard-events .card {
+        overflow: hidden;
+        border-radius: 10px !important;
+        box-shadow: 0 4px 14px rgba(23, 50, 77, 0.08) !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .dashboard-events .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 9px 22px rgba(23, 50, 77, 0.14) !important;
     }
 
     .cardimage {
         max-height: 150px;
     }
+
+    .dashboard-event-tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.25rem;
+        margin: 1.25rem 0 2rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid #e3eaf0;
+        border-radius: 10px;
+        background: #f7f9fb;
+    }
+
+    .dashboard-event-tools p {
+        margin: 0;
+        color: #526579;
+    }
+
+    .dashboard-event-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+    }
+
+    @media (max-width: 767px) {
+        .dashboard-shell {
+            padding-top: 1rem;
+        }
+
+        .dashboard-hero {
+            padding: 1.5rem;
+        }
+
+        .dashboard-hero h1 {
+            font-size: 1.65rem;
+        }
+
+        .dashboard-event-tools {
+            align-items: flex-start;
+        }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="ui aligned container">
-    <div class="row">
-        <h3>You are currently interacting as {{ request.user.currentlySelectedSchool.name|default:"independent" }}.</h3><br>
-    </div>
-    <div class="row">
-        <h1>Invoices:</h1>
+<main class="ui aligned container dashboard-shell">
+    <header class="dashboard-hero">
+        <h1>{{ dashboardCountry.organisationNameOrCountryName }}</h1>
+        <!-- <div class="dashboard-hero-kicker">Event and Workshop Registration System</div> -->
+        <p>You are currently interacting as {{ request.user.currentlySelectedSchool.name|default:"independent" }}.</p>
+    </header>
+
+    <section class="dashboard-section" aria-labelledby="invoice-heading">
+        <h2 class="ui header dashboard-section-title" id="invoice-heading">Invoices</h2>
         {% if outstandingInvoices %}
-            <div class="ui icon message">
-                <i class="ui dollar icon"></i>
+            <div class="ui message dashboard-invoice">
+                <i class="dollar sign icon" aria-hidden="true"></i>
                 <div class="content">
-                    <div class="header">
-                        Invoices
-                    </div>
-                    <a href = "{% url 'invoices:summary' %}"> <span>
+                    <div class="header">Invoices</div>
+                    <a href="{% url 'invoices:summary' %}">
                         {% if outstandingInvoices == 1 %}
                             There is {{ outstandingInvoices }} invoice requiring your attention.
                         {% else %}
                             There are {{ outstandingInvoices }} invoices requiring your attention.
                         {% endif %}
-                    </span></a>
+                    </a>
                 </div>
             </div>
         {% else %}
-            <div class="ui icon message">
-                <i class="thumbs up icon"></i>
+            <div class="ui message dashboard-invoice">
+                <i class="thumbs up outline icon" aria-hidden="true"></i>
                 <div class="content">
-                    <div class="header">
-                        Invoices
-                    </div>
+                    <div class="header">Invoices</div>
                     <p>All payments are up to date, no action required.</p>
                 </div>
             </div>
         {% endif %}
-    </div>
-    <br>
-    <div class="row">
-        <h1>Your Events:</h1>
-    </div>
-    <br>
-    <div class="row">
-        {% if currentEvents or openForRegistrationWorkshops or openForRegistrationCompetitions or pastEvents or futureEvents%}
+    </section>
+
+    <section class="dashboard-section dashboard-events" aria-labelledby="events-heading">
+        <h2 class="ui header dashboard-section-title" id="events-heading">Your Events</h2>
+        {% if dashboardCountry is None %}
+            <div class="ui warning message">
+                <div class="header">No country available for this domain.</div>
+            </div>
+        {% elif currentEvents or currentStateEventsAvailable %}
             {% if currentEvents %}
-                {% include "events/eventRow.html" with comps=currentEvents rowHeading="Currently registered events:" %}
-                <br>
+                {% include "events/eventRow.html" with comps=currentEvents rowHeading="Currently registered events" %}
             {% endif %}
 
             {% if openForRegistrationWorkshops %}
-                {% include "events/eventRow.html" with comps=openForRegistrationWorkshops rowHeading="Open for registration workshops:" %}
-                <br>
+                {% include "events/eventRow.html" with comps=openForRegistrationWorkshops rowHeading="Open for registration workshops" %}
             {% endif %}
 
             {% if openForRegistrationCompetitions %}
-                {% include "events/eventRow.html" with comps=openForRegistrationCompetitions rowHeading="Open for registration competitions:" %}
-                <br>
+                {% include "events/eventRow.html" with comps=openForRegistrationCompetitions rowHeading="Open for registration competitions" %}
             {% endif %}
 
             {% if futureEvents %}
-                {% include "events/eventRow.html" with comps=futureEvents rowHeading="Future events:" %}
-                <br>
+                {% include "events/eventRow.html" with comps=futureEvents rowHeading="Future events" %}
             {% endif %}
 
-            {% if not 'viewAll' in request.GET %}
-                <p>Currently viewing events from {{currentState}}.</p>
-                <div>
-                    <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
-                </div>
-            {% else %}
-                <p>Currently viewing events from all states.</p>
-                <div>
-                    <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
-                </div>
-            {% endif %}
-            <br>
-
-            {% if pastEvents %}
-                {% include "events/eventRow.html" with comps=pastEvents rowHeading="Past events:" %}
-            {% endif %}
         {% else %}
             <div class="ui icon warning message">
-                <i class="frown icon"></i>
+                <i class="frown icon" aria-hidden="true"></i>
                 <div class="content">
-                    <div class="header">
-                        No Events
-                    </div>
-                    <p>Sorry, no events found. Please check again for events soon.{% if not 'viewAll' in request.GET and eventsAvailable %} Alternatively, you can check for events from other states.{% endif %}</p>
+                    <div class="header">No Events</div>
+                    <p>Sorry, no events found. Please check again for events soon.{% if not 'viewAll' in request.GET and eventsAvailable and not visiting %} Alternatively, you can check for events from other states.{% endif %}</p>
                 </div>
             </div>
-
-            <!-- This button should be refactored to reduce duplicated code (see above). -->
-            {% if not 'viewAll' in request.GET and eventsAvailable %}
-                <p>Currently viewing events from {{currentState}}.</p>
-                <div>
-                    <a href="?viewAll="><button class="ui primary button">View events from all states</button></a>
-                </div>
-            {% elif eventsAvailable %}
-                <p>Currently viewing events from all states.</p>
-                <div>
-                    <a href="?"><button class="ui primary button">View events from {{currentState}}</button></a>
-                </div>
-            {% endif %}
         {% endif %}
-    </div>
-</div>
+
+        {% if eventsAvailable and not visiting %}
+            <div class="dashboard-event-tools">
+                {% if not 'viewAll' in request.GET %}
+                    <p>Currently viewing events from {{currentState}}.</p>
+                {% else %}
+                    <p>Currently viewing events from all states.</p>
+                {% endif %}
+                <div class="dashboard-event-actions">
+                    {% if not 'viewAll' in request.GET %}
+                        <a class="ui primary button" href="?viewAll=">View events from all states</a>
+                    {% else %}
+                        <a class="ui primary button" href="?">View events from {{currentState}}</a>
+                    {% endif %}
+                    {% if showCountryListLink %}
+                        <a class="ui button" href="{% url 'events:countryList' %}">View events from other countries</a>
+                    {% endif %}
+                </div>
+            </div>
+        {% elif showCountryListLink %}
+            <div class="dashboard-event-tools">
+                <div class="dashboard-event-actions">
+                    <a class="ui button" href="{% url 'events:countryList' %}">View events from other countries</a>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if pastEvents %}
+            {% include "events/eventRow.html" with comps=pastEvents rowHeading="Past events" %}
+        {% endif %}
+    </section>
+</main>
 
 <div class="ui modal firstTimePopup">
     <div class="header">

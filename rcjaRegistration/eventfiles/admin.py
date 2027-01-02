@@ -7,15 +7,25 @@ from common.filters import FilteredRelatedOnlyFieldListFilter
 from .models import MentorEventFileType, EventAvailableFileType, MentorEventFileUpload
 
 from events.models import BaseEventAttendance
-from events.admin import BaseWorkshopAttendanceAdmin
+from events.admin import BaseEventAttendanceAdmin
+from regions.admin import CountryAdmin
 
 @admin.register(MentorEventFileType)
 class MentorEventFileTypeAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'maxFilesizeMB',
         'allowedFileTypes',
     ]
+
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
+    countryFilterLookup = 'country'
 
 @admin.register(MentorEventFileUpload)
 class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin):
@@ -75,12 +85,13 @@ class MentorEventFileUploadAdmin(FKActionsRemove, AdminPermissions, admin.ModelA
 
     fkFilterFields = {
         'eventAttendance': {
-            'fieldModel': BaseEventAttendance,
-            'fieldAdmin': BaseWorkshopAttendanceAdmin,
+            'fieldAdmin': BaseEventAttendanceAdmin,
         },
     }
 
     statePermissionsFilterLookup = 'eventAttendance__event__state__coordinator'
+    eventPermissionsFilterLookup = 'eventAttendance__event__eventcoordinator'
+    countryFilterLookup = 'eventAttendance__event__state__country'
     filterQuerysetOnSelected = True
     stateSelectedFilterLookup = 'eventAttendance__event__state'
     yearSelectedFilterLookup = 'eventAttendance__event__year'

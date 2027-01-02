@@ -10,21 +10,9 @@ from django.db.models import Sum, F, Q, Case, When
 
 import datetime
 
-from .models import InvoiceGlobalSettings, Invoice, InvoicePayment
+from .models import Invoice, InvoicePayment
 
 # Register your models here.
-
-@admin.register(InvoiceGlobalSettings)
-class InvoiceGlobalSettingsAdmin(admin.ModelAdmin):
-    # Settings must be present for invoice view to work
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    def has_add_permission(self, request, obj=None):
-        if InvoiceGlobalSettings.objects.exists():
-            return False
-        
-        return super().has_add_permission(request)
 
 class AmountDueFilter(admin.SimpleListFilter):
     title = "Amount Due"
@@ -76,12 +64,13 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'invoiceNumber',
         'detailURL',
         'invoiceToUserName',
+        'country',
         'event',
         'school',
         'campus',
-        'invoiceAmountInclGST',
+        'invoiceAmountInclTax',
         'amountPaid',
-        'amountDueInclGST',
+        'amountDueInclTax',
     ]
     readonly_fields = [
         'event',
@@ -90,10 +79,10 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'school',
         'campus',
         'invoiceNumber',
-        'invoiceAmountExclGST',
-        'amountGST',
-        'invoiceAmountInclGST',
-        'amountDueInclGST',
+        'invoiceAmountExclTax',
+        'amountTax',
+        'invoiceAmountInclTax',
+        'amountDueInclTax',
         'amountDuePaypal',
         'amountPaid',
     ]
@@ -134,18 +123,23 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'campus',
         'invoiceNumber',
         'purchaseOrderNumber',
-        'invoiceAmountExclGST',
-        'amountGST',
-        'invoiceAmountInclGST',
-        'amountDueInclGST',
+        'invoiceAmountExclTax',
+        'amountTax',
+        'invoiceAmountInclTax',
+        'amountDueInclTax',
         'amountDuePaypal',
         'amountPaid',
+        'eventSurchargeAmount',
+        'currencyCode',
+        'currencySymbol',
+        'taxPercentage',
+        'taxName',
     ]
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
 
-        qs = qs.prefetch_related('school', 'invoiceToUser')
+        qs = qs.prefetch_related('school', 'invoiceToUser', 'event', 'country')
         qs = qs.annotate(_sumPayments=Sum('invoicepayment__amountPaid'))
         qs = qs.annotate(_amountDueFilter=F('cache_invoiceAmountInclGST_unrounded') - F('_sumPayments'))
         qs = qs.annotate(_amountDueUnrounded=Case(
@@ -181,12 +175,12 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
                 continue
 
             # Skip blank invoices
-            if invoice.invoiceAmountInclGST() < 0.05: # Rounded because consistent with what user sees and not used in subsequent calculations
+            if invoice.invoiceAmountInclTax() < 0.05: # Rounded because consistent with what user sees and not used in subsequent calculations
                 errorMessage = addErrorMessage(errorMessage, "Skipped some blank invoices.")
                 continue
 
             # Create invoice payment for this invoice, use rounded amount because this is what is displayed in the interface, not being used in further calculations
-            paymentObj = invoice.invoicepayment_set.create(amountPaid=invoice.invoiceAmountInclGST(), datePaid=datetime.datetime.today().date())
+            paymentObj = invoice.invoicepayment_set.create(amountPaid=invoice.invoiceAmountInclTax(), datePaid=datetime.datetime.today().date())
             numberUpdated += 1
 
             # Log the action
@@ -206,6 +200,8 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     markPaidToday.allowed_permissions = ('change',)
 
     statePermissionsFilterLookup = 'event__state__coordinator'
+    eventPermissionsFilterLookup = 'event__eventcoordinator'
+    countryFilterLookup = 'country'
 
     def detailURL(self, instance):
         return format_html('<a href="{}" target="_blank">>></a>', instance.get_absolute_url())
@@ -219,7 +215,7 @@ class InvoiceAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
             return False
         
         if obj:
-            if obj.invoicepayment_set.exists() or obj.invoiceAmountInclGST_unrounded() > 0.05:
+            if obj.invoicepayment_set.exists() or obj.invoiceAmountInclTax_unrounded() > 0.05:
                 return False
         
         return super().has_delete_permission(request, obj=obj)

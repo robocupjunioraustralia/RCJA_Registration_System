@@ -1,0 +1,55 @@
+{% extends 'common/loggedInbase.html' %}
+
+{% block head %}
+<title> Change Email </title>
+<style>
+ .left-aligned-text {
+    text-align: left;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<main class="ui aligned container details-page">
+    <header class="details-hero">
+        <h1>Change Email</h1>
+        <p>Your current email address is {{ request.user.email }}</p>
+    </header>
+
+    <div class="details-content left-aligned-text">
+        {% for message in messages %}
+            <div class="ui {% if message.tags == 'error' %}negative{% elif message.tags == 'warning' %}warning{% else %}positive{% endif %} message">{{ message }}</div>
+        {% endfor %}
+        {% if form.errors %}
+            <div class="ui negative message">
+                <p class="header">There were some errors in the information you entered. Please correct the following:</p>
+                {{ form.non_field_errors }}
+                <ul>
+                    {% for field in form %}
+                        {% if field.errors %}<li>{{ field.label }}: {{ field.errors|striptags }}</li>{% endif %}
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        <form method="post" class="ui form">
+            {% csrf_token %}
+            <section class="ui segment details-panel">
+                <div class="field">
+                    <label> {{ form.email.label }} </label>
+                    {{ form.email }}
+                </div>
+                <div class="field">
+                    <label> {{ form.currentPassword.label }} </label>
+                    {{ form.currentPassword }}
+                </div>
+            </section>
+
+            <div class="details-actions">
+                <input class="primary ui button" type="submit" value="Change email" />
+                <a href="{% url 'users:details' %}" class="ui button negative">Cancel</a>
+            </div>
+        </form>
+    </div>
+</main>
+{% endblock %}

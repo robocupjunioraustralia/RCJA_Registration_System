@@ -21,6 +21,7 @@ class TeamForm(BaseEventAttendanceFormInitMixin, forms.ModelForm):
         super().__init__(*args, user=user, event=event, **kwargs)
         for field in ['hardwarePlatform', 'softwarePlatform']:
             self.fields[field].required = True
+            self.fields[field].queryset = self.fields[field].queryset.filter(country=event.getCountry())
 
 class ImportTeamsCSVForm(forms.Form):
     csvFile = forms.FileField(label='CSV file', widget=forms.ClearableFileInput(attrs={'accept': '.csv'}))

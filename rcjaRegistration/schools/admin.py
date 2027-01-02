@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from .models import School, Campus, SchoolAdministrator
 
-from regions.admin import StateAdmin
+from regions.admin import CountryAdmin, RegionAdmin, StateAdmin
 
 # Register your models here.
 
@@ -20,6 +20,7 @@ class CampusInline(InlineAdminPermissions, admin.TabularInline):
 class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
+        'country',
         'state',
         'region',
         'postcode',
@@ -94,15 +95,21 @@ class SchoolAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
         'state': {
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+        'region': {
+            'fieldAdmin': RegionAdmin,
+        }
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    fieldFilteringModel = School
+    countryFilterLookup = 'country'
 
     # Actions
 
     def setForceDetailsUpdate(self, request, queryset):
-        queryset.update(forceSchoolDetailsUpdate=True)
+        self.filterBulkChangeQueryset(request, queryset).update(forceSchoolDetailsUpdate=True)
     setForceDetailsUpdate.short_description = "Require details update"
     setForceDetailsUpdate.allowed_permissions = ('change',)
 
@@ -162,6 +169,7 @@ class CampusAdmin(FKActionsRemove, AdminPermissions, admin.ModelAdmin, ExportCSV
     }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'
 
     fields = [
         'school',
@@ -243,3 +251,4 @@ class SchoolAdministratorAdmin(FKActionsRemove, DifferentAddFieldsMixin, AdminPe
         }
 
     statePermissionsFilterLookup = 'school__state__coordinator'
+    countryFilterLookup = 'school__country'

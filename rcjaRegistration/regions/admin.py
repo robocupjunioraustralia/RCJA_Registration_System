@@ -2,7 +2,7 @@ from django.contrib import admin
 from common.adminMixins import ExportCSVMixin, FKActionsRemove
 from coordination.permissions import AdminPermissions, InlineAdminPermissions, checkCoordinatorPermissionLevel
 
-from .models import State, Region
+from .models import Country, State, Region
 from events.models import Event, Division, Venue
 from schools.models import School
 
@@ -19,29 +19,102 @@ class CoordinatorInline(FKActionsRemove, InlineAdminPermissions, admin.TabularIn
         'user',
     ]
 
+@admin.register(Country)
+class CountryAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
+    list_display = [
+        '__str__',
+        'alphaCode',
+        'domain',
+    ]
+    fieldsets = (
+        (None, {
+            'fields': ('name', 'alphaCode', 'domain', 'associationMembershipEnabled')
+        }),
+        ('Organisation details', {
+            'fields': ('organisationName', 'organisationShortTitle', 'supportEmail', 'supportEmailSubject', 'termsAndConditions')
+        }),
+        ('Images', {
+            'fields': (
+                ('logo', 'logoOriginalFilename', 'logoFilesize', 'logoTag'),
+                ('squareLogo', 'squareLogoOriginalFilename', 'squareLogoFilesize', 'squareLogoTag'),
+                ('loginSplashImage', 'loginSplashImageOriginalFilename', 'loginSplashImageFilesize', 'loginSplashImageTag'),
+            )
+        }),
+        ('Invoices', {
+            'fields': ('invoiceFromName', 'invoiceFromDetails', 'invoiceFooterMessage', 'firstInvoiceNumber')
+        }),
+        ('Tax and currency', {
+            'fields': ('currencyCode', 'currencySymbol', 'taxPercentage', 'taxName')
+        }),
+        ('PayPal', {
+            'fields': ('paypalCountryCode', 'paypalFeeMultiplier', 'paypalFeeConstant')
+        }),
+        ('Surcharge', {
+            'fields': ('surchargeAmount', 'surchargeName', 'surchargeInvoiceDescription', 'surchargeEventDescription')
+        }),
+    )
+    search_fields = [
+        'name',
+        'alphaCode',
+        'domain',
+    ]
+    actions = [
+        'export_as_csv'
+    ]
+    exportFields = [
+        'pk',
+        'name',
+        'alphaCode',
+        'domain',
+        'organisationName',
+        'organisationShortTitle',
+        'supportEmail',
+        'supportEmailSubject',
+    ]
+    readonly_fields = [
+        'logoOriginalFilename',
+        'logoFilesize',
+        'logoTag',
+        'squareLogoOriginalFilename',
+        'squareLogoFilesize',
+        'squareLogoTag',
+        'loginSplashImageOriginalFilename',
+        'loginSplashImageFilesize',
+        'loginSplashImageTag',
+    ]
+
+    countryFilterLookup = 'pk'
+
+    # Name, country code and domain are only editable by superusers
+    def get_readonly_fields(self, request, obj):
+        readonly_fields = super().get_readonly_fields(request, obj)
+
+        if not request.user.is_superuser:
+            readonly_fields = readonly_fields + ['name', 'alphaCode', 'domain']
+
+        return readonly_fields
+
 @admin.register(State)
 class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     list_display = [
         '__str__',
         'abbreviation',
+        'country',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
-        'bankAccountName',
-        'bankAccountBSB',
-        'bankAccountNumber',
         'paypalEmail'
     ]
     fieldsets = (
         (None, {
-            'fields': ('name', 'abbreviation')
+            'fields': ('name', 'abbreviation', 'country')
         }),
         ('Type', {
-            'fields': ('typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite')
+            'fields': ('typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite')
         }),
         ('Bank details', {
-            'fields': ('bankAccountName', 'bankAccountBSB', 'bankAccountNumber', 'paypalEmail')
+            'fields': ('bankDetails', 'paypalEmail')
         }),
         ('Event details', {
             'fields': (
@@ -71,11 +144,9 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         'abbreviation',
         'typeCompetition',
         'typeUserRegistration',
-        'typeGlobal',
+        'typeCountryWide',
         'typeWebsite',
-        'bankAccountName',
-        'bankAccountBSB',
-        'bankAccountNumber',
+        'bankDetails',
         'paypalEmail',
         'defaultEventDetails',
         'invoiceMessage'
@@ -92,16 +163,21 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
     def get_readonly_fields(self, request, obj):
         readonly_fields = super().get_readonly_fields(request, obj)
 
-        # Don't allow creating new global state if one already exists
-        if State.objects.filter(typeGlobal=True).exclude(id=obj.id if obj is not None else None).exists():
-            readonly_fields = readonly_fields + ['typeGlobal']
+        # Don't allow creating new country-wide state if one already exists
+        try:
+            if State.objects.filter(typeCountryWide=True, country=obj.country).exclude(id=obj.id).exists():
+                readonly_fields = readonly_fields + ['typeCountryWide']
+        except AttributeError:
+            readonly_fields = readonly_fields + ['typeCountryWide']
 
         if obj is None:
             return readonly_fields
 
+        readonly_fields = readonly_fields + ['country'] 
+
         # Restrict changing of type fields
         if not request.user.is_superuser:
-            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeGlobal', 'typeWebsite']
+            readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite']
         if obj.typeCompetition:
             readonly_fields = readonly_fields + ['typeCompetition']
         if obj.typeUserRegistration:
@@ -133,13 +209,21 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
 
     # State based filtering
 
+    fkFilterFields = {
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
+    }
+
     statePermissionsFilterLookup = 'coordinator'
-    fieldFilteringModel = State
+    countryFilterLookup = 'country'
+    eventPermissionsFilterLookup = 'event__eventcoordinator'
 
 @admin.register(Region)
 class RegionAdmin(AdminPermissions, admin.ModelAdmin):
     list_display = [
         'name',
+        'country',
         'state',
         'description',
     ]
@@ -154,7 +238,11 @@ class RegionAdmin(AdminPermissions, admin.ModelAdmin):
             'stateCoordinatorRequired': True,
             'fieldAdmin': StateAdmin,
         },
+        'country': {
+            'fieldAdmin': CountryAdmin,
+        },
     }
 
     statePermissionsFilterLookup = 'state__coordinator'
-    globalPermissionsFilterLookup = 'state'
+    countryFilterLookup = 'country'
+    countryWidePermissionsFilterLookup = 'state'

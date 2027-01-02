@@ -1,5 +1,6 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createAssociationMemberships, POST_VALIDATION_FAILURE, GET_SUCCESS, POST_SUCCESS, ADDDELETE_PAGE_DENIED_VIEWONLY, POST_DENIED
+from common.baseTests import Base_Admin_Test, Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_CountryWideFullCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorNoAccessMixin, createAssociationMemberships, GET_DENIED_ALL, POST_VALIDATION_FAILURE, POST_SUCCESS, POST_DENIED
 
+from django.http import HttpRequest
 from django.test import TestCase
 from django.urls import reverse
 
@@ -12,9 +13,15 @@ class AssociationMember_Base:
     modelURLName = 'association_associationmember'
     state1Obj = 'state1_associationMember1'
     state2Obj = 'state2_associationMember3'
+    country2Obj = 'country2_associationMember1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'nzmentor@user.com',
+    ]
     validPayload = {
         'birthday': (datetime.datetime.now() + datetime.timedelta(days=-10)).date(),
         'user': 0,
+        'country': 0,
         'approvalStatus':'pending',
         'membershipStartDate': datetime.date.today(),
         'rulesAcceptedDate': datetime.date.today(),
@@ -27,6 +34,7 @@ class AssociationMember_Base:
     @classmethod
     def updatePayload(cls):
         cls.validPayload['user'] = cls.user_state1_school2_mentor3.id
+        cls.validPayload['country'] = cls.user_state1_school2_mentor3.homeCountry.id
 
 class Test_AssociationMember_NotStaff(AssociationMember_Base, Base_Test_NotStaff, TestCase):
     pass
@@ -238,75 +246,67 @@ class AssociationBulkActionsTestsMixin:
         self.assertContains(response, 'Rules must be accepted before approval.')
 
 class Test_AssociationMember_SuperUser(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, AssociationMember_Base, Base_Test_SuperUser, TestCase):
+    expectedListItems = 9
+    expectedStrings = [
+        'user6@user.com',
+        'user7@user.com',
+        'user9@user.com',
+        'nzmentor@user.com',
+    ]
+    expectedMissingStrings = []
+
+class AssociationMember_StateCoordinator_Base(AssociationMember_Base, Base_Admin_Test):
+    listLoadsCode = GET_DENIED_ALL
+    changeLoadsCode = GET_DENIED_ALL
+    countryWideChangeLoadsCode = GET_DENIED_ALL
+    addLoadsCode = GET_DENIED_ALL
+    deleteLoadsCode = GET_DENIED_ALL
+
+    def setUp(self):
+        super().setUp()
+        self.client.login(request=HttpRequest(), username=getattr(self, self.coordinatorEmail), password=self.password)
+
+    def testChangeDeniedOtherStateAndCountry(self):
+        for objID in (self.state2ObjID, self.country2ObjID):
+            with self.subTest(objID=objID):
+                response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(objID,)))
+                self.assertEqual(response.status_code, GET_DENIED_ALL)
+
+    def testPostDenied(self):
+        for action, args in (
+            ('add', ()),
+            ('change', (self.state1ObjID,)),
+            ('delete', (self.state1ObjID,)),
+        ):
+            with self.subTest(action=action):
+                response = self.client.post(reverse(f'admin:{self.modelURLName}_{action}', args=args), data=self.validPayload)
+                self.assertEqual(response.status_code, POST_DENIED)
+
+    def testBulkActionsDenied(self):
+        for action in ('bulkApproveMembers', 'bulkRejectMembers'):
+            with self.subTest(action=action):
+                response = self.client.post(
+                    reverse(f'admin:{self.modelURLName}_changelist'),
+                    data={'action': action, '_selected_action': [self.state1ObjID]},
+                )
+                self.assertEqual(response.status_code, POST_DENIED)
+                self.state1_associationMember1.refresh_from_db()
+                self.assertEqual(self.state1_associationMember1.approvalStatus, 'pending')
+
+class Test_AssociationMember_FullCoordinator(AssociationMember_StateCoordinator_Base, TestCase):
+    coordinatorEmail = 'email_user_state1_fullcoordinator'
+
+class Test_AssociationMember_CountryWideFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, AssociationMember_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+
     expectedListItems = 8
     expectedStrings = [
         'user6@user.com',
         'user7@user.com',
         'user9@user.com',
-    ]
-    expectedMissingStrings = []
-
-class AssociationMember_Coordinators_Base(AssociationMember_Base):
-    addLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
-    deleteLoadsCode = ADDDELETE_PAGE_DENIED_VIEWONLY
-
-    addPostCode = POST_DENIED
-    changePostCode = POST_DENIED
-
-    expectedListItems = 5
-    expectedStrings = [
-        'user6@user.com',
-        'user7@user.com',
     ]
     expectedMissingStrings = [
-        'user9@user.com',
+        'nzmentor@user.com',
     ]
-
-    def test_bulkApprove_action_hidden(self):
-        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
-        self.assertNotContains(response, 'Approve selected')
-
-    def test_bulkReject_action_hidden(self):
-        response = self.client.get(reverse(f'admin:{self.modelURLName}_changelist'))
-        self.assertNotContains(response, 'Reject selected')
-
-class Test_AssociationMember_FullCoordinator(AssociationMember_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
-    def testChangeReadOnly(self):
-        response = self.client.get(reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
-        self.assertNotContains(response, 'Save')
-        self.assertNotContains(response, 'Save and continue editing')
-        self.assertContains(response, 'Close')
-
-class Test_AssociationMember_GlobalFullCoordinator(AssociationBulkActionsTestsMixin, AdditionalAssociationMemberTestsMixin, Test_AssociationMember_FullCoordinator):
-    addLoadsCode = GET_SUCCESS
-    deleteLoadsCode = GET_SUCCESS
-
-    addPostCode = POST_SUCCESS
-    changePostCode = POST_SUCCESS
-
-    wrongStateCode = GET_SUCCESS
-    expectedListItems = 8
-    expectedStrings = [
-        'user6@user.com',
-        'user7@user.com',
-        'user9@user.com',
-    ]
-    expectedMissingStrings = []
-
-    @classmethod
-    def additionalSetup(cls):
-        super().additionalSetup()
-        cls.coord_state1_fullcoordinator.state = None
-        cls.coord_state1_fullcoordinator.save()
-
-    def testChangeReadOnly(self):
-        pass
-
-    def test_bulkApprove_action_hidden(self):
-        pass
-
-    def test_bulkReject_action_hidden(self):
-        pass
 
 class Test_AssociationMember_StateAssociationManager(Test_AssociationMember_FullCoordinator):
     @classmethod
@@ -315,12 +315,18 @@ class Test_AssociationMember_StateAssociationManager(Test_AssociationMember_Full
         cls.coord_state1_fullcoordinator.permissionLevel = 'associationmanager'
         cls.coord_state1_fullcoordinator.save()
 
-class Test_AssociationMember_GlobalAssociationManager(Test_AssociationMember_GlobalFullCoordinator):
+class Test_AssociationMember_CountryWideAssociationManager(Test_AssociationMember_CountryWideFullCoordinator):
     @classmethod
     def additionalSetup(cls):
         super().additionalSetup()
         cls.coord_state1_fullcoordinator.permissionLevel = 'associationmanager'
         cls.coord_state1_fullcoordinator.save()
 
-class Test_AssociationMember_ViewCoordinator(AssociationMember_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
+class Test_AssociationMember_ViewCoordinator(AssociationMember_StateCoordinator_Base, TestCase):
+    coordinatorEmail = 'email_user_state1_viewcoordinator'
+
+class Test_AssociationMember_EventFullCoordinator(EventCoordinatorNoAccessMixin, AssociationMember_Base, Base_Test_EventFullCoordinator, TestCase):
+    pass
+
+class Test_AssociationMember_EventViewCoordinator(EventCoordinatorNoAccessMixin, AssociationMember_Base, Base_Test_EventViewCoordinator, TestCase):
     pass

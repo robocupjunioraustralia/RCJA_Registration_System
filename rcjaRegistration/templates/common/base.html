@@ -6,10 +6,15 @@
     <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/fomantic-ui/2.8.7/semantic.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fomantic-ui/2.8.7/semantic.min.js"></script>
     
+    {% if domainCountry.squareLogo %}
+    <link rel="icon" href="{{ domainCountry.squareLogo.url }}">
+    <link rel="apple-touch-icon" href="{{ domainCountry.squareLogo.url }}">
+    {% else %}
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicon-32x32.png' %}">
     <link rel="icon" type="image/png" sizes="16x16" href= "{% static 'favicon-16x16.png' %}">
-    <link rel="manifest" href="{% static 'site.webmanifest' %}">
+    {% endif %}
+    <link rel="manifest" href="{% url 'webManifest' %}">
     <style type="text/css">
         body {
         background-color: #ffffff;

@@ -98,8 +98,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
-                'common.globalContexts.yearsContext',
                 'common.globalContexts.environmentContext',
+                'common.globalContexts.domainCountryContext',
             ],
         },
     },
@@ -162,8 +162,16 @@ PWNED_VALIDATOR_FAIL_SAFE = False
 
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 
-PASSWORD_RESET_TIMEOUT_DAYS = 1 # 1 day
+PASSWORD_RESET_TIMEOUT = 86400 # 1 day
 SESSION_COOKIE_AGE = 172800 # 2 days
+
+# Email MFA
+EMAIL_MFA_ENABLED = True
+EMAIL_MFA_CODE_LIFETIME = 600
+EMAIL_MFA_CODE_ATTEMPTS = 5
+EMAIL_MFA_RESEND_COOLDOWN = 60
+EMAIL_MFA_MAX_CODES_PER_DAY = 10
+EMAIL_MFA_TRUSTED_DEVICE_AGE = 2592000
 
 # Email
 

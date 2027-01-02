@@ -1,10 +1,12 @@
-from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_ViewCoordinator, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
+from regions.models import Country
+from common.baseTests import Base_Test_NotStaff, Base_Test_SuperUser, Base_Test_FullCoordinator, Base_Test_CountryWideFullCoordinator, Base_Test_ViewCoordinator, Base_Test_EventFullCoordinator, Base_Test_EventViewCoordinator, EventCoordinatorRegistrationTestsMixin, SavedRegistrationValuesTestsMixin, createEvents, createTeams, createInvoices, POST_VALIDATION_FAILURE, POST_SUCCESS
 
 from django.test import TestCase
 from django.urls import reverse
 
 import datetime
 
+from events.models import Event
 from teams.models import Team
 from schools.models import SchoolAdministrator
 
@@ -15,6 +17,11 @@ class Team_Base:
     modelURLName = 'teams_team'
     state1Obj = 'state1_event1_team1'
     state2Obj = 'state2_event1_team3'
+    country2Obj = 'country2_state1_event1_team1'
+    expectedCountry2ListItems = 1
+    expectedCountry2Strings = [
+        'NZ Team',
+    ]
     validPayload = {
         'event': 0,
         'division': 0,
@@ -151,11 +158,12 @@ class AdditionalTeamPostTestsMixin:
         self.assertNotContains(response, self.state1_openWorkshop.name)
 
 class Test_Team_SuperUser(AdditionalTeamPostTestsMixin, Team_Base, Base_Test_SuperUser, TestCase):
-    expectedListItems = 3
+    expectedListItems = 4
     expectedStrings = [
         'Team 1',
         'Team 2',
         'Team 3',
+        'NZ Team',
     ]
     expectedMissingStrings = []
 
@@ -173,9 +181,10 @@ class Team_Coordinators_Base(Team_Base):
     ]
     expectedMissingStrings = [
         'Team 3',
+        'NZ Team',
     ]
 
-class Test_Team_FullCoordinator(AdditionalTeamPostTestsMixin, Team_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
+class Test_Team_FullCoordinator(SavedRegistrationValuesTestsMixin, AdditionalTeamPostTestsMixin, Team_Coordinators_Base, Base_Test_FullCoordinator, TestCase):
 
     # Additional tests
 
@@ -189,11 +198,26 @@ class Test_Team_FullCoordinator(AdditionalTeamPostTestsMixin, Team_Coordinators_
 
     def test_event_autocomplete_contains_correct_competitions(self):
         from coordination.models import Coordinator
-        self.coord_state2_viewcoordinator = Coordinator.objects.create(user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
+        self.coord_state2_viewcoordinator = Coordinator.objects.create(country=Country.objects.get(alphaCode='AUS'), user=self.user_state1_fullcoordinator, state=self.state2, permissionLevel='viewall', position='Text')
         response = self.client.get(reverse('admin:autocomplete')+f"?app_label=teams&model_name=team&field_name=event", HTTP_REFERER=reverse(f'admin:{self.modelURLName}_change', args=(self.state1ObjID,)))
 
         self.assertContains(response, self.state1_openCompetition.name)
         self.assertNotContains(response, self.state2_openCompetition.name)
+
+class Test_Team_CountryWideFullCoordinator(AdditionalTeamPostTestsMixin, Team_Base, Base_Test_CountryWideFullCoordinator, TestCase):
+    country2AddPayload = {
+        'event': 'country2_state1_openCompetition',
+    }
+
+    expectedListItems = 3
+    expectedStrings = [
+        'Team 1',
+        'Team 2',
+        'Team 3',
+    ]
+    expectedMissingStrings = [
+        'NZ Team',
+    ]
 
 class Test_Team_ViewCoordinator(Team_Coordinators_Base, Base_Test_ViewCoordinator, TestCase):
     def test_event_autocomplete_contains_correct_competitions(self):
@@ -201,3 +225,37 @@ class Test_Team_ViewCoordinator(Team_Coordinators_Base, Base_Test_ViewCoordinato
 
         self.assertNotContains(response, self.state1_openCompetition.name)
         self.assertNotContains(response, self.state2_openCompetition.name)
+
+class Team_EventCoordinators_Base(Team_Coordinators_Base):
+    expectedTwoEventListItems = 3
+    expectedTwoEventStrings = [
+        'Team 3',
+    ]
+
+    @classmethod
+    def additionalSetup(cls):
+        super().additionalSetup()
+        # Mentors and schools can only be selected if entered in a recent event
+        Event.objects.update(year=datetime.date.today().year)
+
+class Test_Team_EventFullCoordinator(SavedRegistrationValuesTestsMixin, EventCoordinatorRegistrationTestsMixin, AdditionalTeamPostTestsMixin, Team_EventCoordinators_Base, Base_Test_EventFullCoordinator, TestCase):
+
+    def createRegistration(self, mentorUser, school):
+        Team.objects.create(event=self.state1_openCompetition, division=self.division3, mentorUser=mentorUser, school=school, name='Other Mentor Team')
+
+    def testNotAdminOfSchool(self):
+        # Mentor has to be entered in the event to be selectable
+        self.createRegistration(self.user_state1_school2_mentor3, self.school2_state1)
+        super().testNotAdminOfSchool()
+
+    def testPostAddOtherEvent(self):
+        for event in [self.state1_closedCompetition1, self.state2_openCompetition]:
+            with self.subTest(event=event.name):
+                payload = self.validPayload.copy()
+                payload['event'] = event.id
+                response = self.client.post(reverse(f'admin:{self.modelURLName}_add'), data=payload)
+                self.assertEqual(response.status_code, POST_VALIDATION_FAILURE)
+                self.assertContains(response, 'Select a valid choice. That choice is not one of the available choices.')
+
+class Test_Team_EventViewCoordinator(Team_EventCoordinators_Base, Base_Test_EventViewCoordinator, TestCase):
+    pass

@@ -1,3 +1,4 @@
+from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
@@ -10,12 +11,12 @@ from association.models import AssociationMember
 import datetime
 
 def commonSetUp(self):
-    self.state1 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
-    self.region1 = Region.objects.create(name='Test Region', description='test desc')
+    self.state1 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name='Victoria', abbreviation='VIC')
+    self.region1 = Region.objects.create(country=self.state1.country, name='Test Region', description='test desc')
 
-    self.user1 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1, homeRegion=self.region1, first_name='Fake', last_name='Name', mobileNumber='0412 345 678')
+    self.user1 = User.objects.create_user(homeCountry=Country.objects.get(alphaCode='AUS'), adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=self.email1, password=self.password, homeState=self.state1, homeRegion=self.region1, first_name='Fake', last_name='Name', mobileNumber='0412 345 678')
 
-    self.associationMember1 = AssociationMember.objects.create(user=self.user1, birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date())
+    self.associationMember1 = AssociationMember.objects.create(user=self.user1, country=self.user1.homeCountry, birthday=(datetime.datetime.now() + datetime.timedelta(days=-10)).date())
 
     self.client.login(request=HttpRequest(), username=self.email1, password=self.password)
 
@@ -68,6 +69,12 @@ class TestAssociationMemberPage(TestCase):
         self.assertContains(response, 'Membership status: Expired')
         self.assertContains(response, 'Your membership is expired.')
         self.assertNotContains(response, 'Update')
+
+    def test_denied_associationDisabled(self):
+        self.user1.homeCountry.associationMembershipEnabled = False
+        self.user1.homeCountry.save()
+        response = self.client.get(reverse('association:membership'))
+        self.assertEqual(response.status_code, 403)
 
     def test_rulesAccepted_prefilled_notAccepted(self):
         response = self.client.get(reverse('association:membership'))
@@ -211,8 +218,11 @@ class TestAssociationMemberMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
 
-    def test_getState(self):
-        self.assertEqual(self.associationMember1.getState(), self.state1)
+    def test_userState(self):
+        self.assertEqual(self.associationMember1.userState(), self.state1)
+
+    def test_getCountry(self):
+        self.assertEqual(self.associationMember1.getCountry(), self.associationMember1.user.homeCountry)
 
     def test_email(self):
         self.assertEqual(self.associationMember1.email(), self.email1)

@@ -2,46 +2,60 @@ from django.test import TestCase
 from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest
+from django.utils.html import strip_tags
+from django.templatetags.static import static
+from unittest.mock import patch
 
-from regions.models import State,Region
+from regions.models import Country, State,Region
 from schools.models import School, SchoolAdministrator
 from teams.models import Team, Student
 from events.models import Event, Division, Year, AvailableDivision, Venue, DivisionCategory
 from users.models import User
+from userquestions.models import Question, QuestionResponse
 from coordination.models import Coordinator
 from eventfiles.models import EventAvailableFileType, MentorEventFileType
-from invoices.models import Invoice, InvoiceGlobalSettings
+from invoices.models import Invoice
 from workshops.models import WorkshopAttendee
 from events.views import getAdminCompetitionSummary, getAdminWorkshopSummary
 
 import datetime
+from decimal import Decimal
 # Create your tests here.
 
 
 def commonSetUp(obj):
     obj.username = 'user@user.com'
     obj.password = 'password'
-    obj.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password)
+    obj.country = Country.objects.get(alphaCode='AUS')
+    obj.country.domain = 'testserver'
+    obj.country.save()
+    
+    obj.user = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=obj.username, password=obj.password, homeCountry=obj.country)
     obj.newState = State.objects.create(
+        country=obj.country,
         typeCompetition=True, typeUserRegistration=True,
         name='Victoria',
         abbreviation='VIC'
     )
     obj.state2 = State.objects.create(
+        country=obj.country,
         typeCompetition=True, typeUserRegistration=True,
         name='New South Wales',
         abbreviation='NSW'
     )
-    obj.globalState = State.objects.create(
-        typeCompetition=True, typeUserRegistration=True, typeGlobal = True,
+    obj.countryWideState = State.objects.create(
+        country=obj.country,
+        typeCompetition=True, typeUserRegistration=True, typeCountryWide = True,
         name='National',
         abbreviation='NAT'
     )
     obj.newRegion = Region.objects.create(
+        country=obj.country,
         name='Test Region',
         description='test desc'
     )
     obj.newSchool = School.objects.create(
+        country=obj.country,
         name='Melbourne High',
         state=obj.newState,
         region=obj.newRegion
@@ -50,12 +64,12 @@ def commonSetUp(obj):
         school=obj.newSchool,
         user=obj.user
     )
-    obj.year = Year.objects.create(year=2019)
-    obj.divCategory = DivisionCategory.objects.create(name='Test')
-    obj.division = Division.objects.create(name='test',category = obj.divCategory)
+    obj.year = Year.objects.create(year=2019, country=obj.country)
+    obj.divCategory = DivisionCategory.objects.create(name='Test', country=obj.country)
+    obj.division = Division.objects.create(name='test',category = obj.divCategory, country=obj.country)
 
     obj.oldEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old not reg',
         eventType='competition',
@@ -71,7 +85,7 @@ def commonSetUp(obj):
     obj.oldEvent.divisions.add(obj.division)
 
     obj.registrationNotOpenYetEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='future event',
         eventType='competition',
@@ -87,7 +101,7 @@ def commonSetUp(obj):
     obj.registrationNotOpenYetEvent.divisions.add(obj.division)
 
     obj.newEvent = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test new yes reg',
         eventType='competition',
@@ -103,7 +117,7 @@ def commonSetUp(obj):
     obj.newEvent.divisions.add(obj.division)
 
     obj.oldEventWithTeams = Event.objects.create(
-        year=obj.year,
+        year=obj.year.year,
         state=obj.newState,
         name='test old yes reg',
         eventType='competition',
@@ -123,11 +137,10 @@ def commonSetUp(obj):
     obj.newEventTeam = Team.objects.create(event=obj.newEvent, division=obj.division, school=obj.newSchool, mentorUser=obj.user, name='test new team')
     obj.newTeamStudent = Student.objects.create(team=obj.newEventTeam,firstName='test',lastName='new',yearLevel=1,gender='male')
 
-    obj.invoiceSettings = InvoiceGlobalSettings.objects.create(
-        invoiceFromName='From Name',
-        invoiceFromDetails='Test Details Text',
-        invoiceFooterMessage='Test Footer Text',
-    )
+    obj.country.invoiceFromName = 'From Name'
+    obj.country.invoiceFromDetails = 'Test Details Text'
+    obj.country.invoiceFooterMessage = 'Test Footer Text'
+    obj.country.save()
 
 class TestEventPermissions(TestCase):
     def setUp(self):
@@ -196,17 +209,17 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         response = self.client.get(reverse('events:dashboard'))
         self.assertNotContains(response, 'test new yes reg')
 
-    def testNewEventOtherStateGlobalEventLoad(self):
+    def testNewEventOtherStateCountryWideEventLoad(self):
         self.newEventTeam.delete()
         self.newEvent.state = self.state2
-        self.newEvent.globalEvent = True
+        self.newEvent.countryWide = True
         self.newEvent.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
 
-    def testNewEventGlobalStateLoad(self):
+    def testNewEventCountryWideStateLoad(self):
         self.newEventTeam.delete()
-        self.newEvent.state = self.globalState
+        self.newEvent.state = self.countryWideState
         self.newEvent.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'test new yes reg')
@@ -224,6 +237,106 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'events/dashboard.html')
 
+    def testMissingHomeCountryQuestionUsesDashboard(self):
+        Question.objects.create(
+            country=self.country,
+            shortTitle='Required',
+            questionText='Required home country question',
+        )
+        self.assertTrue(self.user.missingRequiredQuestionResponses(self.country))
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertRedirects(response, reverse('users:details'), fetch_redirect_response=False)
+
+        with patch(
+            'common.redirectsMiddleware.RedirectMiddleware.__call__',
+            autospec=True,
+            side_effect=lambda middleware, request: middleware.get_response(request),
+        ):
+            response = self.client.get(reverse('events:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+
+    def testCountryListLinkRequiresMoreThanOneCountry(self):
+        url = reverse('events:countryList')
+        self.assertNotContains(self.client.get(reverse('events:dashboard')), f'href="{url}"')
+
+        Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+        self.assertContains(self.client.get(reverse('events:dashboard')), f'href="{url}"')
+
+    def testHomeCountryDashboard(self):
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertFalse(response.context['visiting'])
+        self.assertNotContains(response, 'No country available for this domain.')
+        self.assertContains(response, '<a class="ui primary button" href="?viewAll=">View events from all states</a>')
+
+    def testAvailableEventsFilteredToHomeCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(
+            country=otherCountry, name='Other state', abbreviation='OTH',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        otherOpenCompetition = Event.objects.create(
+            year=otherYear.year, state=otherState, name='Other country competition',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.newEvent.registrationsOpenDate,
+            registrationsCloseDate=self.newEvent.registrationsCloseDate,
+            startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+        )
+        otherOpenWorkshop = Event.objects.create(
+            year=otherYear.year, state=otherState, name='Other country workshop',
+            eventType='workshop', status='published',
+            registrationsOpenDate=self.newEvent.registrationsOpenDate,
+            registrationsCloseDate=self.newEvent.registrationsCloseDate,
+            startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+        )
+        otherFutureEvent = Event.objects.create(
+            year=otherYear.year, state=otherState, name='Other country future event',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
+            startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
+        )
+        self.newEventTeam.delete()
+
+        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.newEvent, response.context['openForRegistrationCompetitions'])
+        self.assertIn(self.registrationNotOpenYetEvent, response.context['futureEvents'])
+        self.assertNotIn(otherOpenCompetition, response.context['openForRegistrationCompetitions'])
+        self.assertNotIn(otherOpenWorkshop, response.context['openForRegistrationWorkshops'])
+        self.assertNotIn(otherFutureEvent, response.context['futureEvents'])
+        self.assertNotContains(response, otherOpenCompetition.name)
+        self.assertNotContains(response, otherOpenWorkshop.name)
+        self.assertNotContains(response, otherFutureEvent.name)
+
+    def testStateFiltering_filtered(self):
+        self.newEventTeam.delete()
+        self.newEvent.state = self.state2
+        self.newEvent.save()
+        self.registrationNotOpenYetEvent.state = self.state2
+        self.registrationNotOpenYetEvent.save()
+
+        response = self.client.get(reverse('events:dashboard'))
+
+        self.assertNotContains(response, self.newEvent.name)
+        self.assertNotContains(response, self.registrationNotOpenYetEvent.name)
+
+    def testStateFiltering_all(self):
+        self.newEventTeam.delete()
+        self.newEvent.state = self.state2
+        self.newEvent.save()
+        self.registrationNotOpenYetEvent.state = self.state2
+        self.registrationNotOpenYetEvent.save()
+
+        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
+
+        self.assertContains(response, self.newEvent.name)
+        self.assertContains(response, self.registrationNotOpenYetEvent.name)
+        self.assertContains(response, '<a class="ui primary button" href="?">View events from ')
+
     def test_load_sets_associationPromptShown(self):
         self.assertFalse(self.user.associationPromptShown)
         response = self.client.get(reverse('events:dashboard'))
@@ -231,11 +344,19 @@ class TestDashboard_school(TestCase): #TODO more comprehensive tests
         self.user.refresh_from_db()
         self.assertTrue(self.user.associationPromptShown)
     
-    def test_subsequent_load_does_not_set_associationPromptShown(self):
+    def test_subsequent_load_does_not_set_showAssociationPrompt(self):
         self.user.associationPromptShown = True
         self.user.save()
         response = self.client.get(reverse('events:dashboard'))
         self.assertFalse(response.context['showAssociationPrompt'])
+
+    def test_no_associationPrompt_when_associationDisabled(self):
+        self.user.homeCountry.associationMembershipEnabled = False
+        self.user.homeCountry.save()
+        response = self.client.get(reverse('events:dashboard'))
+        self.assertFalse(response.context['showAssociationPrompt'])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.associationPromptShown)
 
 class TestDashboard_independent(TestDashboard_school):
     def setUp(self):
@@ -257,18 +378,6 @@ class TestDashboard_independent(TestDashboard_school):
         response = self.client.get(reverse('events:dashboard'))
         self.assertNotContains(response, 'test old yes reg')
 
-    def testStateFiltering_filtered(self):
-        self.user.homeState = None
-        self.user.save()
-        response = self.client.get(reverse('events:dashboard'))
-        self.assertNotContains(response, 'test new yes reg')
-
-    def testStateFiltering_all(self):
-        self.user.homeState = None
-        self.user.save()
-        response = self.client.get(reverse('events:dashboard'), {'viewAll': 'yes'})
-        self.assertContains(response, 'test new yes reg')
-
     def testCorrectInteraction(self):
         response = self.client.get(reverse('events:dashboard'))
         self.assertContains(response, 'You are currently interacting as independent.')
@@ -276,10 +385,244 @@ class TestDashboard_independent(TestDashboard_school):
     # Need to test events are sorted
     # Need to test invoices are properly filtered
 
+class TestDashboard_noCountry_school(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.country.domain = False
+        self.country.save(update_fields=['domain'])
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+
+    def testNoCountryDashboard(self):
+        response = self.client.get(reverse('events:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No country available for this domain.')
+        self.assertIsNone(response.context['dashboardCountry'])
+        self.assertTrue(response.context['visiting'])
+        self.assertNotIn('Currently viewing events from', strip_tags(response.content.decode()))
+
+class TestCountryList(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+        self.newZealand = Country.objects.create(name='New Zealand', alphaCode='NZL')
+
+    def testPageLoad(self):
+        response = self.client.get(reverse('events:countryList'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/countryList.html')
+
+    def testListsAllCountries(self):
+        self.newZealand.organisationName = 'RoboCup Junior New Zealand'
+        self.newZealand.logo = 'CountryLogo/nz.png'
+        self.newZealand.save()
+        fiji = Country.objects.create(name='Fiji', alphaCode='FJI')
+
+        response = self.client.get(reverse('events:countryList'))
+
+        self.assertEqual(list(response.context['countries']), [self.country, fiji, self.newZealand])
+        self.assertContains(response, reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'}))
+        self.assertContains(response, 'RoboCup Junior New Zealand')
+        self.assertContains(response, self.newZealand.logo.url)
+        self.assertContains(response, 'class="description"', count=1)
+        self.assertContains(response, 'class="countrylogo"', count=3)
+        self.assertContains(response, f'class="countrylogo" src="{static("apple-touch-icon.png")}"', count=2)
+
+    def testLoginRequired(self):
+        self.client.logout()
+        url = reverse('events:countryList')
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(f'?next={url}', response.url)
+
+class TestDashboard_otherCountry_school(TestCase):
+    independent = False
+    explicitVisitingDashboard = False
+
+    def setUp(self):
+        commonSetUp(self)
+        if self.independent:
+            self.schoolAdministrator.delete()
+            self.user.homeState = self.newState
+            self.user.save()
+            Team.objects.create(
+                event=self.oldEventWithTeams, division=self.division,
+                mentorUser=self.user, name='Independent past team',
+            )
+        self.newEventTeam.delete()
+
+        if not self.explicitVisitingDashboard:
+            self.country.domain = None
+            self.country.save(update_fields=['domain'])
+        self.otherCountry = Country.objects.create(
+            name='New Zealand', alphaCode='NZL',
+            domain=None if self.explicitVisitingDashboard else 'testserver',
+        )
+        self.otherStates = [
+            State.objects.create(
+                country=self.otherCountry, name=name, abbreviation=abbreviation,
+                typeCompetition=True, typeUserRegistration=True,
+            )
+            for name, abbreviation in [('Auckland', 'AUK'), ('Wellington', 'WLG')]
+        ]
+        otherYear = Year.objects.create(country=self.otherCountry, year=self.year.year)
+        self.otherOpenEvents = [
+            Event.objects.create(
+                year=otherYear.year, state=state, name=f'Visiting open {state.name}',
+                eventType='competition', status='published',
+                registrationsOpenDate=self.newEvent.registrationsOpenDate,
+                registrationsCloseDate=self.newEvent.registrationsCloseDate,
+                startDate=self.newEvent.startDate, directEnquiriesTo=self.user,
+            )
+            for state in self.otherStates
+        ]
+        self.otherFutureEvent = Event.objects.create(
+            year=otherYear.year, state=self.otherStates[0], name='Visiting upcoming competition',
+            eventType='competition', status='published',
+            registrationsOpenDate=self.registrationNotOpenYetEvent.registrationsOpenDate,
+            startDate=self.registrationNotOpenYetEvent.startDate, directEnquiriesTo=self.user,
+        )
+        self.url = (
+            reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'})
+            if self.explicitVisitingDashboard else reverse('events:dashboard')
+        )
+        self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+
+    def createQuestion(self, country, title, text):
+        return Question.objects.create(country=country, shortTitle=title, questionText=text)
+
+    def questionPayload(self, question, response):
+        return {
+            'questionresponse_set-TOTAL_FORMS': '1',
+            'questionresponse_set-INITIAL_FORMS': '0',
+            'questionresponse_set-MIN_NUM_FORMS': '0',
+            'questionresponse_set-MAX_NUM_FORMS': '1',
+            'questionresponse_set-0-question': question.pk,
+            'questionresponse_set-0-response': response,
+        }
+
+    def testVisitingDashboard(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+        self.assertEqual(response.context['dashboardCountry'], self.otherCountry)
+        self.assertTrue(response.context['visiting'])
+        for event in self.otherOpenEvents:
+            self.assertFalse(event.countryWide)
+            self.assertContains(response, event.name)
+            self.assertIn(event, response.context['openForRegistrationCompetitions'])
+        self.assertContains(response, self.otherFutureEvent.name)
+        self.assertIn(self.otherFutureEvent, response.context['futureEvents'])
+        self.assertNotContains(response, self.newEvent.name)
+        self.assertNotContains(response, self.registrationNotOpenYetEvent.name)
+        self.assertNotIn(self.newEvent, response.context['openForRegistrationCompetitions'])
+        self.assertNotIn(self.registrationNotOpenYetEvent, response.context['futureEvents'])
+        self.assertContains(response, self.oldEventWithTeams.name)
+        self.assertIn(self.oldEventWithTeams, response.context['pastEvents'])
+        self.assertNotContains(response, 'No country available for this domain.')
+        self.assertNotIn('Currently viewing events from', strip_tags(response.content.decode()))
+
+    def testMissingVisitingCountryQuestion(self):
+        homeQuestion = self.createQuestion(self.country, 'Home', 'Home country question')
+        QuestionResponse.objects.create(user=self.user, question=homeQuestion, response=True)
+        self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        self.assertContains(response, 'Visiting country question')
+        self.assertNotContains(response, 'Home country question')
+
+    def testExistingVisitingResponseAndMissingQuestion(self):
+        answeredQuestion = self.createQuestion(self.otherCountry, 'Answered', 'Answered visiting question')
+        self.createQuestion(self.otherCountry, 'Missing', 'Missing visiting question')
+        QuestionResponse.objects.create(user=self.user, question=answeredQuestion, response=True)
+
+        response = self.client.get(self.url)
+
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        self.assertContains(response, 'Answered visiting question')
+        self.assertContains(response, 'Missing visiting question')
+        answeredForm = next(
+            form for form in response.context['questionFormset']
+            if str(form['question'].value()) == str(answeredQuestion.pk)
+        )
+        self.assertTrue(answeredForm['response'].value())
+
+    def testPostVisitingCountryQuestion(self):
+        question = self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.post(self.url, self.questionPayload(question, 'on'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'events/dashboard.html')
+        self.assertTrue(QuestionResponse.objects.get(user=self.user, question=question).response)
+        self.assertTemplateUsed(self.client.get(self.url), 'events/dashboard.html')
+
+    def testPostRequiredVisitingQuestionFalse(self):
+        question = self.createQuestion(self.otherCountry, 'Visiting', 'Visiting country question')
+
+        response = self.client.post(self.url, self.questionPayload(question, ''))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'registration/userQuestionsResponseForCountry.html')
+        errors = response.context['questionFormset'].forms[0].errors.as_data()['response']
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], ValidationError)
+        self.assertEqual(errors[0].code, 'required')
+        self.assertFalse(QuestionResponse.objects.filter(user=self.user, question=question).exists())
+
+class TestDashboard_otherCountry_independent(TestDashboard_otherCountry_school):
+    independent = True
+
+class TestVisitingDashboard_school(TestDashboard_otherCountry_school):
+    explicitVisitingDashboard = True
+
+class TestVisitingDashboard_independent(TestDashboard_otherCountry_independent):
+    explicitVisitingDashboard = True
+
 class TestEventDetailsPage_Competition_school(TestCase):
     def setUp(self):
         commonSetUp(self)
         self.client.login(request=HttpRequest(), username=self.username, password=self.password)
+
+    def testMissingVisitingCountryQuestionRedirectsToDashboard(self):
+        self.country.domain = None
+        self.country.save(update_fields=['domain'])
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL', domain='testserver')
+        otherState = State.objects.create(
+            country=otherCountry, name='Auckland', abbreviation='AUK',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        self.newEvent.state = otherState
+        self.newEvent.save(update_fields=['state'])
+        Question.objects.create(country=otherCountry, shortTitle='Visiting', questionText='Visiting country question')
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertRedirects(response, reverse('events:dashboard'), fetch_redirect_response=False)
+
+    def testMissingVisitingCountryQuestionRedirectsToVisitingDashboard(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherState = State.objects.create(
+            country=otherCountry, name='Auckland', abbreviation='AUK',
+            typeCompetition=True, typeUserRegistration=True,
+        )
+        self.newEvent.state = otherState
+        self.newEvent.save(update_fields=['state'])
+        Question.objects.create(country=otherCountry, shortTitle='Visiting', questionText='Visiting country question')
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+
+        self.assertRedirects(
+            response,
+            reverse('events:visitingDashboard', kwargs={'countryAlphaCode': 'NZL'}),
+            fetch_redirect_response=False,
+        )
 
     def testPageLoad(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
@@ -340,11 +683,12 @@ class TestEventDetailsPage_Competition_school(TestCase):
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password)
+        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password, homeCountry=self.country)
 
         # Already one team for this user in common setup
         # Teams that should be visible
@@ -416,11 +760,12 @@ class TestEventDetailsPage_Competition_independent(TestEventDetailsPage_Competit
 
     def testCorrectTeams(self):
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
-        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password)
+        self.user2 = User.objects.create_user(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='user2@user.com', password=self.password, homeCountry=self.country)
 
         # Already one team for this user in common setup
         # Teams that should be visible
@@ -452,6 +797,26 @@ class TestEventDetailsPage_Competition_superuser(TestCase):
     def testPageLoad(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
+
+    def testTaxDescriptionInCompetitionPrices(self):
+        self.newEvent.taxPercentage = Decimal('15')
+        self.newEvent.taxName = 'VAT'
+        self.newEvent.entryFeeIncludesGST = False
+        self.newEvent.competition_specialRateNumber = 2
+        self.newEvent.competition_specialRateFee = 3
+        self.newEvent.save()
+        availableDivision = self.newEvent.availabledivision_set.get(division=self.division)
+        availableDivision.division_billingType = 'team'
+        availableDivision.division_entryFee = 5
+        availableDivision.save()
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertContains(response, ' (excluding VAT)', count=3)
+
+        self.newEvent.taxPercentage = 0
+        self.newEvent.save()
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertNotContains(response, '(excluding VAT)')
 
     def testUsesCorrectTemplate(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
@@ -492,6 +857,21 @@ class TestEventDetailsPage_Workshop_superuser(TestCase):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
 
+    def testTaxDescriptionInWorkshopPrice(self):
+        self.newEvent.taxPercentage = Decimal('10')
+        self.newEvent.taxName = 'VAT <test>'
+        self.newEvent.entryFeeIncludesGST = True
+        self.newEvent.save()
+
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertContains(response, ' (including VAT &lt;test&gt;)')
+
+        self.newEvent.taxPercentage = 0
+        self.newEvent.save()
+        response = self.client.get(reverse('events:details', kwargs={'eventID': self.newEvent.id}))
+        self.assertNotContains(response, 'including VAT')
+        self.assertContains(response, 'per student attendee.')
+
     def testUsesCorrectTemplate(self):
         response = self.client.get(reverse('events:details', kwargs= {'eventID':self.newEvent.id}))
         self.assertEqual(response.status_code, 200)
@@ -509,13 +889,67 @@ class TestEventDetailsPage_Workshop_superuser(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Event is not published.')
 
+class TestYearClean(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testNewYearWithoutPrimaryKey(self):
+        year = Year(year=2025, country=self.country)
+        self.assertIsNone(year.pk)
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testYearCountryCannotChangeWithEvent(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Event.objects.create(
+            year=self.year.year,
+            state=self.newState,
+            name='Existing event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        self.year.country = otherCountry
+        self.assertRaises(ValidationError, self.year.full_clean)
+
+    def testYearCanBeEditedWithoutChangingCountryOrYear(self):
+        self.year.displayEventsOnWebsite = not self.year.displayEventsOnWebsite
+        try:
+            self.year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testYearCannotChangeWithEvent(self):
+        self.year.year = 2025
+        self.assertRaises(ValidationError, self.year.full_clean)
+
+    def testYearCanChangeNoEvent(self):
+        year = Year.objects.create(year=2025, country=self.country)
+        year.year = 2026
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+        year.save()
+        year.refresh_from_db()
+        self.assertEqual(year.year, 2026)
+
+    def testYearCountryCanChangeWithoutEvent(self):
+        year = Year.objects.create(year=2025, country=self.country)
+        year.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            year.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
 class TestEventClean(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.division1 = Division.objects.create(name='Division 1')
-        self.division2 = Division.objects.create(name='Division 2', state=self.newState)
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.newState)
         self.event = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event 1',
             eventType='competition',
@@ -526,13 +960,24 @@ class TestEventClean(TestCase):
             endDate = (datetime.datetime.now() + datetime.timedelta(days=+6)).date(),
             registrationsOpenDate = (datetime.datetime.now() + datetime.timedelta(days=-5)).date(),
             registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=-1)).date(),
-            directEnquiriesTo = self.user     
+            directEnquiriesTo = self.user
         )
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2', country=self.country)
         self.venue1 = Venue.objects.create(name='Venue 1', state=self.newState)
         self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
 
-    # Status validation
+    def testCleanSuccess(self):
+        try:
+            self.newEvent.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testEventInvalidYearReportsValidationError(self):
+        self.event.year = 2025
+        with self.assertRaises(ValidationError) as error:
+            self.event.full_clean()
+        self.assertIn(f'2025 is not an available year for {self.country}', error.exception.message_dict['__all__'])
+
     def testStatusPublished(self):
         self.event.status = 'published'
         try:
@@ -785,7 +1230,7 @@ class TestEventClean(TestCase):
     # Test file upload deadline checking
 
     def testSuccessCleanWithAvailableEventFile(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=(datetime.datetime.now() + datetime.timedelta(days=4)).date())
         self.availableFileType1.save()
@@ -795,21 +1240,21 @@ class TestEventClean(TestCase):
             self.fail('ValidationError raised unexpectedly')
 
     def testUploadDeadlineBeforeRegistrationClose(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.registrationsCloseDate + datetime.timedelta(days=-1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineAfterStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.save()
         self.availableFileType1 = EventAvailableFileType.objects.create(event=self.event, fileType=self.fileType1, uploadDeadline=self.event.startDate + datetime.timedelta(days=1))
         self.availableFileType1.save()
         self.assertRaises(ValidationError, self.event.clean)
 
     def testUploadDeadlineNoRegistrationCloseOrStartDate(self):
-        self.fileType1 = MentorEventFileType.objects.create(name="File Type 1")
+        self.fileType1 = MentorEventFileType.objects.create(country=Country.objects.get(alphaCode='AUS'), name="File Type 1")
         self.event.registrationsOpenDate = None
         self.event.registrationsCloseDate = None
         self.event.startDate = None
@@ -826,9 +1271,9 @@ class TestEventClean(TestCase):
 class TestEventMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
-        self.division1 = Division.objects.create(name='Division 1')
+        self.division1 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 1')
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event 1',
             eventType='competition',
@@ -848,6 +1293,21 @@ class TestEventMethods(TestCase):
 
     def testGetState(self):
         self.assertEqual(self.event.getState(), self.newState)
+
+    def testGetCountry(self):
+        self.assertEqual(self.event.getCountry(), self.event.state.country)
+
+    def testTaxInclusiveString(self):
+        self.event.taxName = 'VAT'
+        self.event.taxPercentage = Decimal('15')
+        self.event.entryFeeIncludesGST = True
+        self.assertEqual(self.event.taxInclusiveString(), ' (including VAT)')
+        self.event.entryFeeIncludesGST = False
+        self.assertEqual(self.event.taxInclusiveString(), ' (excluding VAT)')
+        self.event.taxPercentage = Decimal('0')
+        self.assertEqual(self.event.taxInclusiveString(), '')
+        self.event.entryFeeIncludesGST = True
+        self.assertEqual(self.event.taxInclusiveString(), '')
 
     def testBoolWorkshop_notWorkshop(self):
         self.event.eventType = 'competition'
@@ -889,15 +1349,68 @@ class TestEventMethods(TestCase):
         self.assertEqual(self.event.workshopTeacherEntryFee, 5)
         self.assertEqual(self.event.workshopStudentEntryFee, 6)
 
+    def testPreSave_snapshotsTaxAndCurrencyOnCreation(self):
+        self.country.taxPercentage = Decimal('12.500')
+        self.country.taxName = 'VAT'
+        self.country.currencyCode = 'NZD'
+        self.country.currencySymbol = 'NZ$'
+        self.country.save()
+
+        event = Event.objects.create(
+            year=self.year.year,
+            state=self.newState,
+            name='New event',
+            eventType='competition',
+            directEnquiriesTo=self.user,
+        )
+        event.refresh_from_db()
+        self.assertEqual(
+            (event.taxPercentage, event.taxName, event.currencyCode, event.currencySymbol),
+            (Decimal('12.500'), 'VAT', 'NZD', 'NZ$'),
+        )
+
+    def testPreSave_preservesTaxAndCurrencyInSameCountry(self):
+        self.country.taxPercentage = Decimal('15.000')
+        self.country.taxName = 'VAT'
+        self.country.currencyCode = 'NZD'
+        self.country.currencySymbol = 'NZ$'
+        self.country.save()
+
+        for state in (self.newState, self.state2):
+            with self.subTest(state=state.name):
+                self.event.state = state
+                self.event.save()
+                self.event.refresh_from_db()
+                self.assertEqual(
+                    (self.event.taxPercentage, self.event.taxName, self.event.currencyCode, self.event.currencySymbol),
+                    (Decimal('10.000'), 'GST', 'AUD', '$'),
+                )
+
+    def testPreSave_snapshotsTaxAndCurrencyWhenMovingCountry(self):
+        country = Country.objects.create(
+            name='New Zealand', alphaCode='NZL', taxPercentage=Decimal('15.500'),
+            taxName='VAT', currencyCode='NZD', currencySymbol='NZ$',
+        )
+        state = State.objects.create(country=country, name='Auckland', abbreviation='AKL')
+
+        self.event.state = state
+        self.event.save()
+        self.event.refresh_from_db()
+
+        self.assertEqual(
+            (self.event.taxPercentage, self.event.taxName, self.event.currencyCode, self.event.currencySymbol),
+            (Decimal('15.500'), 'VAT', 'NZD', 'NZ$'),
+        )
+
     def testStr_state(self):
         self.assertEqual(str(self.event), "Event 1 2019 (VIC)")
 
-    def testStr_global(self):
-        self.event.globalEvent = True
+    def testStr_countryWide(self):
+        self.event.countryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
-    def testStr_globalState(self):
-        self.event.state.typeGlobal = True
+    def testStr_countryWideState(self):
+        self.event.state.typeCountryWide = True
         self.assertEqual(str(self.event), "Event 1 2019")
 
     def testDirectEnquiriesToName(self):
@@ -1094,7 +1607,7 @@ class TestEventMethods(TestCase):
 
     def test_checkBillingDetailsChanged_newEvent(self):
         self.unsavedEvent = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Unsaved Event',
             eventType='competition',
@@ -1143,7 +1656,7 @@ class TestEventMethods(TestCase):
     
     def test_checkEventConvertedToPaid_newEvent(self):
         self.unsavedEvent = Event(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Unsaved Event',
             eventType='competition',
@@ -1171,11 +1684,11 @@ class TestEventMethods(TestCase):
         self.assertTrue(self.event.checkEventConvertedToPaid())
 
     def test_preSave_surchageAmount_notSet(self):
-        self.invoiceSettings.surchargeAmount = 5
-        self.invoiceSettings.save()
+        self.country.surchargeAmount = 5
+        self.country.save()
 
         self.invoiceEvent = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Invoice Event',
             eventType='competition',
@@ -1191,11 +1704,11 @@ class TestEventMethods(TestCase):
         self.assertEqual(self.invoiceEvent.eventSurchargeAmount, 5)
 
     def test_preSave_surchageAmount_set(self):
-        self.invoiceSettings.surchargeAmount = 5
-        self.invoiceSettings.save()
+        self.country.surchargeAmount = 5
+        self.country.save()
 
         self.invoiceEvent = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Invoice Event',
             eventType='competition',
@@ -1211,53 +1724,24 @@ class TestEventMethods(TestCase):
         self.assertEqual(self.invoiceEvent.eventSurchargeAmount, 5)
 
         # Assert doesn't change after creation
-        self.invoiceSettings.surchargeAmount = 10
-        self.invoiceSettings.save()
+        self.country.surchargeAmount = 10
+        self.country.save()
 
         self.invoiceEvent.save()
         self.invoiceEvent.refresh_from_db()
         self.assertEqual(self.invoiceEvent.eventSurchargeAmount, 5)
 
-    def test_preSave_surchageAmount_noSettings(self):
-        self.invoiceSettings.delete()
-
-        self.invoiceEvent = Event.objects.create(
-            year=self.year,
-            state=self.newState,
-            name='Invoice Event',
-            eventType='competition',
-            status='published',
-            maxMembersPerTeam=5,
-            competition_defaultEntryFee = 4,
-            startDate=(datetime.datetime.now() + datetime.timedelta(days=3)).date(),
-            endDate = (datetime.datetime.now() + datetime.timedelta(days=4)).date(),
-            registrationsOpenDate = (datetime.datetime.now() + datetime.timedelta(days=-2)).date(),
-            registrationsCloseDate = (datetime.datetime.now() + datetime.timedelta(days=+2)).date(),
-            directEnquiriesTo = self.user     
-        )
-        self.assertEqual(self.invoiceEvent.eventSurchargeAmount, 0)
-
-    def test_surchargeName_exists(self):
-        self.invoiceSettings.surchargeName = 'Test Surcharge Name'
-        self.invoiceSettings.save()
+    def test_surchargeName(self):
+        self.country.surchargeName = 'Test Surcharge Name'
+        self.country.save()
 
         self.assertEqual(self.event.surchargeName(), 'Test Surcharge Name')
 
-    def test_surchargeEventDescription_exists(self):
-        self.invoiceSettings.surchargeEventDescription = 'Test Surcharge Event Description'
-        self.invoiceSettings.save()
+    def test_surchargeEventDescription(self):
+        self.country.surchargeEventDescription = 'Test Surcharge Event Description'
+        self.country.save()
 
         self.assertEqual(self.event.surchargeEventDescription(), 'Test Surcharge Event Description')
-
-    def test_surchargeName_notExists(self):
-        self.invoiceSettings.delete()
-
-        self.assertEqual(self.event.surchargeName(), '')
-
-    def test_surchargeEventDescription_notExists(self):
-        self.invoiceSettings.delete()
-
-        self.assertEqual(self.event.surchargeEventDescription(), '')
 
     def test_participationDeedsSummaryURL(self):
         self.assertEqual(
@@ -1265,14 +1749,13 @@ class TestEventMethods(TestCase):
             reverse('participationdeeds:coordinator_summary', kwargs={'eventID': self.event.id}),
         )
 
-
 class TestEventAdminMethods(TestCase):
     def setUp(self):
         from django.contrib.admin.sites import site
         from events.admin import EventAdmin
         commonSetUp(self)
         self.event = Event.objects.create(
-            year=self.year,
+            year=self.year.year,
             state=self.newState,
             name='Event Admin Methods',
             eventType='competition',
@@ -1298,11 +1781,10 @@ class TestEventAdminMethods(TestCase):
         self.assertIn('View', link_html)
         self.assertIn(self.event.participationDeedsSummaryURL(), link_html)
 
-
 def newSetupEvent(self):
-    self.division1 = Division.objects.create(name='Division 1')
+    self.division1 = Division.objects.create(name='Division 1', country=self.country)
     self.event = Event(
-        year=self.year,
+        year=self.year.year,
         state=self.newState,
         name='Event 1',
         eventType='competition',
@@ -1326,6 +1808,12 @@ class TestAvailableDivisionClean(TestCase):
     def testBillingEntryFeeAndTypeValidBlank(self):
         try:
             self.availableDivision.clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testDivisionCanMatchEventCountry(self):
+        try:
+            self.availableDivision.full_clean()
         except ValidationError:
             self.fail('ValidationError raised unexpectedly')
 
@@ -1391,10 +1879,18 @@ class TestAvailableDivisionClean(TestCase):
         self.assertRaises(ValidationError, self.availableDivision.clean)
 
     def testStateValidation(self):
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
-        self.division2 = Division.objects.create(name='Division 2', state=self.state2)
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Division 2', state=self.state2)
         self.availableDivision.division=self.division2
         self.assertRaises(ValidationError, self.availableDivision.clean)
+
+    def testDivisionMustMatchEventCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        otherYear = Year.objects.create(country=otherCountry, year=self.year.year)
+        otherState = State.objects.create(country=otherCountry, name='Auckland', abbreviation='AKL')
+        otherDivision = Division.objects.create(country=otherCountry, state=otherState, name='NZ division')
+        availableDivision = AvailableDivision(event=self.event, division=otherDivision)
+        self.assertRaises(ValidationError, availableDivision.full_clean)
 
 class TestAvailableDivisionMethods(TestCase):
     def setUp(self):
@@ -1404,11 +1900,14 @@ class TestAvailableDivisionMethods(TestCase):
     def testGetState(self):
         self.assertEqual(self.availableDivision.getState(), self.newState)
 
+    def testGetCountry(self):
+        self.assertEqual(self.availableDivision.getCountry(), self.country)
+
 class TestDivisionClean(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
 
     def testSuccessValidation_noState(self):
         try:
@@ -1439,11 +1938,66 @@ class TestDivisionClean(TestCase):
         self.division1.state = self.state2
         self.assertRaises(ValidationError, self.division1.clean)
 
+    def testCategoryMustMatchDivisionCountry(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        category = DivisionCategory.objects.create(country=otherCountry, name='NZ category')
+        division = Division(country=self.country, state=self.newState, category=category, name='Invalid division')
+        self.assertRaises(ValidationError, division.full_clean)
+
+    def testCategoryCanMatchDivisionCountry(self):
+        category = DivisionCategory.objects.create(country=self.country, name='Matching category')
+        division = Division(country=self.country, state=self.newState, category=category, name='Valid division')
+        try:
+            division.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testDivisionCountryCannotChangeWithAvailableDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.division1.country = otherCountry
+        self.assertRaises(ValidationError, self.division1.full_clean)
+
+    def testDivisionCountryCanChangeWithoutAvailableDivision(self):
+        division = Division.objects.create(country=self.country, name='Division without available division')
+        division.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            division.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+    def testDivisionCategoryCountryCannotChangeWithDivision(self):
+        otherCountry = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        self.divCategory.country = otherCountry
+
+        with self.assertRaises(ValidationError) as context:
+            self.divCategory.full_clean()
+
+        self.assertIn('country', context.exception.message_dict)
+        self.assertIn(
+            'Cannot change country due to Division connected to this DivisionCategory',
+            context.exception.message_dict['country'],
+        )
+
+    def testDivisionCategoryCountryCanChangeWithoutDivision(self):
+        category = DivisionCategory.objects.create(country=self.country, name='Category without division')
+        category.country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        try:
+            category.full_clean()
+        except ValidationError:
+            self.fail('ValidationError raised unexpectedly')
+
+class TestDivisionCategoryMethods(TestCase):
+    def setUp(self):
+        commonSetUp(self)
+
+    def testGetCountry(self):
+        self.assertEqual(self.divCategory.getCountry(), self.country)
+
 class TestDivisionMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
 
     def testStrNoState(self):
         self.assertEqual(str(self.division1), 'Division 1')
@@ -1459,6 +2013,9 @@ class TestDivisionMethods(TestCase):
         self.division1.state = self.state2
         self.assertEqual(self.division1.getState(), self.state2)
 
+    def testGetCountry(self):
+        self.assertEqual(self.division1.getCountry(), self.division1.country)
+
 def createVenues(self):
     self.venue1 = Venue.objects.create(name='Venue 1', state=self.newState)
     self.venue2 = Venue.objects.create(name='Venue 2', state=self.state2)
@@ -1467,7 +2024,7 @@ class TestVenueClean(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(country=Country.objects.get(alphaCode='AUS'), typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
         createVenues(self)
 
     def testSuccess(self):
@@ -1491,18 +2048,21 @@ class TestVenueMethods(TestCase):
     def setUp(self):
         commonSetUp(self)
         newSetupEvent(self)
-        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2')
+        self.state2 = State.objects.create(typeCompetition=True, typeUserRegistration=True, name="State 2", abbreviation='ST2', country=self.country)
         createVenues(self)
 
     def testGetState(self):
         self.assertEqual(self.venue1.getState(), self.newState)
+
+    def testGetCountry(self):
+        self.assertEqual(self.venue1.getCountry(), self.venue1.state.country)
 
 class TestSummaryPage(TestCase):
     def setUp(self):
         commonSetUp(self)
         username = 'admin@admin.com'
         password = 'password'
-        self.admin = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=username, password=password)
+        self.admin = User.objects.create_superuser(adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email=username, password=password, homeCountry=self.country)
         self.client.login(request=HttpRequest(), username=username, password=password)
 
         # self.oldeventTeam = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='test')
@@ -1517,7 +2077,7 @@ class TestSummaryPage(TestCase):
         self.oldEvent.venue = self.venue
         self.oldEvent.save()
 
-        self.workshop = Event.objects.create(year=self.year,
+        self.workshop = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop',
             eventType='workshop',
@@ -1560,6 +2120,16 @@ class TestSummaryPage(TestCase):
         url = reverse('events:summaryReport') + self.createGetQuery('Victoria', 2019)
         response = self.client.get(url, follow=True)
         self.assertContains(response, "Victoria Activity Summary Report 2019")
+
+    def testDuplicateCalendarYearsHaveOneChoiceAndDoNotBreakReport(self):
+        other_country = Country.objects.create(name='New Zealand', alphaCode='NZL')
+        Year.objects.create(country=other_country, year=self.year.year)
+
+        response = self.client.get(reverse('events:summaryReport'), {'state': self.newState.pk, 'year': self.year.year})
+
+        self.assertContains(response, 'test old not reg')
+        self.assertEqual(response.context['year'], self.year.year)
+        self.assertEqual(list(response.context['form'].fields['year'].choices), [(self.year.year, self.year.year)])
 
     def testCorrectNumberOfEventsForMainState(self):
         url = reverse('events:summaryReport') + self.createGetQuery('Victoria', 2019)
@@ -1626,12 +2196,13 @@ class TestAdminSummaryContext(TestCase):
         newSetupEvent(self)
 
         self.school2 = School.objects.create(
+            country=Country.objects.get(alphaCode='AUS'),
             name='School 2',
             state=self.newState,
             region=self.newRegion
         )
 
-        self.division2 = Division.objects.create(name='Div2',category = self.divCategory)
+        self.division2 = Division.objects.create(country=Country.objects.get(alphaCode='AUS'), name='Div2',category = self.divCategory)
         self.oldEventWithTeams.divisions.add(self.division2)
 
         # self.oldeventTeam = Team.objects.create(event=self.oldEventWithTeams, division=self.division, school=self.newSchool, mentorUser=self.user, name='test')
@@ -1649,7 +2220,7 @@ class TestAdminSummaryContext(TestCase):
         
         self.oldEvent.save()
 
-        self.workshop = Event.objects.create(year=self.year,
+        self.workshop = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop Test',
             eventType='workshop',
@@ -1670,7 +2241,7 @@ class TestAdminSummaryContext(TestCase):
         WorkshopAttendee.objects.create(event = self.workshop, division=self.division, school=self.school2, mentorUser=self.user,attendeeType='student', firstName='Student3',lastName='Student2',yearLevel=1,gender='other')
         WorkshopAttendee.objects.create(event = self.workshop, division=self.division2, school=self.newSchool, mentorUser=self.user,attendeeType='student', firstName='Student',lastName='Student',yearLevel=1,gender='male')
 
-        self.workshop2 = Event.objects.create(year=self.year,
+        self.workshop2 = Event.objects.create(year=self.year.year,
             state=self.newState,
             name='Workshop 2 Test',
             eventType='workshop',
