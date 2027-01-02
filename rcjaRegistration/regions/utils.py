@@ -1,7 +1,7 @@
 from django.db.models import Q
 from django.http.request import split_domain_port
 
-from regions.models import Country, State, Region
+from regions.models import Country, State, Region, splitCountryDomains
 
 # Used if no country matches the domain or the field is blank on the country
 SITE_DETAILS_DEFAULTS = {
@@ -13,10 +13,16 @@ SITE_DETAILS_DEFAULTS = {
 
 def getCountryForRequest(request):
     """
-    Returns the country whose domain matches the domain of the request, ignoring the port, or None if no country matches.
+    Returns the country whose domain list matches the request host, ignoring the port, or None if no country matches.
     """
     domain, _ = split_domain_port(request.get_host())
-    return Country.objects.filter(domain=domain).first()
+    matches = [
+        country for country in Country.objects.filter(domain__contains=domain)
+        if domain in splitCountryDomains(country.domain)
+    ]
+    if len(matches) > 1:
+        raise Country.MultipleObjectsReturned('The request domain is assigned to multiple countries.')
+    return matches[0] if matches else None
 
 def getSiteDetails(country):
     """

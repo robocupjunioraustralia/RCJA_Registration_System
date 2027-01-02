@@ -6,6 +6,7 @@ import common.fields
 import django.core.validators
 import rcjaRegistration.storageBackends
 from django.db import migrations, models
+import regions.models
 
 
 class Migration(migrations.Migration):
@@ -72,7 +73,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='country',
             name='domain',
-            field=models.CharField(blank=True, help_text='Domain used to access this country, without the protocol, port or path. E.g. enter.robocupjunior.org.au', max_length=253, null=True, unique=True, validators=[django.core.validators.RegexValidator(message='Enter a lowercase domain without the protocol, port or path.', regex='^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\Z')], verbose_name='Domain'),
+            field=models.CharField(blank=True, help_text='Comma-separated domains used to access this country, without the protocol, port or path. E.g. enter.example.com, www.example.com', max_length=2048, null=True, unique=True, validators=[regions.models.validateCountryDomains], verbose_name='Domain'),
         ),
         migrations.AddField(
             model_name='country',

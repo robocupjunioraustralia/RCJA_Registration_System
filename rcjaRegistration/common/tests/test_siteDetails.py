@@ -34,6 +34,13 @@ class Test_SiteDetails(TestCase):
         self.assertContains(response, 'href="mailto:support@example.com?Subject=Help%20%26%20support%2Ffeedback"')
         self.assertNotContains(response, 'RoboCup Junior Australia')
 
+    def testLoginCountryOnDomainAlias(self):
+        self.setDetails()
+        self.country.domain = 'primary.example.com, testserver'
+        self.country.save()
+        response = self.client.get(reverse('login'))
+        self.assertContains(response, '<h1> Test &amp; Organisation&#x27;s</h1>')
+
     def testOtherPages(self):
         self.setDetails()
         self.assertContains(self.client.get(reverse('users:signup')), 'Test &amp; Organisation&#x27;s - Mentor Signup')

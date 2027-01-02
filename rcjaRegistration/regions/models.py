@@ -20,6 +20,19 @@ TERMS_AND_CONDITIONS_BLEACH_TAGS = ['p', 'b', 'i', 'u', 'em', 'strong', 'a', 'br
 # Dot separated labels of lowercase letters, numbers and hyphens, that don't start or end with a hyphen
 DOMAIN_REGEX = r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\Z'
 
+def splitCountryDomains(value):
+    return [domain.strip(' ') for domain in value.split(',')]
+
+def validateCountryDomains(value):
+    validateDomain = RegexValidator(regex=DOMAIN_REGEX, message='Enter lowercase domains without the protocol, port or path.')
+    domains = splitCountryDomains(value)
+    for domain in domains:
+        if len(domain) > 253:
+            raise ValidationError('Each domain must be at most 253 characters.')
+        validateDomain(domain)
+    if len(domains) != len(set(domains)):
+        raise ValidationError('Each domain may only be listed once.')
+
 # **********MODELS**********
 
 class Country(models.Model):
@@ -28,12 +41,12 @@ class Country(models.Model):
     associationMembershipEnabled = models.BooleanField('Association membership enabled', default=False)
     domain = models.CharField(
         'Domain',
-        max_length=253,
+        max_length=2048,
         unique=True,
         null=True,
         blank=True,
-        validators=[RegexValidator(regex=DOMAIN_REGEX, message='Enter a lowercase domain without the protocol, port or path.')],
-        help_text='Domain used to access this country, without the protocol, port or path. E.g. enter.robocupjunior.org.au',
+        validators=[validateCountryDomains],
+        help_text='Comma-separated domains used to access this country, without the protocol, port or path. E.g. enter.example.com, www.example.com',
     )
     # Organisation details, defaults for blank fields are in regions.utils.getSiteDetails
     organisationName = models.CharField('Organisation name', max_length=100, blank=True, help_text='Displayed on the login page, emails and other pages. If blank the default is used.')
@@ -78,6 +91,14 @@ class Country(models.Model):
         verbose_name = 'Country'
         verbose_name_plural = 'Countries'
         ordering = ['name']
+
+    def clean(self):
+        super().clean()
+        if self.domain:
+            domains = set(splitCountryDomains(self.domain))
+            for other in Country.objects.exclude(pk=self.pk).exclude(domain__isnull=True).exclude(domain=''):
+                if domains.intersection(splitCountryDomains(other.domain)):
+                    raise ValidationError({'domain': 'A domain is already used by another country.'})
 
     # *****Permissions*****
     @classmethod

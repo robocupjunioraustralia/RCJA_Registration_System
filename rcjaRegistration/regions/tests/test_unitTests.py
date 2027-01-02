@@ -29,29 +29,68 @@ class TestCountryDomain(TestCase):
         cls.country = Country.objects.get(alphaCode='AUS')
 
     def testValidDomains(self):
-        for domain in ['enter.example.org.au', 'my-site.example.com', 'localhost', '127.0.0.1', None]:
+        for domain in ['enter.example.org.au', 'my-site.example.com', 'localhost', '127.0.0.1', None,
+                       'one.example.com,two.example.com', ' one.example.com, two.example.com ']:
             with self.subTest(domain=domain):
                 self.country.domain = domain
                 self.country.full_clean()
 
     def testInvalidDomains(self):
-        for domain in ['https://example.com', 'example.com:8000', 'example.com/path', 'Example.com', 'example..com', '-example.com', 'example.com.', 'example.com\n']:
+        for domain in ['https://example.com', 'example.com:8000', 'example.com/path', 'Example.com', 'example..com', '-example.com', 'example.com.', 'example.com\n',
+                       'example.com,', ',example.com', 'example.com,,other.com', 'example.com, HTTPS://other.com',
+                       '.'.join(['a' * 63] * 4)]:
             with self.subTest(domain=domain):
                 self.country.domain = domain
                 with self.assertRaises(ValidationError) as cm:
                     self.country.full_clean()
                 self.assertEqual(['domain'], list(cm.exception.message_dict))
 
+    def testDomainsMustBeUniqueAcrossCountries(self):
+        self.country.domain = 'first.example.com, shared.example.com'
+        self.country.save()
+        other = Country(name='New Zealand', alphaCode='NZL', currencyCode='NZD')
+        for domains in ['shared.example.com', 'shared.example.com, other.example.com',
+                        'other.example.com, shared.example.com']:
+            with self.subTest(domains=domains):
+                other.domain = domains
+                with self.assertRaises(ValidationError) as cm:
+                    other.full_clean()
+                self.assertIn('domain', cm.exception.message_dict)
+
+        other.domain = 'notshared.example.com, other.example.com'
+        try:
+            other.full_clean()
+            self.country.full_clean()
+        except ValidationError as error:
+            self.fail(f'ValidationError raised unexpectedly: {error}')
+
+    def testRepeatedDomainInList(self):
+        self.country.domain = 'example.com, example.com'
+        with self.assertRaises(ValidationError) as cm:
+            self.country.full_clean()
+        self.assertIn('domain', cm.exception.message_dict)
+
     def testMultipleCountriesWithoutDomain(self):
         Country(name='New Zealand', alphaCode='NZL', currencyCode='NZD').full_clean()
         Country.objects.create(name='New Zealand', alphaCode='NZL')
         self.assertEqual(2, Country.objects.filter(domain=None).count())
 
+    def testDomainListCanExceedSingleDomainLimit(self):
+        self.country.domain = ', '.join(f'{index}.{"a" * 60}.example.com' for index in range(5))
+        self.assertGreater(len(self.country.domain), 253)
+        try:
+            self.country.full_clean()
+        except ValidationError as error:
+            self.fail(f'ValidationError raised unexpectedly: {error}')
+        self.country.save()
+        self.country.refresh_from_db()
+        self.assertGreater(len(self.country.domain), 253)
+
 class TestGetCountryForRequest(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.country = Country.objects.get(alphaCode='AUS')
-        cls.country.domain = 'localhost'
+        cls.country.domain = 'localhost, middle.example.com, last.example.com'
         cls.country.save()
         Country.objects.create(name='New Zealand', alphaCode='NZL')
 
@@ -60,14 +99,19 @@ class TestGetCountryForRequest(TestCase):
             return getCountryForRequest(RequestFactory().get('/', headers={'host': host}))
 
     def testMatch(self):
-        for host in ['localhost', 'localhost:8000', 'LOCALHOST']:
+        for host in ['localhost', 'localhost:8000', 'LOCALHOST', 'middle.example.com', 'LAST.EXAMPLE.COM:8000']:
             with self.subTest(host=host):
                 self.assertEqual(self.country, self.getCountry(host))
 
     def testNoMatch(self):
-        for host in ['example.com', 'sub.localhost']:
+        for host in ['example.com', 'sub.localhost', 'middle.example', 'notlast.example.com']:
             with self.subTest(host=host):
                 self.assertIsNone(self.getCountry(host))
+
+    def testAmbiguousDomainsFailExplicitly(self):
+        Country.objects.filter(alphaCode='NZL').update(domain='other.example.com, middle.example.com')
+        with self.assertRaises(Country.MultipleObjectsReturned):
+            self.getCountry('middle.example.com')
 
 class TestGetSiteDetails(TestCase):
     countryDetails = {
