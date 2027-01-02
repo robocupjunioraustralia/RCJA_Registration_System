@@ -79,6 +79,8 @@ class User(SaveDeleteMixin, AbstractUser):
     homeRegion = models.ForeignKey('regions.Region', verbose_name='Home region', on_delete=models.PROTECT, null=True, blank=True)
 
     # Preferences and settings
+    emailVerified = models.BooleanField('Email verified', default=False, editable=False)
+    mobileNumberVerified = models.BooleanField('Mobile number verified', default=False, editable=False)
     currentlySelectedSchool = models.ForeignKey('schools.School', verbose_name='Currently selected school', on_delete=models.SET_NULL, null=True, blank=True, editable=False)
     currentlySelectedAdminYear = models.PositiveIntegerField('Currently selected admin year', null=True, blank=True, editable=False)
     currentlySelectedAdminState = models.ForeignKey('regions.State', verbose_name='Currently selected admin state', on_delete=models.SET_NULL, related_name='+', null=True, blank=True, editable=False)
@@ -330,3 +332,34 @@ class User(SaveDeleteMixin, AbstractUser):
     # *****CSV export methods*****
 
     # *****Email methods*****
+
+class EmailVerificationCode(models.Model):
+    """
+    The outstanding emailed code for a user and purpose, and the counters used to limit how many codes are sent.
+    Only a keyed hash of the code is stored.
+    """
+    LOGIN = 'login'
+    EMAIL_CHANGE = 'emailChange'
+    purposeChoices = (
+        (LOGIN, 'Login'),
+        (EMAIL_CHANGE, 'Email change'),
+    )
+
+    user = models.ForeignKey(User, verbose_name='User', on_delete=models.CASCADE)
+    purpose = models.CharField('Purpose', max_length=20, choices=purposeChoices)
+    email = models.EmailField('Email') # The address the code was sent to
+    codeHash = models.CharField('Code hash', max_length=64, blank=True) # Blank if the request was cancelled
+    expires = models.DateTimeField('Expires')
+    attempts = models.PositiveSmallIntegerField('Attempts', default=0)
+    sentAt = models.DateTimeField('Sent at', null=True, blank=True)
+    sendCount = models.PositiveSmallIntegerField('Send count', default=0)
+    windowStart = models.DateTimeField('Send count window start')
+
+    class Meta:
+        verbose_name = 'Email verification code'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'purpose'], name='unique_verification_code_per_user_purpose'),
+        ]
+
+    def __str__(self):
+        return f'{self.user} {self.get_purpose_display()}'

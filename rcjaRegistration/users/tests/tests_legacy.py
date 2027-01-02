@@ -186,7 +186,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('events:dashboard'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email) # Email can't be changed here
 
     def testEditWorks_continueEditing(self):
         payload = {
@@ -205,7 +205,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('users:details'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email)
 
     def testEditWorks_displayAgain(self):
         self.user1.forceDetailsUpdate = True
@@ -226,7 +226,7 @@ class TestEditDetails(TestCase):
         response = self.client.post(path=reverse('users:details'),data=payload)
         self.assertEqual(302,response.status_code)
         self.assertEqual(response.url, reverse('users:details'))
-        self.assertEqual(User.objects.get(first_name="Admin").email,'admon@admon.com')
+        self.assertEqual(User.objects.get(first_name="Admin").email,self.email)
 
     def testMissingManagementFormData(self):
         payload = {

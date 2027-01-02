@@ -1,0 +1,8 @@
+{% extends 'emails/base.txt' %}
+{% block content %}{% if isEmailChange %}Enter this code to confirm this as the new email address for your {{ siteDetails.organisationName }} account:{% else %}Enter this code to finish logging in to your {{ siteDetails.organisationName }} account:{% endif %}
+
+{{ token }}
+
+The code expires in {{ lifetimeMinutes }} minutes and can only be used once. We will never ask you to send this code to anyone.
+
+{% if isEmailChange %}If you did not ask to change your email address, you can ignore this email.{% else %}If you did not just try to log in, someone else may know your password. Please reset your password from the login page.{% endif %}{% endblock %}

@@ -84,6 +84,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
             'user_permissions'
         )}),
         (_('Flags'), {'fields': (
+            'emailVerified',
             'forcePasswordChange',
             'forceDetailsUpdate',
         )}),
@@ -120,6 +121,7 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         'user_permissions',
         'last_login',
         'date_joined',
+        'emailVerified',
     )
     list_display = [
         'email',
@@ -201,6 +203,10 @@ class UserAdmin(FKActionsRemove, AdminPermissions, DjangoUserAdmin, ExportCSVMix
         for field in ['first_name', 'last_name', 'mobileNumber', 'homeState', 'homeRegion']:
             if getattr(obj, field) is None:
                 obj.forceDetailsUpdate = True
+
+        # A new email address hasn't been verified. Changing only the case doesn't change the mailbox
+        if change and 'email' in form.changed_data and obj.email.lower() != form.initial['email'].lower():
+            obj.emailVerified = False
         
         super().save_model(request, obj, form, change)
 

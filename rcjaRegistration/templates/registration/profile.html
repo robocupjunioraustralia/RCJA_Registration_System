@@ -9,6 +9,12 @@
  .left-aligned-text {
     text-align: left;
 }
+
+.ui.form input[type="email"][readonly] {
+    background-color: #e9ecef;
+    color: #6c757d;
+    cursor: default;
+}
 </style>
 {% endblock %}
 
@@ -63,7 +69,8 @@
                 </div>
                 <div class="field">
                     <label> Email </label>
-                    {{form.email|attr:"placeholder:Email"}}
+                    <input type="email" value="{{ form.email.value }}" readonly>
+                    <a href="{% url 'users:changeEmail' %}">Change email</a>
                 </div>
                 <div class="two fields">
                     <div class="field">

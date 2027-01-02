@@ -64,8 +64,9 @@ class Test_SiteDetails(TestCase):
 
     def assertAdminSiteTitle(self, title):
         superuser = User.objects.create_superuser(homeCountry=self.country, adminChangelogVersionShown=User.ADMIN_CHANGELOG_CURRENT_VERSION, email='super@user.com', password='password')
-        # Admin login page is shown to logged out users
-        response = self.client.get(reverse('admin:login'))
+        # Admin login page is only shown when email MFA is disabled
+        with self.settings(EMAIL_MFA_ENABLED=False):
+            response = self.client.get(reverse('admin:login'))
         self.assertContains(response, f'| {title}</title>')
 
         self.client.force_login(superuser, backend='django.contrib.auth.backends.ModelBackend')
