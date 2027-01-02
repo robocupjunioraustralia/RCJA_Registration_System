@@ -1,10 +1,10 @@
-from events.models import Year
+from events.models import Event, Year
 from regions.models import Country
 from django.test import TestCase
 from django.urls import reverse
 from django.http import HttpRequest
 
-from coordination.models import Coordinator
+from coordination.models import Coordinator, EventCoordinator
 from users.models import User
 from regions.models import State, Region
 
@@ -247,3 +247,81 @@ class TestCoordinatorChangeUpdatesUserPermissions(TestCase):
         # Check delete failure - bulk delete disabled
         self.assertEqual(response.status_code, 302)
         self.assertEqual(numCoordinators, Coordinator.objects.count())
+
+class TestEventCoordinatorChangeUpdatesUserPermissions(TestCase):
+    email1 = 'user1@user.com'
+    email2 = 'user2@user.com'
+    email3 = 'user3@user.com'
+    emailsuper = 'user4@user.com'
+    password = 'chdj48958DJFHJGKDFNM'
+
+    def setUp(self):
+        commonSetUp(self)
+        Year.objects.create(country=self.state1.country, year=2024, displayEventsOnWebsite=True)
+        self.event1 = self.createEvent(self.state1)
+        self.event2 = self.createEvent(self.state2)
+
+    def createEvent(self, state):
+        return Event.objects.create(year=2024, state=state, name=f'{state} Competition', eventType='competition', status='published', directEnquiriesTo=self.usersuper)
+
+    def appoint(self, user):
+        return EventCoordinator.objects.create(user=user, event=self.event1, permissionLevel='full', position='Thing')
+
+    def assertEventCoordinatorPermissions(self, user, expected):
+        # Fetched again so permissions are not read from the cache
+        user = User.objects.get(pk=user.pk)
+        self.assertEqual(user.is_staff, expected)
+        self.assertFalse(user.is_superuser)
+        self.assertEqual(user.has_perm('events.change_event'), expected)
+        self.assertEqual(user.has_perm('teams.add_team'), expected)
+
+    def testCreate(self):
+        self.assertEventCoordinatorPermissions(self.user1, False)
+
+        self.appoint(self.user1)
+
+        self.assertEventCoordinatorPermissions(self.user1, True)
+
+    def testUserChange(self):
+        coordinator = self.appoint(self.user1)
+
+        self.assertEventCoordinatorPermissions(self.user1, True)
+        self.assertEventCoordinatorPermissions(self.user2, False)
+        coordinator.user = self.user2
+        coordinator.save()
+
+        self.assertEventCoordinatorPermissions(self.user1, False)
+        self.assertEventCoordinatorPermissions(self.user2, True)
+
+    def testEventChange(self):
+        coordinator = self.appoint(self.user1)
+        self.user1.currentlySelectedAdminState = self.state1
+        self.user1.save()
+        self.user1.refresh_from_db()
+        self.assertEqual(self.user1.currentlySelectedAdminState, self.state1)
+
+        coordinator = EventCoordinator.objects.get(pk=coordinator.pk)
+        coordinator.event = self.event2
+        coordinator.save()
+
+        self.assertEventCoordinatorPermissions(self.user1, True)
+        # The state of the previous event can no longer be viewed, so is no longer selected
+        self.user1.refresh_from_db()
+        self.assertIsNone(self.user1.currentlySelectedAdminState)
+
+    def testDelete(self):
+        coordinator = self.appoint(self.user1)
+        self.assertEventCoordinatorPermissions(self.user1, True)
+
+        coordinator.delete()
+
+        self.assertEventCoordinatorPermissions(self.user1, False)
+
+    def testEventDelete(self):
+        self.appoint(self.user1)
+        self.assertEventCoordinatorPermissions(self.user1, True)
+
+        self.event1.delete()
+
+        self.assertFalse(EventCoordinator.objects.exists())
+        self.assertEventCoordinatorPermissions(self.user1, False)
