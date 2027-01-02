@@ -250,6 +250,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
         ('typeCompetition', 'Competition'),
         ('typeUserRegistration', 'User registration'),
         ('typeWebsite', 'Website'),
+        ('country', 'Country'),
     ]
     expectedAddReadonlyFields = [
         ('typeCountryWide', 'Country-wide'),
@@ -261,6 +262,7 @@ class Test_State_SuperUser(State_Base, Base_Test_SuperUser, TestCase):
     expectedChangeReadonlyFields = [
         ('typeCompetition', 'Competition'), # Existing states are typeCompetition=True and typeUserRegistration=True
         ('typeUserRegistration', 'User registration'),
+        ('country', 'Country'),
     ]
 
     # Additional readonly field tests
@@ -377,6 +379,7 @@ class Test_State_FullCoordinator(State_Coordinators_Base, Base_Test_FullCoordina
         ('typeUserRegistration', 'User registration'),
         ('typeCountryWide', 'Country-wide'),
         ('typeWebsite', 'Website'),
+        ('country', 'Country'),
     ]
 
     # Additional readonly field tests

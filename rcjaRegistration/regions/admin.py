@@ -173,6 +173,8 @@ class StateAdmin(AdminPermissions, admin.ModelAdmin, ExportCSVMixin):
         if obj is None:
             return readonly_fields
 
+        readonly_fields = readonly_fields + ['country'] 
+
         # Restrict changing of type fields
         if not request.user.is_superuser:
             readonly_fields = readonly_fields + ['typeCompetition', 'typeUserRegistration', 'typeCountryWide', 'typeWebsite']
