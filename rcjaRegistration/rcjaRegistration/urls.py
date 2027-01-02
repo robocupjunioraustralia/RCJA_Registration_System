@@ -51,4 +51,5 @@ urlpatterns = [
     path('',include('eventfiles.urls')),
     path('',include('association.urls')),
     path('',include('participationdeeds.urls')),
+    path('',include('regions.urls')),
 ]
